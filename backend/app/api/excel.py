@@ -74,10 +74,28 @@ def template_candidats():
     )
 
 
+def _programmer_admissibilite(result: dict, envoyer: bool, background_tasks: BackgroundTasks) -> dict:
+    """Envoi en arrière-plan de l'email ADMISSIBILITE aux candidats créés, si demandé."""
+    from app.services.email import envoyer_admissibilite_tache_fond
+    n = 0
+    if envoyer:
+        for c in result.get("candidats", []):
+            if c.get("email"):
+                background_tasks.add_task(
+                    envoyer_admissibilite_tache_fond,
+                    c["email"], c["prenom"], c["nom"], c["login"], c["password_provisoire"],
+                )
+                n += 1
+    result["emails_programmes"] = n
+    return result
+
+
 @router.post("/plannings/{planning_id}/candidats/import")
 def import_candidats_excel(
     planning_id: int,
+    background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
+    envoyer_identifiants: bool = False,
     db: Session = Depends(get_db),
 ):
     if not file.filename or not file.filename.endswith((".xlsx", ".xls")):
@@ -87,7 +105,7 @@ def import_candidats_excel(
         result = import_candidats(db, planning_id, content)
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
-    return result
+    return _programmer_admissibilite(result, envoyer_identifiants, background_tasks)
 
 
 @router.get("/candidats/template-complet")
@@ -104,10 +122,15 @@ def template_candidats_complet():
 @router.post("/plannings/{planning_id}/candidats/import-complet")
 def import_candidats_complet_excel(
     planning_id: int,
+    background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
+    envoyer_identifiants: bool = False,
     db: Session = Depends(get_db),
 ):
-    """Importe les candidats depuis le template complet 18 colonnes."""
+    """
+    Importe les candidats depuis le template complet 18 colonnes. Avec
+    envoyer_identifiants=true, chaque candidat créé reçoit l'email ADMISSIBILITE.
+    """
     if not file.filename or not file.filename.endswith((".xlsx", ".xls")):
         raise HTTPException(status_code=400, detail="Fichier Excel (.xlsx) requis")
     content = file.file.read()
@@ -115,7 +138,7 @@ def import_candidats_complet_excel(
         result = import_candidats_complet(db, planning_id, content)
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
-    return result
+    return _programmer_admissibilite(result, envoyer_identifiants, background_tasks)
 
 
 # ── Examinateurs ──────────────────────────────────────────────────────────────

@@ -542,10 +542,13 @@ export function ImportExcelModal({
   onSuccess,
   resultRenderer,
   libelle = "candidat",
+  options,
 }: {
   open: boolean;
   onClose: () => void;
   title: string;
+  // Réglages affichés avant l'envoi du fichier (ex. « Envoyer les identifiants par email »)
+  options?: React.ReactNode;
   // Ce qui est importé, au singulier (« candidat », « surveillant »…), pour le message final
   libelle?: string;
   templateUrl: string;
@@ -614,7 +617,8 @@ export function ImportExcelModal({
 
         {/* File picker — visible si pas encore de résultat OU si erreurs bloquantes */}
         {(!result || (result.errors?.length > 0 && result.created === 0)) && (
-          <div>
+          <div className="space-y-3">
+            {options}
             <input
               ref={inputRef}
               type="file"

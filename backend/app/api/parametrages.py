@@ -302,28 +302,8 @@ def reset_password_candidat_by_email(body: ResetByEmailIn, db: Session = Depends
     return ResetPasswordOut(login=c.login, new_password=new_pwd)
 
 
-@router.post("/candidats/{candidat_id}/reset-password", response_model=ResetPasswordOut)
-def reset_password_candidat(candidat_id: int, db: Session = Depends(get_db)):
-    """
-    Génère un nouveau mot de passe temporaire pour un candidat.
-    En production : envoyer par email (Message-type ADMISSIBILITE).
-    Retourne le mot de passe en clair pour affichage admin.
-    """
-    c = db.get(Candidat, candidat_id)
-    if not c:
-        raise HTTPException(status_code=404, detail="Candidat introuvable")
-
-    new_pwd = mot_de_passe.generer()  # ex: "aB3xZ9qR"
-    if not c.login:
-        c.login = c.email
-    c.password_hash = hash_password(new_pwd)
-    c.mot_de_passe_provisoire = True
-    c.reset_token = None
-    c.reset_token_expires_at = None
-    db.commit()
-    # TODO: envoyer Message-type ADMISSIBILITE avec le nouveau mot de passe
-
-    return ResetPasswordOut(login=c.login, new_password=new_pwd)
+# Envoi des identifiants d'un candidat (nouveau mot de passe + email ADMISSIBILITE) :
+# POST /admin/candidats/{id}/envoyer-identifiants.
 
 
 # Identifiants examinateur : POST /admin/examinateurs/{id}/envoyer-identifiants

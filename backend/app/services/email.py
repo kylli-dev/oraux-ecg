@@ -215,6 +215,37 @@ def send_credentials_examinateur(to_email: str, prenom: str, nom: str, login: st
     return send_credentials("examinateur", to_email, prenom, nom, login, plain_password, db=db)
 
 
+# ── Identifiants candidat (Message-type ADMISSIBILITE) ────────────────────────
+
+def build_admissibilite(db, prenom: str, nom: str, login: str, plain_password: str) -> tuple:
+    """(sujet, corps_html) de l'email ADMISSIBILITE — modèle de Paramétrages, sinon modèle par défaut."""
+    variables = {
+        "prenom": escape(prenom or ""),
+        "nom": escape(nom or ""),
+        "login": escape(login or ""),
+        "password": escape(plain_password),
+        "url": f"{SITE_URL.rstrip('/')}/candidat",
+    }
+    message = build_from_template(db, "ADMISSIBILITE", variables) if db is not None else None
+    if message:
+        return message
+    from app.api.parametrages import MESSAGE_TYPE_DEFAULTS
+    defaut = MESSAGE_TYPE_DEFAULTS["ADMISSIBILITE"]
+    return defaut["sujet"].format(**variables), defaut["corps_html"].format(**variables)
+
+
+def envoyer_admissibilite_tache_fond(to: str, prenom: str, nom: str, login: str, plain: str) -> None:
+    """Tâche de fond (imports) : sa propre session, celle de la requête est fermée à ce stade."""
+    from app.db.session import SessionLocal
+    db = SessionLocal()
+    try:
+        send_email(to, *build_admissibilite(db, prenom, nom, login, plain))
+    except Exception as e:  # un échec d'envoi ne doit pas interrompre les suivants
+        print(f"[email] identifiants candidat non envoyés à {to} : {e}", flush=True)
+    finally:
+        db.close()
+
+
 def envoyer_identifiants_tache_fond(espace: str, to: str, prenom: str, nom: str, plain: str) -> None:
     """Tâche de fond (imports) : sa propre session, celle de la requête est fermée à ce stade."""
     from app.db.session import SessionLocal

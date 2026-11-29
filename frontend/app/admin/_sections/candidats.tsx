@@ -163,6 +163,7 @@ export function CandidatsSection() {
   const [loading, setLoading] = useState(false);
   const [showCreate, setShowCreate] = useState(false);
   const [showImport, setShowImport] = useState(false);
+  const [envoyerIdentifiantsImport, setEnvoyerIdentifiantsImport] = useState(false);
   const [gestionKey, setGestionKey] = useState(0);
   const [tab, setTab] = useFiltre<"liste" | "gestion" | "liste_attente" | "compactage">("candidats:onglet", intention?.tab ?? "liste", undefined, !!intention);
   const [error, setError] = useState("");
@@ -424,10 +425,29 @@ export function CandidatsSection() {
         onClose={() => setShowImport(false)}
         title="Importer des candidats"
         templateUrl={`/api/backend/excel/candidats/template-complet`}
-        uploadUrl={`/api/backend/excel/plannings/${planningId}/candidats/import-complet`}
+        uploadUrl={`/api/backend/excel/plannings/${planningId}/candidats/import-complet?envoyer_identifiants=${envoyerIdentifiantsImport}`}
         onSuccess={() => { loadCandidats(); setGestionKey(k => k + 1); }}
+        options={
+          <label className="flex items-start gap-2 text-sm text-gray-900 cursor-pointer">
+            <input
+              type="checkbox"
+              className="mt-0.5"
+              checked={envoyerIdentifiantsImport}
+              onChange={(e) => setEnvoyerIdentifiantsImport(e.target.checked)}
+            />
+            <span>
+              Envoyer les identifiants par email à chaque candidat importé
+              <span className="block text-xs text-gray-800">Message-type « Admissibilité » (modifiable dans Paramétrages)</span>
+            </span>
+          </label>
+        }
         resultRenderer={(r) => r.candidats?.length > 0 && (
           <div className="mt-3 max-h-40 overflow-y-auto">
+            {r.emails_programmes > 0 && (
+              <p className="text-xs text-gray-900 mb-2">
+                Identifiants envoyés par email à {r.emails_programmes} candidat{r.emails_programmes > 1 ? "s" : ""} (en arrière-plan).
+              </p>
+            )}
             <p className="text-xs font-medium text-green-700 mb-1">Candidats importés ({r.candidats.length}) — mots de passe provisoires :</p>
             <table className="w-full text-xs">
               <thead><tr><th className="text-left text-green-700">Nom</th><th className="text-left text-green-700">Login</th><th className="text-left text-green-700">MDP provisoire</th></tr></thead>
@@ -795,7 +815,7 @@ function CandidatGestionDrawer({
   const [fiche, setFiche] = useState<FicheCandidat | null>(null);
   const [triplets, setTriplets] = useState<TripletDisponible[]>([]);
   const [loadingAction, setLoadingAction] = useState(false);
-  const [credsResult, setCredsResult] = useState<{ login: string; password: string } | null>(null);
+  const [credsResult, setCredsResult] = useState<{ login: string; password: string; email: string; emailSent: boolean } | null>(null);
   // Mode assignation libre
   const [modeLibre, setModeLibre] = useState(false);
   const [libresDate, setLibresDate] = useState("");
@@ -876,11 +896,21 @@ function CandidatGestionDrawer({
     finally { setLoadingAction(false); }
   };
 
+  // Même logique que les surveillants et examinateurs : nouveau mot de passe provisoire
+  // envoyé par email (Message-type ADMISSIBILITE)
   const doEnvoyerIdentifiants = async () => {
+    if (!await confirm(
+      "Générer un nouveau mot de passe provisoire et l'envoyer par email à ce candidat ? Son mot de passe actuel ne fonctionnera plus.",
+      { confirmLabel: "Générer et envoyer", danger: true }
+    )) return;
     setLoadingAction(true);
     try {
-      const r = await post<{ login: string; new_password: string }>(`parametrages/candidats/${candidatId}/reset-password`, {});
-      setCredsResult({ login: r.login, password: r.new_password });
+      const r = await post<{ login: string; plain_password: string; email: string; email_sent: boolean }>(
+        `candidats/${candidatId}/envoyer-identifiants`, {}
+      );
+      setCredsResult({ login: r.login, password: r.plain_password, email: r.email, emailSent: r.email_sent });
+      if (r.email_sent) toast.success("Identifiants envoyés par email");
+      else toast.info("Nouveau mot de passe généré (email non envoyé)");
     } catch (e) { toast.error(e instanceof Error ? e.message : String(e)); }
     finally { setLoadingAction(false); }
   };
@@ -1064,6 +1094,11 @@ function CandidatGestionDrawer({
                   {/* Inline creds display */}
                   {credsResult && (
                     <div className="mt-2 p-2 bg-gray-50 border rounded-lg space-y-1.5">
+                      <p className={`text-[11px] font-medium ${credsResult.emailSent ? "text-green-800" : "text-amber-900"}`}>
+                        {credsResult.emailSent
+                          ? `Email envoyé à ${credsResult.email}`
+                          : "Email non envoyé (envoi non configuré ou en échec) — communiquez ces identifiants manuellement."}
+                      </p>
                       {[
                         { label: "Login", val: credsResult.login },
                         { label: "MDP", val: credsResult.password },

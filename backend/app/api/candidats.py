@@ -57,7 +57,7 @@ def create_candidat(body: CandidatCreate, background_tasks: BackgroundTasks, db:
     envoyés par email (Message-type ADMISSIBILITE) que si l'admin le demande.
     """
     from app.core.auth import hash_password
-    from app.services.email import SITE_URL, build_from_template, email_configure, send_email
+    from app.services.email import build_admissibilite, email_configure, send_email
 
     if not db.get(Planning, body.planning_id):
         raise HTTPException(status_code=404, detail="Planning introuvable")
@@ -87,17 +87,43 @@ def create_candidat(body: CandidatCreate, background_tasks: BackgroundTasks, db:
 
     envoye = False
     if body.envoyer_identifiants:
-        message = build_from_template(db, "ADMISSIBILITE", {
-            "prenom": c.prenom, "nom": c.nom, "login": c.login, "password": mot_de_passe,
-            "url": f"{SITE_URL.rstrip('/')}/candidat",
-        })
-        if message:
-            background_tasks.add_task(send_email, c.email, *message)
-            envoye = True
+        message = build_admissibilite(db, c.prenom, c.nom, c.login, mot_de_passe)
+        background_tasks.add_task(send_email, c.email, *message)
+        envoye = True
     return CandidatCreateOut(
         **CandidatOut.model_validate(c).model_dump(),
         login=c.login, password_provisoire=mot_de_passe, email_identifiants_envoye=envoye,
     )
+
+
+@router.post("/{candidat_id}/envoyer-identifiants")
+def envoyer_identifiants(candidat_id: int, db: Session = Depends(get_db)):
+    """
+    Fiche candidat, bouton « Envoyer les identifiants » : génère un nouveau mot de passe
+    provisoire et l'envoie par email (Message-type ADMISSIBILITE). Même logique que pour
+    les surveillants et examinateurs ; le mot de passe est aussi renvoyé pour affichage admin.
+    """
+    from app.core.auth import hash_password
+    from app.services.email import build_admissibilite, send_email
+
+    c = db.get(Candidat, candidat_id)
+    if not c:
+        raise HTTPException(status_code=404, detail="Candidat introuvable")
+    if not c.email:
+        raise HTTPException(status_code=422, detail="Ce candidat n'a pas d'adresse email")
+    mot_de_passe = generer_mot_de_passe()
+    if not c.login:
+        c.login = c.email
+    c.password_hash = hash_password(mot_de_passe)
+    c.mot_de_passe_provisoire = True
+    c.reset_token = None
+    c.reset_token_expires_at = None
+    db.commit()
+    email_sent = send_email(c.email, *build_admissibilite(db, c.prenom, c.nom, c.login, mot_de_passe))
+    return {
+        "nom": c.nom, "prenom": c.prenom, "email": c.email, "login": c.login,
+        "plain_password": mot_de_passe, "email_sent": email_sent,
+    }
 
 
 @router.get("/{candidat_id}", response_model=CandidatDetailOut)
