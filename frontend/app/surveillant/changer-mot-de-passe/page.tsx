@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Loader2, CheckCircle2, Eye, EyeOff, KeyRound } from "lucide-react";
 import { RED, AuthCard, Alert, inputClass, inputStyle, primaryButtonClass } from "../_ui";
 import { useMotDePasseProvisoire } from "../../_espace/ui";
+import { MESSAGE_REGLES, ReglesMotDePasse, motDePasseValide } from "../../_espace/securite";
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
@@ -35,7 +36,7 @@ export default function SurveillantChangerMotDePassePage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (next !== confirm) { setError("Les deux mots de passe ne correspondent pas."); return; }
-    if (next.length < 8) { setError("Le mot de passe doit contenir au moins 8 caractères."); return; }
+    if (!motDePasseValide(next)) { setError(MESSAGE_REGLES); return; }
     const token = sessionStorage.getItem("surveillant_token");
     if (!token) { router.replace("/surveillant"); return; }
     setLoading(true);
@@ -82,8 +83,8 @@ export default function SurveillantChangerMotDePassePage() {
       icon={<KeyRound className="h-6 w-6" />}
       title={obligatoire ? "Choisissez votre mot de passe" : "Changer mon mot de passe"}
       subtitle={obligatoire
-        ? "Première connexion : remplacez le mot de passe provisoire reçu par email par un mot de passe personnel d'au moins 8 caractères."
-        : "Choisissez un mot de passe d'au moins 8 caractères."}
+        ? "Première connexion : remplacez le mot de passe provisoire reçu par email par un mot de passe personnel."
+        : "Choisissez un nouveau mot de passe."}
       footer={obligatoire ? undefined : (
         <Link href="/surveillant/accueil" className="text-sm font-medium text-gray-800 hover:text-black hover:underline underline-offset-2">
           ← Retour à l&apos;accueil
@@ -119,6 +120,7 @@ export default function SurveillantChangerMotDePassePage() {
                 {visible.has(i) ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
             </div>
+            {i === 1 && <ReglesMotDePasse valeur={next} className="pt-1" />}
           </div>
         ))}
 
@@ -126,7 +128,7 @@ export default function SurveillantChangerMotDePassePage() {
 
         <button
           type="submit"
-          disabled={loading || !current || !next || !confirm}
+          disabled={loading || !current || !motDePasseValide(next) || !confirm}
           className={primaryButtonClass}
           style={{ backgroundColor: RED }}
         >

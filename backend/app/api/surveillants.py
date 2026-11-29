@@ -1,6 +1,5 @@
 import io
 import re
-import secrets
 from typing import List, Optional
 
 import openpyxl
@@ -10,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.core.admin_guard import require_admin
 from app.core.auth import hash_password
+from app.core import mot_de_passe
 from app.db.deps import get_db
 from app.models.surveillant import Surveillant
 from app.models.surveillant_planning import SurveillantPlanning
@@ -29,7 +29,7 @@ router = APIRouter(
 
 
 def _gen_password() -> str:
-    return secrets.token_urlsafe(10)
+    return mot_de_passe.generer()
 
 
 # ── Import Excel ──────────────────────────────────────────────────────────────

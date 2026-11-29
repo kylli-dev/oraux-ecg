@@ -16,14 +16,16 @@ const originesApi = [
 // Politique de sécurité du contenu : rien ne se charge ni ne s'envoie ailleurs que sur le
 // site et son API. 'unsafe-inline' reste nécessaire aux scripts d'amorçage de Next.js ;
 // le cadre « blob: » sert à l'aperçu PDF des sujets (espace examinateur).
+// challenges.cloudflare.com : captcha Turnstile (connexion, mot de passe oublié).
+const turnstile = "https://challenges.cloudflare.com";
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""}`,
+  `script-src 'self' 'unsafe-inline' ${turnstile}${dev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
-  `connect-src 'self' ${originesApi.join(" ")}${dev ? " ws: http://localhost:*" : ""}`,
-  "frame-src 'self' blob:",
+  `connect-src 'self' ${turnstile} ${originesApi.join(" ")}${dev ? " ws: http://localhost:*" : ""}`,
+  `frame-src 'self' blob: ${turnstile}`,
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",

@@ -6,6 +6,8 @@ from datetime import date as Date
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Security, Request
 from app.core import limitation
+from app.core import mot_de_passe
+from app.core.captcha import verifier_captcha
 from app.services.monitoring import signaler_acteur
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from jwt import PyJWTError as JWTError
@@ -59,6 +61,7 @@ class LoginIn(BaseModel):
     code_acces: Optional[str] = None
     email: Optional[str] = None
     password: Optional[str] = None
+    captcha: Optional[str] = None
 
 
 class LoginOut(BaseModel):
@@ -118,10 +121,12 @@ class NoterOut(BaseModel):
 
 class CodePerduIn(BaseModel):
     email: str
+    captcha: Optional[str] = None
 
 
 class MotDePasseOublieIn(BaseModel):
     email: str
+    captcha: Optional[str] = None
 
 
 class ReinitialiserMotDePasseIn(BaseModel):
@@ -140,7 +145,7 @@ class ChangerMotDePasseIn(BaseModel):
 def code_perdu(body: CodePerduIn, request: Request, background_tasks: BackgroundTasks, db: Session = Depends(get_db)):
     """Ancienne route « code perdu » : redirigée vers « mot de passe oublié » (réponse neutre)."""
     # Les codes d'accès ne servent plus : on envoie le lien pour (re)définir le mot de passe.
-    mot_de_passe_oublie(MotDePasseOublieIn(email=body.email), request, background_tasks, db)
+    mot_de_passe_oublie(MotDePasseOublieIn(email=body.email, captcha=body.captcha), request, background_tasks, db)
     return {"sent": True}
 
 
@@ -159,6 +164,7 @@ def login(body: LoginIn, request: Request, db: Session = Depends(get_db)):
         raise HTTPException(status_code=422, detail="Saisissez votre email et votre mot de passe")
     cles = limitation.cles_connexion("examinateur", body.email, request)
     limitation.verifier(cles)
+    verifier_captcha(body.captcha)
     ex = db.query(Examinateur).filter(
         _func.lower(Examinateur.email) == body.email.strip().lower()
     ).first()
@@ -179,6 +185,7 @@ def mot_de_passe_oublie(body: MotDePasseOublieIn, request: Request, background_t
     """
     cles = limitation.cles_connexion("examinateur-mdp", body.email, request)
     limitation.verifier(cles)
+    verifier_captcha(body.captcha)
     limitation.noter(cles)
     from sqlalchemy import func as _func
     from app.services.email import build_reset_password_candidat, send_reset_password_candidat
@@ -205,8 +212,7 @@ def reinitialiser_mot_de_passe(body: ReinitialiserMotDePasseIn, db: Session = De
         raise HTTPException(status_code=400, detail="Lien invalide ou expiré")
     if ex.reset_token_expires_at.replace(tzinfo=timezone.utc) < datetime.now(timezone.utc):
         raise HTTPException(status_code=400, detail="Lien invalide ou expiré")
-    if len(body.new_password) < 8:
-        raise HTTPException(status_code=422, detail="Le mot de passe doit contenir au moins 8 caractères")
+    mot_de_passe.verifier(body.new_password)
     ex.password_hash = hash_password(body.new_password)
     ex.mot_de_passe_provisoire = False
     ex.reset_token = None
@@ -223,8 +229,7 @@ def changer_mot_de_passe(
     """Change le mot de passe de l'examinateur connecté (mot de passe actuel requis)."""
     if not ex.password_hash or not body.current_password or not verify_password(body.current_password, ex.password_hash):
         raise HTTPException(status_code=401, detail="Mot de passe actuel incorrect")
-    if len(body.new_password) < 8:
-        raise HTTPException(status_code=422, detail="Le mot de passe doit contenir au moins 8 caractères")
+    mot_de_passe.verifier(body.new_password)
     ex.password_hash = hash_password(body.new_password)
     ex.mot_de_passe_provisoire = False
     db.commit()

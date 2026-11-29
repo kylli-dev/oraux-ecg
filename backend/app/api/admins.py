@@ -3,6 +3,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.core.admin_guard import require_admin, require_super_admin
+from app.core import mot_de_passe
 from app.core.auth import hash_password
 from app.db.deps import get_db
 from app.models.admin import Admin
@@ -31,6 +32,7 @@ def list_admins(db: Session = Depends(get_db)):
 def create_admin(body: AdminCreate, db: Session = Depends(get_db)):
     if db.query(Admin).filter_by(username=body.username.strip()).first():
         raise HTTPException(status_code=409, detail="Ce nom d'utilisateur existe déjà")
+    mot_de_passe.verifier(body.password)
     a = Admin(
         username=body.username.strip(),
         password_hash=hash_password(body.password),
@@ -70,6 +72,7 @@ def update_admin(admin_id: int, body: AdminUpdate, db: Session = Depends(get_db)
     if body.email is not None:
         a.email = body.email.strip().lower() or None
     if body.password:
+        mot_de_passe.verifier(body.password)
         a.password_hash = hash_password(body.password)
         a.must_change_password = True
 

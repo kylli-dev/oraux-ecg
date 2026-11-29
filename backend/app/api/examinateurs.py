@@ -1,10 +1,10 @@
-import secrets
 from datetime import datetime
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from app.core.admin_guard import require_admin
 from app.core.auth import hash_password
+from app.core import mot_de_passe
 from app.services.email import send_credentials_examinateur
 from app.db.deps import get_db
 from app.models.examinateur import Examinateur
@@ -46,7 +46,7 @@ def list_examinateurs(planning_id: Optional[int] = None, db: Session = Depends(g
 
 
 def _gen_password() -> str:
-    return secrets.token_urlsafe(10)
+    return mot_de_passe.generer()
 
 
 def _identifiants_out(ex: Examinateur, plain_pwd: str, email_sent: bool) -> ExaminateurCreatedOut:

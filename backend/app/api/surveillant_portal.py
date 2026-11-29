@@ -8,6 +8,8 @@ from typing import List, Optional
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Security, Request
 from app.core import limitation
+from app.core import mot_de_passe
+from app.core.captcha import verifier_captcha
 from app.services.monitoring import signaler_acteur
 from fastapi.responses import Response, StreamingResponse
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
@@ -65,6 +67,7 @@ def get_current_surveillant(
 class LoginIn(BaseModel):
     email: str
     password: str
+    captcha: Optional[str] = None
 
 
 class LoginOut(BaseModel):
@@ -126,6 +129,7 @@ def _iso_utc(dt) -> Optional[str]:
 def login(body: LoginIn, request: Request, db: Session = Depends(get_db)):
     cles = limitation.cles_connexion("surveillant", body.email, request)
     limitation.verifier(cles)
+    verifier_captcha(body.captcha)
     s = db.query(Surveillant).filter(
         Surveillant.email == body.email.strip().lower()
     ).first()
@@ -140,6 +144,7 @@ def login(body: LoginIn, request: Request, db: Session = Depends(get_db)):
 
 class SurvMotDePasseOublieIn(BaseModel):
     email: str
+    captcha: Optional[str] = None
 
 
 class SurvReinitialiserIn(BaseModel):
@@ -159,6 +164,7 @@ def surveillant_mot_de_passe_oublie(
     """Envoie un lien de réinitialisation (réponse toujours 204, envoi en tâche de fond)."""
     cles = limitation.cles_connexion("surveillant-mdp", body.email, request)
     limitation.verifier(cles)
+    verifier_captcha(body.captcha)
     limitation.noter(cles)
     from sqlalchemy import func as _func
     from app.services.email import build_reset_password_candidat, send_reset_password_candidat
@@ -185,8 +191,7 @@ def surveillant_reinitialiser(body: SurvReinitialiserIn, db: Session = Depends(g
         raise HTTPException(status_code=400, detail="Lien invalide ou expiré")
     if s.reset_token_expires_at.replace(tzinfo=timezone.utc) < datetime.now(timezone.utc):
         raise HTTPException(status_code=400, detail="Lien invalide ou expiré")
-    if len(body.new_password) < 8:
-        raise HTTPException(status_code=422, detail="Le mot de passe doit contenir au moins 8 caractères")
+    mot_de_passe.verifier(body.new_password)
     s.password_hash = hash_password(body.new_password)
     s.mot_de_passe_provisoire = False
     s.reset_token = None
@@ -203,8 +208,7 @@ def surveillant_changer_mot_de_passe(
     """Change le mot de passe du surveillant connecté (mot de passe actuel requis)."""
     if not s.password_hash or not verify_password(body.current_password, s.password_hash):
         raise HTTPException(status_code=401, detail="Mot de passe actuel incorrect")
-    if len(body.new_password) < 8:
-        raise HTTPException(status_code=422, detail="Le mot de passe doit contenir au moins 8 caractères")
+    mot_de_passe.verifier(body.new_password)
     s.password_hash = hash_password(body.new_password)
     s.mot_de_passe_provisoire = False
     db.commit()

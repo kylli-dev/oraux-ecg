@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Loader2, CheckCircle2, Eye, EyeOff, KeyRound } from "lucide-react";
 import { RED, AuthCard, Alert, inputClass, inputStyle, primaryButtonClass } from "../_ui";
 import { useMotDePasseProvisoire } from "../../_espace/ui";
+import { MESSAGE_REGLES, ReglesMotDePasse, motDePasseValide } from "../../_espace/securite";
 
 const API_BASE = process.env.NEXT_PUBLIC_PORTAL_API_URL ?? "http://localhost:8000";
 
@@ -35,8 +36,8 @@ export default function ChangerMotDePassePage() {
       setError("Les deux mots de passe ne correspondent pas.");
       return;
     }
-    if (next.length < 8) {
-      setError("Le mot de passe doit contenir au moins 8 caractères.");
+    if (!motDePasseValide(next)) {
+      setError(MESSAGE_REGLES);
       return;
     }
     const token = sessionStorage.getItem("candidat_token");
@@ -97,8 +98,8 @@ export default function ChangerMotDePassePage() {
       icon={<KeyRound className="h-6 w-6" />}
       title={obligatoire ? "Choisissez votre mot de passe" : "Changer mon mot de passe"}
       subtitle={obligatoire
-        ? "Première connexion : remplacez le mot de passe provisoire reçu par email par un mot de passe personnel d'au moins 8 caractères."
-        : "Choisissez un mot de passe d'au moins 8 caractères."}
+        ? "Première connexion : remplacez le mot de passe provisoire reçu par email par un mot de passe personnel."
+        : "Choisissez un nouveau mot de passe."}
       footer={obligatoire ? undefined : retour}
     >
       <form onSubmit={handleSubmit} className="space-y-4">
@@ -131,6 +132,7 @@ export default function ChangerMotDePassePage() {
                 {visible.has(i) ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
             </div>
+            {i === 1 && <ReglesMotDePasse valeur={next} className="pt-1" />}
           </div>
         ))}
 
@@ -138,7 +140,7 @@ export default function ChangerMotDePassePage() {
 
         <button
           type="submit"
-          disabled={loading || !current || !next || !confirm}
+          disabled={loading || !current || !motDePasseValide(next) || !confirm}
           className={primaryButtonClass}
           style={{ backgroundColor: RED }}
         >

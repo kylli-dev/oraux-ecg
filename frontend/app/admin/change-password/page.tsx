@@ -3,6 +3,7 @@
 import { useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { KeyRound, Eye, EyeOff, Loader2 } from "lucide-react";
+import { MESSAGE_REGLES, ReglesMotDePasse, motDePasseValide } from "../../_espace/securite";
 
 const RED = "#C62828";
 
@@ -22,8 +23,8 @@ function ChangePasswordForm() {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
-    if (newPassword.length < 8) {
-      setError("Le nouveau mot de passe doit contenir au moins 8 caractères");
+    if (!motDePasseValide(newPassword)) {
+      setError(MESSAGE_REGLES);
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -109,7 +110,7 @@ function ChangePasswordForm() {
                   type={show ? "text" : "password"}
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
-                  placeholder="8 caractères minimum"
+                  placeholder="••••••••"
                   autoComplete="new-password"
                   className="w-full px-4 py-2.5 pr-10 rounded-lg border border-black/10 bg-[#FAFAFA] text-sm focus:outline-none focus:ring-2 focus:ring-black/10 focus:border-black/20"
                 />
@@ -121,6 +122,7 @@ function ChangePasswordForm() {
                   {show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
               </div>
+              <ReglesMotDePasse valeur={newPassword} className="pt-2" />
             </div>
 
             <div>
@@ -144,14 +146,14 @@ function ChangePasswordForm() {
             )}
 
             {error && (
-              <p className="text-xs text-red-600 bg-red-50 rounded-lg px-3 py-2">
+              <p className="text-xs text-red-800 bg-red-50 rounded-lg px-3 py-2">
                 {error}
               </p>
             )}
 
             <button
               type="submit"
-              disabled={loading || !currentPassword || newPassword.length < 8 || !confirmPassword}
+              disabled={loading || !currentPassword || !motDePasseValide(newPassword) || !confirmPassword}
               className="w-full py-2.5 rounded-lg text-sm font-semibold text-white transition disabled:opacity-50"
               style={{ backgroundColor: RED }}
             >

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Loader2, ShieldCheck, Eye, EyeOff } from "lucide-react";
 import { RED, AuthCard, Alert, inputClass, inputStyle, primaryButtonClass } from "./_ui";
+import { useCaptcha } from "../_espace/securite";
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8002";
 
@@ -15,6 +16,7 @@ export default function SurveillantLoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const captcha = useCaptcha();
 
   useEffect(() => {
     if (sessionStorage.getItem("surveillant_token")) router.replace("/surveillant/accueil");
@@ -28,9 +30,10 @@ export default function SurveillantLoginPage() {
       const res = await fetch(`${API}/surveillant/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: email.trim().toLowerCase(), password }),
+        body: JSON.stringify({ email: email.trim().toLowerCase(), password, captcha: captcha.jeton }),
       });
       if (!res.ok) {
+        captcha.reinitialiser();
         const d = await res.json().catch(() => ({}));
         throw new Error(d.detail ?? "Code d'accès invalide");
       }
@@ -104,11 +107,13 @@ export default function SurveillantLoginPage() {
           </div>
         </div>
 
+        {captcha.element}
+
         {error && <Alert tone="error">{error}</Alert>}
 
         <button
           type="submit"
-          disabled={loading || !email.trim() || !password}
+          disabled={loading || !email.trim() || !password || !captcha.pret}
           className={primaryButtonClass}
           style={{ backgroundColor: RED }}
         >

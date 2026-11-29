@@ -1,11 +1,11 @@
 from typing import List, Optional
 
-import secrets
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from app.core.mot_de_passe import generer as generer_mot_de_passe
 from app.core.admin_guard import require_admin
 from app.db.deps import get_db
 from app.models.candidat import Candidat
@@ -79,7 +79,7 @@ def create_candidat(body: CandidatCreate, background_tasks: BackgroundTasks, db:
     if not data.get("classe"):
         data["classe"] = f"ECG - Maths approfondies et {body.profil}"
 
-    mot_de_passe = secrets.token_urlsafe(8)
+    mot_de_passe = generer_mot_de_passe()
     c = Candidat(**data, login=body.email, password_hash=hash_password(mot_de_passe), mot_de_passe_provisoire=True)
     db.add(c)
     db.commit()

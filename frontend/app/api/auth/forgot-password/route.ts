@@ -8,12 +8,20 @@ export async function POST(req: NextRequest) {
   if (!backendConfigured()) {
     return NextResponse.json({ error: "Configuration serveur manquante" }, { status: 500 });
   }
-  const { identifiant } = await req.json().catch(() => ({ identifiant: "" }));
+  const { identifiant, captcha } = await req.json().catch(() => ({ identifiant: "", captcha: null }));
   if (typeof identifiant !== "string" || !identifiant.trim()) {
     return NextResponse.json({ error: "Saisissez votre nom d'utilisateur ou votre adresse email" }, { status: 422 });
   }
   try {
-    await postAdminAuth("forgot-password", { identifiant: identifiant.trim().slice(0, 255) });
+    const r = await postAdminAuth("forgot-password", {
+      identifiant: identifiant.trim().slice(0, 255),
+      captcha: typeof captcha === "string" ? captcha : null,
+    });
+    if (r.status === 400 || r.status === 429) {
+      // Captcha refusé ou trop de demandes : seuls cas où la réponse diffère
+      const d = await r.json().catch(() => null);
+      return NextResponse.json({ error: d?.detail ?? "Veuillez réessayer." }, { status: r.status });
+    }
   } catch (e) {
     if (e instanceof BackendWakingUpError) {
       return NextResponse.json(

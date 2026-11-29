@@ -10,14 +10,11 @@ export async function POST(req: NextRequest) {
   if (typeof token !== "string" || !token || typeof new_password !== "string") {
     return NextResponse.json({ error: "Lien invalide ou expiré" }, { status: 400 });
   }
-  if (new_password.length < 8) {
-    return NextResponse.json({ error: "Le mot de passe doit contenir au moins 8 caractères" }, { status: 422 });
-  }
   try {
     const r = await postAdminAuth("reset-password", { token, new_password });
     if (!r.ok) {
       const d = await r.json().catch(() => ({}));
-      return NextResponse.json({ error: d.detail ?? "Lien invalide ou expiré" }, { status: r.status === 422 ? 422 : 400 });
+      return NextResponse.json({ error: typeof d.detail === "string" ? d.detail : "Lien invalide ou expiré" }, { status: r.status === 422 ? 422 : 400 });
     }
   } catch (e) {
     if (e instanceof BackendWakingUpError) {

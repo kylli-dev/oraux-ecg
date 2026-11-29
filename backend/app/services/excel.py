@@ -10,7 +10,6 @@ Import : création d'épreuves depuis un fichier Excel.
 import io
 import json
 import re
-import secrets
 import unicodedata
 from datetime import date as date_type, time as time_type
 
@@ -18,6 +17,7 @@ import openpyxl
 from openpyxl.styles import Font, PatternFill, Alignment
 from sqlalchemy.orm import Session
 
+from app.core.mot_de_passe import generer as generer_mot_de_passe
 from app.models.candidat import Candidat
 from app.models.demi_journee import DemiJournee
 from app.models.epreuve import Epreuve
@@ -240,7 +240,7 @@ def import_candidats(db: Session, planning_id: int, file_bytes: bytes) -> dict:
                 profil = None
 
             # Générer un mot de passe provisoire
-            plain_pwd = secrets.token_urlsafe(8)
+            plain_pwd = generer_mot_de_passe()
 
             c = Candidat(
                 planning_id=planning_id,
@@ -337,7 +337,7 @@ def import_examinateurs(db: Session, planning_id: int, file_bytes: bytes) -> dic
                 deja.append({"id": eid, "nom": nom, "prenom": prenom, "email": email})
             else:
                 matieres = [m.strip() for m in matieres_raw.split(";") if m.strip()]
-                plain = secrets.token_urlsafe(10)
+                plain = generer_mot_de_passe()
                 ex = Examinateur(
                     nom=nom,
                     prenom=prenom,
@@ -716,7 +716,7 @@ def import_candidats_complet(db: Session, planning_id: int, file_bytes: bytes) -
     # Prépare tous les objets + mots de passe sans toucher la DB
     pending: list[tuple[Candidat, str]] = []
     for _i, row in valid_rows:
-        plain_pwd = secrets.token_urlsafe(8)
+        plain_pwd = generer_mot_de_passe()
         c = Candidat(
             planning_id=planning_id,
             nom=_get(row, "NOM"),

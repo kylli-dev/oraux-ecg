@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Loader2, CheckCircle2, Mail } from "lucide-react";
 import { RED, AuthCard, Alert, inputClass, inputStyle, primaryButtonClass } from "../_ui";
+import { useCaptcha } from "../../_espace/securite";
 
 const API_BASE = process.env.NEXT_PUBLIC_PORTAL_API_URL ?? "http://localhost:8000";
 
@@ -12,18 +13,25 @@ export default function MotDePasseOublePage() {
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState("");
+  const captcha = useCaptcha();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!login.trim()) return;
+    if (!login.trim() || !captcha.pret) return;
     setLoading(true);
     setError("");
     try {
-      await fetch(`${API_BASE}/portal/forgot-password`, {
+      const res = await fetch(`${API_BASE}/portal/forgot-password`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ login: login.trim() }),
+        body: JSON.stringify({ login: login.trim(), captcha: captcha.jeton }),
       });
+      if (res.status === 400 || res.status === 429) {
+        const d = await res.json().catch(() => null);
+        captcha.reinitialiser();
+        setError(typeof d?.detail === "string" ? d.detail : "Veuillez réessayer.");
+        return;
+      }
       // Toujours afficher le message de succès (pas d'énumération)
       setSent(true);
     } catch {
@@ -85,11 +93,13 @@ export default function MotDePasseOublePage() {
           />
         </div>
 
+        {captcha.element}
+
         {error && <Alert tone="error">{error}</Alert>}
 
         <button
           type="submit"
-          disabled={loading || !login.trim()}
+          disabled={loading || !login.trim() || !captcha.pret}
           className={primaryButtonClass}
           style={{ backgroundColor: RED }}
         >

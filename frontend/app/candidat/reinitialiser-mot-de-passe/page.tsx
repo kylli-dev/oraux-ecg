@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Loader2, CheckCircle2, AlertCircle, Eye, EyeOff, KeyRound } from "lucide-react";
 import { RED, AuthCard, AuthEntete as Entete, Alert, inputClass, inputStyle, primaryButtonClass } from "../_ui";
+import { MESSAGE_REGLES, ReglesMotDePasse, motDePasseValide } from "../../_espace/securite";
 
 const API_BASE = process.env.NEXT_PUBLIC_PORTAL_API_URL ?? "http://localhost:8000";
 
@@ -30,8 +31,8 @@ function ResetForm() {
       setError("Les deux mots de passe ne correspondent pas.");
       return;
     }
-    if (password.length < 8) {
-      setError("Le mot de passe doit contenir au moins 8 caractères.");
+    if (!motDePasseValide(password)) {
+      setError(MESSAGE_REGLES);
       return;
     }
     setLoading(true);
@@ -84,7 +85,7 @@ function ResetForm() {
   return (
     <>
       <Entete icon={<KeyRound className="h-6 w-6" />} title="Nouveau mot de passe">
-        Choisissez un mot de passe d&apos;au moins 8 caractères.
+        Choisissez votre nouveau mot de passe.
       </Entete>
 
       <form onSubmit={handleSubmit} className="space-y-4">
@@ -118,6 +119,7 @@ function ResetForm() {
                   {shown ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
               </div>
+              {label === "Nouveau mot de passe" && <ReglesMotDePasse valeur={password} className="pt-1" />}
             </div>
           );
         })}
@@ -126,7 +128,7 @@ function ResetForm() {
 
         <button
           type="submit"
-          disabled={loading || !password || !confirm}
+          disabled={loading || !motDePasseValide(password) || !confirm}
           className={primaryButtonClass}
           style={{ backgroundColor: RED }}
         >

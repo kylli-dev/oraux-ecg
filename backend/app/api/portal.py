@@ -41,6 +41,8 @@ from app.core.auth import (
     reset_token_expiry,
     RESET_TOKEN_EXPIRE_MINUTES,
 )
+from app.core import mot_de_passe
+from app.core.captcha import verifier_captcha
 from app.core.portal_guard import require_candidat
 from app.services.email import (
     build_from_template, build_reset_password_candidat, date_fr, send_email, send_reset_password_candidat,
@@ -57,6 +59,7 @@ router = APIRouter(prefix="/portal", tags=["portal"])
 class LoginIn(BaseModel):
     login: str
     password: str
+    captcha: Optional[str] = None
 
 
 class TokenOut(BaseModel):
@@ -71,6 +74,7 @@ class ChangePasswordIn(BaseModel):
 
 class ForgotPasswordIn(BaseModel):
     login: str
+    captcha: Optional[str] = None
 
 
 class ResetPasswordIn(BaseModel):
@@ -184,6 +188,7 @@ def login(body: LoginIn, request: Request, db: Session = Depends(get_db)):
     identifier = body.login.strip()
     cles = limitation.cles_connexion("candidat", identifier, request)
     limitation.verifier(cles)
+    verifier_captcha(body.captcha)
     c = (
         db.query(Candidat).filter_by(login=identifier).first()
         or db.query(Candidat).filter_by(email=identifier).first()
@@ -229,8 +234,7 @@ def change_password(
         raise HTTPException(status_code=403, detail="La modification du profil est interdite pour ce planning.")
     if not c.password_hash or not verify_password(body.current_password, c.password_hash):
         raise HTTPException(status_code=401, detail="Mot de passe actuel incorrect")
-    if len(body.new_password) < 8:
-        raise HTTPException(status_code=422, detail="Le mot de passe doit contenir au moins 8 caractères")
+    mot_de_passe.verifier(body.new_password)
     c.password_hash = hash_password(body.new_password)
     c.mot_de_passe_provisoire = False
     db.commit()
@@ -252,6 +256,7 @@ def forgot_password(body: ForgotPasswordIn, request: Request, background_tasks: 
     """
     cles = limitation.cles_connexion("candidat-mdp", body.login, request)
     limitation.verifier(cles)
+    verifier_captcha(body.captcha)
     limitation.noter(cles)
     saisie = body.login.strip().lower()
     if not saisie:
@@ -281,8 +286,7 @@ def reset_password(body: ResetPasswordIn, db: Session = Depends(get_db)):
         raise HTTPException(status_code=400, detail="Token invalide ou expiré")
     if c.reset_token_expires_at.replace(tzinfo=timezone.utc) < datetime.now(timezone.utc):
         raise HTTPException(status_code=400, detail="Token invalide ou expiré")
-    if len(body.new_password) < 8:
-        raise HTTPException(status_code=422, detail="Le mot de passe doit contenir au moins 8 caractères")
+    mot_de_passe.verifier(body.new_password)
     c.password_hash = hash_password(body.new_password)
     c.mot_de_passe_provisoire = False
     c.reset_token = None

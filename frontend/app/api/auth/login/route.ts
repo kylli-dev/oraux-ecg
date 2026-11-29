@@ -4,7 +4,7 @@ import { BackendWakingUpError, backendConfigured, postAdminAuth } from "../_back
 
 export async function POST(req: NextRequest) {
   try {
-    const { username, password } = await req.json();
+    const { username, password, captcha } = await req.json();
 
     if (!process.env.JWT_SECRET || !backendConfigured()) {
       return NextResponse.json({ error: "Configuration serveur manquante" }, { status: 500 });
@@ -15,7 +15,7 @@ export async function POST(req: NextRequest) {
 
     let backendRes: Response;
     try {
-      backendRes = await postAdminAuth("login", { username, password });
+      backendRes = await postAdminAuth("login", { username, password, captcha: typeof captcha === "string" ? captcha : null });
     } catch (e) {
       if (e instanceof BackendWakingUpError) {
         return NextResponse.json(
@@ -29,6 +29,11 @@ export async function POST(req: NextRequest) {
       // Trop d'échecs pour cet identifiant : message du serveur (« Réessayez dans … »)
       const d = await backendRes.json().catch(() => null);
       return NextResponse.json({ error: d?.detail ?? "Trop de tentatives. Réessayez plus tard." }, { status: 429 });
+    }
+    if (backendRes.status === 400) {
+      // Captcha absent ou refusé
+      const d = await backendRes.json().catch(() => null);
+      return NextResponse.json({ error: d?.detail ?? "Vérification anti-robot échouée. Réessayez." }, { status: 400 });
     }
     if (!backendRes.ok) {
       // Message du serveur seulement pour un refus d'identifiants (il annonce les essais

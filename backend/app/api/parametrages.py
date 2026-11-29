@@ -1,7 +1,6 @@
 """
 Paramétrages admin : messages-type et réinitialisation des mots de passe.
 """
-import secrets
 from datetime import datetime, timezone
 from typing import List
 
@@ -11,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.core.admin_guard import require_admin
 from app.core.auth import hash_password
+from app.core import mot_de_passe
 from app.db.deps import get_db
 from app.models.candidat import Candidat
 from app.models.message_type import MessageType
@@ -291,7 +291,7 @@ def reset_password_candidat_by_email(body: ResetByEmailIn, db: Session = Depends
     c = db.query(Candidat).filter(Candidat.email == email).first()
     if not c:
         raise HTTPException(status_code=404, detail="Aucun candidat trouvé avec cet email")
-    new_pwd = secrets.token_urlsafe(8)
+    new_pwd = mot_de_passe.generer()
     if not c.login:
         c.login = c.email
     c.password_hash = hash_password(new_pwd)
@@ -313,7 +313,7 @@ def reset_password_candidat(candidat_id: int, db: Session = Depends(get_db)):
     if not c:
         raise HTTPException(status_code=404, detail="Candidat introuvable")
 
-    new_pwd = secrets.token_urlsafe(8)  # ex: "aB3xZ9qR"
+    new_pwd = mot_de_passe.generer()  # ex: "aB3xZ9qR"
     if not c.login:
         c.login = c.email
     c.password_hash = hash_password(new_pwd)

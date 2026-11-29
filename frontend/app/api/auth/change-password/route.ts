@@ -25,8 +25,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Session invalide" }, { status: 401 });
     }
 
-    if (!current_password || !new_password || String(new_password).length < 8) {
-      return NextResponse.json({ error: "Mot de passe invalide (8 caractères minimum)" }, { status: 422 });
+    if (!current_password || !new_password) {
+      return NextResponse.json({ error: "Mot de passe invalide" }, { status: 422 });
     }
 
     let backendRes: Response;
@@ -43,7 +43,10 @@ export async function POST(req: NextRequest) {
     }
     if (!backendRes.ok) {
       const detail = (await backendRes.json().catch(() => null))?.detail;
-      return NextResponse.json({ error: detail ?? "Mot de passe actuel incorrect" }, { status: 401 });
+      return NextResponse.json(
+        { error: typeof detail === "string" ? detail : "Mot de passe actuel incorrect" },
+        { status: backendRes.status === 422 ? 422 : 401 },
+      );
     }
     const admin = await backendRes.json();
 

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Lock, Loader2, CheckCircle } from "lucide-react";
+import { useCaptcha } from "../../_espace/securite";
 
 const RED = "#C62828";
 
@@ -12,20 +13,22 @@ export default function AdminMotDePasseOubliePage() {
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState("");
+  const captcha = useCaptcha();
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!identifiant.trim()) return;
+    if (!identifiant.trim() || !captcha.pret) return;
     setLoading(true);
     setError("");
     try {
       const res = await fetch("/api/auth/forgot-password", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ identifiant: identifiant.trim() }),
+        body: JSON.stringify({ identifiant: identifiant.trim(), captcha: captcha.jeton }),
       });
       if (!res.ok) {
         const d = await res.json().catch(() => ({}));
+        captcha.reinitialiser();
         setError(d.error ?? "Une erreur est survenue.");
         return;
       }
@@ -83,10 +86,11 @@ export default function AdminMotDePasseOubliePage() {
                     className="w-full px-4 py-2.5 rounded-lg border border-black/10 bg-[#FAFAFA] text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-black/10 focus:border-black/20"
                   />
                 </div>
-                {error && <p className="text-xs text-red-600 bg-red-50 rounded-lg px-3 py-2">{error}</p>}
+                {captcha.element}
+                {error && <p className="text-xs text-red-800 bg-red-50 rounded-lg px-3 py-2">{error}</p>}
                 <button
                   type="submit"
-                  disabled={loading || !identifiant.trim()}
+                  disabled={loading || !identifiant.trim() || !captcha.pret}
                   className="w-full py-2.5 rounded-lg text-sm font-semibold text-white transition disabled:opacity-50 flex items-center justify-center gap-2"
                   style={{ backgroundColor: RED }}
                 >

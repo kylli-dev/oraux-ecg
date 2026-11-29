@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Loader2, Eye, EyeOff, LogIn } from "lucide-react";
 import { RED, AuthCard, Alert, inputClass, inputStyle, primaryButtonClass } from "./_ui";
+import { useCaptcha } from "../_espace/securite";
 
 const API_BASE = process.env.NEXT_PUBLIC_PORTAL_API_URL ?? "http://localhost:8000";
 
@@ -15,21 +16,23 @@ export default function CandidatLoginPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const captcha = useCaptcha();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!login.trim() || !password) return;
+    if (!login.trim() || !password || !captcha.pret) return;
     setLoading(true);
     setError("");
     try {
       const res = await fetch(`${API_BASE}/portal/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ login: login.trim(), password }),
+        body: JSON.stringify({ login: login.trim(), password, captcha: captcha.jeton }),
       });
       if (!res.ok) {
         // Message du serveur : essais restants avant blocage, ou délai si bloqué
-        const d = res.status === 429 || res.status === 401 ? await res.json().catch(() => null) : null;
+        const d = [400, 401, 429].includes(res.status) ? await res.json().catch(() => null) : null;
+        captcha.reinitialiser();
         setError(typeof d?.detail === "string" ? d.detail : "Identifiants incorrects. Vérifiez votre login et mot de passe.");
         return;
       }
@@ -101,11 +104,13 @@ export default function CandidatLoginPage() {
           </div>
         </div>
 
+        {captcha.element}
+
         {error && <Alert tone="error">{error}</Alert>}
 
         <button
           type="submit"
-          disabled={loading || !login.trim() || !password}
+          disabled={loading || !login.trim() || !password || !captcha.pret}
           className={primaryButtonClass}
           style={{ backgroundColor: RED }}
         >

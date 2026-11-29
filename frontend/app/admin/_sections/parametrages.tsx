@@ -37,6 +37,7 @@ import {
   put,
   useFiltre,
 } from "./commun";
+import { ReglesMotDePasse, motDePasseValide } from "../../_espace/securite";
 
 type MessageType = {
   code: string;
@@ -584,7 +585,7 @@ export function ParametragesSection() {
   useEffect(() => { if (tab === "comptes" && isSuperAdmin) loadAdmins(); }, [tab, isSuperAdmin, loadAdmins]);
 
   const createAdmin = async () => {
-    if (!newAdminUsername.trim() || newAdminPassword.length < 8) return;
+    if (!newAdminUsername.trim() || !motDePasseValide(newAdminPassword)) return;
     setCreatingAdmin(true);
     setAdminErr("");
     try {
@@ -848,19 +849,20 @@ export function ParametragesSection() {
                 </Field>
               </div>
               <div className="flex-1">
-                <Field label="Mot de passe" hint="8 caractères minimum">
+                <Field label="Mot de passe">
                   <PasswordInput
                     value={newAdminPassword}
                     onChange={(e) => setNewAdminPassword(e.target.value)}
                     placeholder="••••••••"
                   />
+                  <ReglesMotDePasse valeur={newAdminPassword} className="pt-2" />
                 </Field>
               </div>
               <Btn
                 label={creatingAdmin ? "Création…" : "Créer"}
                 icon={UserPlus}
                 onClick={createAdmin}
-                disabled={creatingAdmin || !newAdminUsername.trim() || newAdminPassword.length < 8}
+                disabled={creatingAdmin || !newAdminUsername.trim() || !motDePasseValide(newAdminPassword)}
               />
             </div>
             <Field label="Adresse email (recommandé)" hint="Permet d'utiliser « Mot de passe oublié » sur la page de connexion">
@@ -924,16 +926,17 @@ export function ParametragesSection() {
                       <Btn label="Annuler" small variant="ghost" onClick={() => { setEmailFor(null); setEmailValue(""); }} />
                     </div>
                   ) : resetPwFor === a.id ? (
-                    <div className="flex items-center gap-2 shrink-0">
-                      <div className="w-40">
+                    <div className="flex items-start gap-2 shrink-0">
+                      <div className="w-56">
                         <PasswordInput
                           autoFocus
                           value={resetPwValue}
                           onChange={(e) => setResetPwValue(e.target.value)}
                           placeholder="Nouveau mot de passe"
                         />
+                        <ReglesMotDePasse valeur={resetPwValue} className="pt-1.5 !grid-cols-1" />
                       </div>
-                      <Btn label="Valider" small onClick={() => submitResetPassword(a)} disabled={resetPwValue.length < 8} />
+                      <Btn label="Valider" small onClick={() => submitResetPassword(a)} disabled={!motDePasseValide(resetPwValue)} />
                       <Btn label="Annuler" small variant="ghost" onClick={() => { setResetPwFor(null); setResetPwValue(""); }} />
                     </div>
                   ) : (

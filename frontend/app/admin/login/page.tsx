@@ -3,6 +3,7 @@
 import { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Lock, Eye, EyeOff, Loader2, CheckCircle2 } from "lucide-react";
+import { useCaptcha } from "../../_espace/securite";
 
 const RED = "#C62828";
 // Durée maximale d'attente du réveil du backend Render (démarrage habituel : 30-60 s)
@@ -19,6 +20,7 @@ function LoginForm() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [waking, setWaking] = useState(false);
+  const captcha = useCaptcha();
   // État du serveur, réveillé dès l'affichage de la page (voir /api/wake) :
   // le démarrage se fait pendant la saisie des identifiants, pas après le clic.
   const [serveur, setServeur] = useState<"verification" | "demarrage" | "pret" | "injoignable">("verification");
@@ -54,7 +56,7 @@ function LoginForm() {
         const res = await fetch("/api/auth/login", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ username, password }),
+          body: JSON.stringify({ username, password, captcha: captcha.jeton }),
         });
         const contentType = res.headers.get("content-type") ?? "";
         const data = contentType.includes("application/json") ? await res.json() : null;
@@ -67,6 +69,7 @@ function LoginForm() {
         setWaking(false);
         if (res.ok) setServeur("pret");
         if (!res.ok) {
+          captcha.reinitialiser();
           throw new Error(data?.error ?? `Erreur serveur (${res.status})`);
         }
         router.push(from);
@@ -158,15 +161,17 @@ function LoginForm() {
               </p>
             )}
 
+            {captcha.element}
+
             {error && (
-              <p className="text-xs text-red-600 bg-red-50 rounded-lg px-3 py-2">
+              <p className="text-xs text-red-800 bg-red-50 rounded-lg px-3 py-2">
                 {error}
               </p>
             )}
 
             <button
               type="submit"
-              disabled={loading || !username || !password}
+              disabled={loading || !username || !password || !captcha.pret}
               className="w-full py-2.5 rounded-lg text-sm font-semibold text-white transition disabled:opacity-50"
               style={{ backgroundColor: RED }}
             >
