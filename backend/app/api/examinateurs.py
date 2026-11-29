@@ -1,6 +1,7 @@
 from datetime import datetime
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from app.core.admin_guard import require_admin
 from app.core.auth import hash_password
@@ -142,14 +143,32 @@ def set_actif_planning(examinateur_id: int, planning_id: int, body: dict, db: Se
     return out
 
 
+def _supprimer_examinateur(db: Session, ex: Examinateur) -> None:
+    db.query(Epreuve).filter_by(examinateur_id=ex.id).update({"examinateur_id": None})
+    db.query(Epreuve).filter_by(examinateur2_id=ex.id).update({"examinateur2_id": None})
+    db.delete(ex)
+
+
+class SelectionIds(BaseModel):
+    ids: List[int]
+
+
+@router.post("/supprimer-selection")
+def supprimer_selection(body: SelectionIds, db: Session = Depends(get_db)):
+    """Supprime plusieurs examinateurs en une fois (cases cochées dans la liste)."""
+    exs = db.query(Examinateur).filter(Examinateur.id.in_(body.ids)).all()
+    for ex in exs:
+        _supprimer_examinateur(db, ex)
+    db.commit()
+    return {"deleted": len(exs)}
+
+
 @router.delete("/{examinateur_id}", status_code=204)
 def delete_examinateur(examinateur_id: int, db: Session = Depends(get_db)):
     ex = db.get(Examinateur, examinateur_id)
     if not ex:
         raise HTTPException(status_code=404, detail="Examinateur not found")
-    db.query(Epreuve).filter_by(examinateur_id=examinateur_id).update({"examinateur_id": None})
-    db.query(Epreuve).filter_by(examinateur2_id=examinateur_id).update({"examinateur2_id": None})
-    db.delete(ex)
+    _supprimer_examinateur(db, ex)
     db.commit()
 
 

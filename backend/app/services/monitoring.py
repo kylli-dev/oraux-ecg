@@ -110,6 +110,9 @@ _AFFECTATIONS = {
 _SUPPRESSIONS_POST = {
     "POST /admin/epreuves/supprimer-triplet",
     "POST /admin/epreuves/supprimer-creneau",
+    "POST /admin/candidats/supprimer-selection",
+    "POST /admin/examinateurs/supprimer-selection",
+    "POST /admin/surveillants/supprimer-selection",
 }
 # DELETE qui ne sont pas des suppressions (annulation d'une absence)
 _DELETE_NON_SUPPRESSION = {
@@ -289,6 +292,7 @@ _LIBELLES = {
     "PUT /admin/candidats/{candidat_id}": "Modification d'un candidat",
     "DELETE /admin/candidats/{candidat_id}": "Suppression d'un candidat",
     "DELETE /admin/candidats/planning/{planning_id}/all": "Suppression de tous les candidats",
+    "POST /admin/candidats/supprimer-selection": "Suppression de candidats (sélection)",
     "POST /admin/gestion-candidats/candidat/{candidat_id}/inscrire": "Inscription d'un candidat (admin)",
     "POST /admin/gestion-candidats/candidat/{candidat_id}/inscrire-direct": "Inscription d'un candidat (admin)",
     "POST /admin/gestion-candidats/candidat/{candidat_id}/desinscrire": "Désinscription d'un candidat (admin)",
@@ -317,11 +321,13 @@ _LIBELLES = {
     "POST /admin/examinateurs/": "Création d'un examinateur",
     "PUT /admin/examinateurs/{examinateur_id}": "Modification d'un examinateur",
     "DELETE /admin/examinateurs/{examinateur_id}": "Suppression d'un examinateur",
+    "POST /admin/examinateurs/supprimer-selection": "Suppression d'examinateurs (sélection)",
     "POST /admin/examinateurs/assign-bulk": "Affectation d'examinateurs",
     "POST /admin/examinateurs/epreuves/{epreuve_id}/assigner": "Affectation d'un examinateur",
     "POST /admin/surveillants/": "Création d'un surveillant",
     "PUT /admin/surveillants/{surveillant_id}": "Modification d'un surveillant",
     "DELETE /admin/surveillants/{surveillant_id}": "Suppression d'un surveillant",
+    "POST /admin/surveillants/supprimer-selection": "Suppression de surveillants (sélection)",
     "POST /admin/surveillants/{surveillant_id}/envoyer-identifiants": "Envoi d'identifiants à un surveillant",
     "POST /surveillant/me/epreuves/{epreuve_id}/marquer-absent": "Candidat marqué absent (surveillant)",
     "DELETE /surveillant/me/epreuves/{epreuve_id}/marquer-absent": "Absence annulée (surveillant)",

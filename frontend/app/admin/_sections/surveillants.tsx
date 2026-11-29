@@ -275,6 +275,27 @@ export function SurveillantsSection() {
     } catch (e: unknown) { toast.error(e instanceof Error ? e.message : String(e)); }
   };
 
+  const [selection, setSelection] = useState<Set<number>>(new Set());
+  const basculerSelection = (id: number) => setSelection((prev) => {
+    const next = new Set(prev);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    return next;
+  });
+  const supprimerSelection = async () => {
+    const ids = surveillants.filter((s) => selection.has(s.id)).map((s) => s.id);
+    if (ids.length === 0) return;
+    if (!await confirm(
+      `Supprimer définitivement ${ids.length} surveillant${ids.length > 1 ? "s" : ""} ? Ils seront retirés de tous les plannings.`,
+      { confirmLabel: "Supprimer", danger: true }
+    )) return;
+    try {
+      const res = await post<{ deleted: number }>("surveillants/supprimer-selection", { ids });
+      toast.success(`${res.deleted} surveillant${res.deleted > 1 ? "s" : ""} supprimé${res.deleted > 1 ? "s" : ""}`);
+      setSelection(new Set());
+      load();
+    } catch (e: unknown) { toast.error(e instanceof Error ? e.message : String(e)); }
+  };
+
   const handleSendCredentials = async (s: Surveillant) => {
     if (!await confirm(
       `Générer un nouveau mot de passe provisoire pour ${s.prenom} ${s.nom} et le lui envoyer par email ? Son mot de passe actuel ne fonctionnera plus.`,
@@ -296,6 +317,14 @@ export function SurveillantsSection() {
       if (!`${s.nom} ${s.prenom} ${s.email}`.toLowerCase().includes(q)) return false;
     }
     return true;
+  });
+  const nbSelection = filtered.filter((s) => selection.has(s.id)).length;
+  const toutSelectionne = filtered.length > 0 && nbSelection === filtered.length;
+  const basculerTout = () => setSelection((prev) => {
+    const next = new Set(prev);
+    if (toutSelectionne) filtered.forEach((s) => next.delete(s.id));
+    else filtered.forEach((s) => next.add(s.id));
+    return next;
   });
 
   return (
@@ -369,10 +398,21 @@ export function SurveillantsSection() {
           ) : filtered.length === 0 ? (
             <Empty message="Aucun surveillant" sub="Créez le premier surveillant dans le pool global." />
           ) : (
+            <>
+            {nbSelection > 0 && (
+              <div className="flex flex-wrap items-center gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5">
+                <span className="text-sm font-medium text-gray-900">{nbSelection} sélectionné{nbSelection > 1 ? "s" : ""}</span>
+                <Btn label="Supprimer la sélection" icon={Trash2} onClick={supprimerSelection} small variant="danger" />
+                <button onClick={() => setSelection(new Set())} className="text-xs text-gray-800 underline hover:text-gray-900">Désélectionner</button>
+              </div>
+            )}
             <div className="rounded-xl border bg-white shadow-sm overflow-hidden">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="bg-[#F5F5F5] border-b">
+                    <th className="pl-5 pr-1 py-3 w-8">
+                      <input type="checkbox" checked={toutSelectionne} onChange={basculerTout} aria-label="Tout sélectionner" className="accent-[#C62828] cursor-pointer" />
+                    </th>
                     <th className="text-left px-5 py-3 text-xs font-semibold text-gray-800 tracking-wide">Nom</th>
                     <th className="text-left px-5 py-3 text-xs font-semibold text-gray-800 tracking-wide">Email</th>
                     <th className="text-left px-5 py-3 text-xs font-semibold text-gray-800 tracking-wide">Statut global</th>
@@ -384,7 +424,10 @@ export function SurveillantsSection() {
                 </thead>
                 <tbody>
                   {filtered.map((s) => (
-                    <tr key={s.id} className="border-t border-black/5 hover:bg-black/[0.012] transition">
+                    <tr key={s.id} className={`border-t border-black/5 transition ${selection.has(s.id) ? "bg-red-50/60" : "hover:bg-black/[0.012]"}`}>
+                      <td className="pl-5 pr-1 py-3">
+                        <input type="checkbox" checked={selection.has(s.id)} onChange={() => basculerSelection(s.id)} aria-label={`Sélectionner ${s.prenom} ${s.nom}`} className="accent-[#C62828] cursor-pointer" />
+                      </td>
                       <td className="px-5 py-3">
                         <p className="font-medium">{s.prenom} {s.nom}</p>
                       </td>
@@ -434,6 +477,7 @@ export function SurveillantsSection() {
                 </tbody>
               </table>
             </div>
+            </>
           )}
         </>
       )}
@@ -486,7 +530,7 @@ export function SurveillantsSection() {
             )}
             {r.deja_presents?.length > 0 && (
               <div>
-                <p className="text-xs font-medium text-gray-900 mb-1">Déjà présents (non recréés{selectedPlanningId ? ", associés au planning" : ""}) :</p>
+                <p className="text-xs font-medium text-gray-900 mb-1">Déjà enregistrés dans la base, tous plannings confondus (non recréés{selectedPlanningId ? ", associés à ce planning" : ""}) :</p>
                 <ul className="text-xs text-gray-900 space-y-0.5">
                   {r.deja_presents.map((x: { id: number; prenom: string; nom: string; email: string }) => (
                     <li key={x.id}>{x.prenom} {x.nom} — {x.email}</li>

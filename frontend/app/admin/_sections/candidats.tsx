@@ -219,6 +219,49 @@ export function CandidatsSection() {
     loadCandidats();
   };
 
+  const candidatsFiltres = candidats.filter((c) => {
+    const q = searchCand.trim().toLowerCase();
+    if (q && !c.nom.toLowerCase().includes(q) && !c.prenom.toLowerCase().includes(q)) return false;
+    if (filterProfil) {
+      const p = c.profil?.toUpperCase() ||
+        ((c.classe || "").toUpperCase().includes("ESH") ? "ESH" :
+         (c.classe || "").toUpperCase().includes("HGG") ? "HGG" : "");
+      if (p !== filterProfil) return false;
+    }
+    return true;
+  });
+
+  // Sélection multiple pour la suppression groupée
+  const [selection, setSelection] = useState<Set<number>>(new Set());
+  const nbSelection = candidatsFiltres.filter((c) => selection.has(c.id)).length;
+  const toutSelectionne = candidatsFiltres.length > 0 && nbSelection === candidatsFiltres.length;
+  const basculerSelection = (id: number) => setSelection((prev) => {
+    const next = new Set(prev);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    return next;
+  });
+  const basculerTout = () => setSelection((prev) => {
+    const next = new Set(prev);
+    if (toutSelectionne) candidatsFiltres.forEach((c) => next.delete(c.id));
+    else candidatsFiltres.forEach((c) => next.add(c.id));
+    return next;
+  });
+  const supprimerSelection = async () => {
+    const ids = candidatsFiltres.filter((c) => selection.has(c.id)).map((c) => c.id);
+    if (ids.length === 0) return;
+    if (!await confirm(
+      `Supprimer définitivement ${ids.length} candidat${ids.length > 1 ? "s" : ""} ? Leurs inscriptions, notes et places en liste d'attente seront supprimées et leurs créneaux libérés.`,
+      { confirmLabel: "Supprimer", danger: true }
+    )) return;
+    try {
+      const res = await post<{ deleted: number }>("candidats/supprimer-selection", { ids });
+      toast.success(`${res.deleted} candidat${res.deleted > 1 ? "s" : ""} supprimé${res.deleted > 1 ? "s" : ""}`);
+      setSelection(new Set());
+      if (selectedCandId !== null && ids.includes(selectedCandId)) setSelectedCandId(null);
+      loadCandidats();
+    } catch (e: unknown) { toast.error(e instanceof Error ? e.message : String(e)); }
+  };
+
   return (
     <div className="w-full">
       <div className="flex items-center justify-between mb-6">
@@ -328,32 +371,36 @@ export function CandidatsSection() {
               ) : candidats.length === 0 ? (
                 <Empty message="Aucun candidat" sub="Ajoutez des candidats à ce planning." />
               ) : (
+                <>
+                {nbSelection > 0 && (
+                  <div className="mb-3 flex flex-wrap items-center gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5">
+                    <span className="text-sm font-medium text-gray-900">{nbSelection} sélectionné{nbSelection > 1 ? "s" : ""}</span>
+                    <Btn label="Supprimer la sélection" icon={Trash2} onClick={supprimerSelection} small variant="danger" />
+                    <button onClick={() => setSelection(new Set())} className="text-xs text-gray-800 underline hover:text-gray-900">Désélectionner</button>
+                  </div>
+                )}
                 <div className="rounded-xl border bg-white shadow-sm overflow-hidden">
                   <table className="w-full text-sm">
                     <thead>
                       <tr className="bg-[#F5F5F5] text-left">
+                        <th className="pl-5 pr-1 py-3.5 w-8">
+                          <input type="checkbox" checked={toutSelectionne} onChange={basculerTout} aria-label="Tout sélectionner (liste filtrée)" className="accent-[#C62828] cursor-pointer" />
+                        </th>
                         {["Nom", "Prénom", "Email", "Profil", "Statut", ""].map((h) => (
                           <th key={h} className="px-5 py-3.5 text-xs font-semibold text-gray-800 tracking-wide">{h}</th>
                         ))}
                       </tr>
                     </thead>
                     <tbody>
-                      {candidats.filter((c) => {
-                        const q = searchCand.trim().toLowerCase();
-                        if (q && !c.nom.toLowerCase().includes(q) && !c.prenom.toLowerCase().includes(q)) return false;
-                        if (filterProfil) {
-                          const p = c.profil?.toUpperCase() ||
-                            ((c.classe || "").toUpperCase().includes("ESH") ? "ESH" :
-                             (c.classe || "").toUpperCase().includes("HGG") ? "HGG" : "");
-                          if (p !== filterProfil) return false;
-                        }
-                        return true;
-                      }).map((c) => (
+                      {candidatsFiltres.map((c) => (
                         <tr
                           key={c.id}
                           onClick={() => setSelectedCandId(c.id)}
-                          className={`border-t border-black/5 cursor-pointer hover:bg-black/[0.02] transition ${selectedCandId === c.id ? "bg-red-50 border-l-2 border-l-[#C62828]" : ""}`}
+                          className={`border-t border-black/5 cursor-pointer hover:bg-black/[0.02] transition ${selectedCandId === c.id ? "bg-red-50 border-l-2 border-l-[#C62828]" : selection.has(c.id) ? "bg-red-50/60" : ""}`}
                         >
+                          <td className="pl-5 pr-1 py-3.5" onClick={(e) => e.stopPropagation()}>
+                            <input type="checkbox" checked={selection.has(c.id)} onChange={() => basculerSelection(c.id)} aria-label={`Sélectionner ${c.prenom} ${c.nom}`} className="accent-[#C62828] cursor-pointer" />
+                          </td>
                           <td className="px-5 py-3.5 font-medium">{c.nom}</td>
                           <td className="px-5 py-3.5">{c.prenom}</td>
                           <td className="px-5 py-3.5 text-gray-800">{c.email}</td>
@@ -399,6 +446,7 @@ export function CandidatsSection() {
                     </tbody>
                   </table>
                 </div>
+                </>
               )}
             </>
           )}

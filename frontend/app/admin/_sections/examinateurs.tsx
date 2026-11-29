@@ -1309,6 +1309,7 @@ function CreateExaminateurForm({
 
 export function ExaminateursSection() {
   const toast = useToast();
+  const confirm = useConfirm();
   const intention = useIntentionAffectation("examinateur");
   const [plannings, setPlannings] = useState<Planning[]>([]);
   const [selectedPlanningId, setSelectedPlanningId] = useState<number | null>(intention?.planningId ?? null);
@@ -1371,6 +1372,37 @@ export function ExaminateursSection() {
     const q = searchEx.trim().toLowerCase();
     return `${ex.nom} ${ex.prenom} ${ex.email} ${ex.etablissement ?? ""}`.toLowerCase().includes(q);
   });
+
+  // Sélection multiple pour la suppression groupée
+  const [selection, setSelection] = useState<Set<number>>(new Set());
+  const nbSelection = filtered.filter((ex) => selection.has(ex.id)).length;
+  const toutSelectionne = filtered.length > 0 && nbSelection === filtered.length;
+  const basculerSelection = (id: number) => setSelection((prev) => {
+    const next = new Set(prev);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    return next;
+  });
+  const basculerTout = () => setSelection((prev) => {
+    const next = new Set(prev);
+    if (toutSelectionne) filtered.forEach((ex) => next.delete(ex.id));
+    else filtered.forEach((ex) => next.add(ex.id));
+    return next;
+  });
+  const supprimerSelection = async () => {
+    const ids = filtered.filter((ex) => selection.has(ex.id)).map((ex) => ex.id);
+    if (ids.length === 0) return;
+    if (!await confirm(
+      `Supprimer définitivement ${ids.length} examinateur${ids.length > 1 ? "s" : ""} ? Ils seront retirés de tous les plannings et de leurs épreuves.`,
+      { confirmLabel: "Supprimer", danger: true }
+    )) return;
+    try {
+      const res = await post<{ deleted: number }>("examinateurs/supprimer-selection", { ids });
+      toast.success(`${res.deleted} examinateur${res.deleted > 1 ? "s" : ""} supprimé${res.deleted > 1 ? "s" : ""}`);
+      setSelection(new Set());
+      if (selectedEx && ids.includes(selectedEx.id)) setSelectedEx(null);
+      loadExaminateurs();
+    } catch (e: unknown) { toast.error(e instanceof Error ? e.message : String(e)); }
+  };
 
   return (
     <div className="space-y-4">
@@ -1459,7 +1491,10 @@ export function ExaminateursSection() {
                 <option value="__aucun">— Sans établissement —</option>
               </select>
               <div className="flex items-center justify-between text-[11px] text-gray-800">
-                <span>{filtered.length} / {examinateurs.length} examinateur{examinateurs.length > 1 ? "s" : ""}</span>
+                <label className="inline-flex items-center gap-1.5 cursor-pointer" title="Tout sélectionner (liste filtrée)">
+                  <input type="checkbox" checked={toutSelectionne} onChange={basculerTout} disabled={filtered.length === 0} className="accent-[#C62828] cursor-pointer" />
+                  {filtered.length} / {examinateurs.length} examinateur{examinateurs.length > 1 ? "s" : ""}
+                </label>
                 {filtresExActifs && (
                   <button
                     onClick={() => { setFilterActif("tous"); setSearchEx(""); setFilterMatiereEx(""); setFilterEtabEx(""); }}
@@ -1474,23 +1509,48 @@ export function ExaminateursSection() {
               {loading ? <div className="p-4 text-center"><Spinner /></div> :
                filtered.length === 0 ? <p className="text-xs text-gray-700 text-center p-4">Aucun examinateur</p> :
                filtered.map((ex) => (
-                <button
+                <div
                   key={ex.id}
-                  onClick={() => { setSelectedEx(ex); setShowCreate(false); }}
-                  className={`w-full text-left px-3 py-2.5 transition text-sm flex items-center gap-2 ${
+                  className={`flex items-center transition border-l-2 ${
                     selectedEx?.id === ex.id
-                      ? "bg-[#C62828]/8 text-[#C62828] border-l-2 border-[#C62828]"
-                      : "hover:bg-black/[0.02] text-black border-l-2 border-transparent"
+                      ? "bg-[#C62828]/8 border-[#C62828]"
+                      : selection.has(ex.id) ? "bg-red-50/60 border-transparent" : "hover:bg-black/[0.02] border-transparent"
                   }`}
                 >
-                  <span className={`h-2 w-2 rounded-full shrink-0 ${ex.actif_planning === true ? "bg-green-500" : ex.actif_planning === false ? "bg-orange-400" : "bg-black/15"}`} />
-                  <div className="min-w-0">
-                    <p className="truncate font-medium text-sm">{ex.prenom} {ex.nom}</p>
-                    <p className="truncate text-xs text-gray-700">{ex.matieres.join(", ") || "—"}</p>
-                  </div>
-                </button>
+                  <input
+                    type="checkbox"
+                    checked={selection.has(ex.id)}
+                    onChange={() => basculerSelection(ex.id)}
+                    aria-label={`Sélectionner ${ex.prenom} ${ex.nom}`}
+                    className="ml-3 shrink-0 accent-[#C62828] cursor-pointer"
+                  />
+                  <button
+                    onClick={() => { setSelectedEx(ex); setShowCreate(false); }}
+                    className={`flex-1 min-w-0 text-left pl-2 pr-3 py-2.5 text-sm flex items-center gap-2 ${selectedEx?.id === ex.id ? "text-[#C62828]" : "text-black"}`}
+                  >
+                    <span className={`h-2 w-2 rounded-full shrink-0 ${ex.actif_planning === true ? "bg-green-500" : ex.actif_planning === false ? "bg-orange-400" : "bg-black/15"}`} />
+                    <div className="min-w-0">
+                      <p className="truncate font-medium text-sm">{ex.prenom} {ex.nom}</p>
+                      <p className="truncate text-xs text-gray-700">{ex.matieres.join(", ") || "—"}</p>
+                    </div>
+                  </button>
+                </div>
               ))}
             </div>
+            {nbSelection > 0 && (
+              <div className="p-3 border-t bg-red-50 space-y-2">
+                <div className="flex items-center justify-between text-xs text-gray-900">
+                  <span className="font-medium">{nbSelection} sélectionné{nbSelection > 1 ? "s" : ""}</span>
+                  <button onClick={() => setSelection(new Set())} className="underline hover:text-black">Désélectionner</button>
+                </div>
+                <button
+                  onClick={supprimerSelection}
+                  className="w-full flex items-center justify-center gap-1.5 text-sm text-white bg-[#C62828] rounded-lg py-2 hover:bg-[#B71C1C] transition font-medium"
+                >
+                  <Trash2 className="h-3.5 w-3.5" /> Supprimer la sélection
+                </button>
+              </div>
+            )}
             <div className="p-3 border-t">
               <button
                 onClick={() => { setShowCreate(true); setSelectedEx(null); }}
@@ -1568,7 +1628,7 @@ export function ExaminateursSection() {
             )}
             {r.deja_presents?.length > 0 && (
               <div>
-                <p className="text-xs font-medium text-gray-900 mb-1">Déjà présents (non recréés, associés au planning) :</p>
+                <p className="text-xs font-medium text-gray-900 mb-1">Déjà enregistrés dans la base, tous plannings confondus (non recréés, associés à ce planning) :</p>
                 <ul className="text-xs text-gray-900 space-y-0.5">
                   {r.deja_presents.map((x: { id: number; prenom: string; nom: string; email: string }) => (
                     <li key={x.id}>{x.prenom} {x.nom} — {x.email}</li>

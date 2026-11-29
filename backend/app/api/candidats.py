@@ -2,6 +2,7 @@ from typing import List, Optional
 
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
+from pydantic import BaseModel
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
@@ -193,23 +194,42 @@ def delete_all_candidats(planning_id: int, db: Session = Depends(get_db)):
     return {"deleted": count}
 
 
-@router.delete("/{candidat_id}", status_code=204)
-def delete_candidat(candidat_id: int, db: Session = Depends(get_db)):
-    c = db.get(Candidat, candidat_id)
-    if not c:
-        raise HTTPException(status_code=404, detail="Candidat not found")
+def _supprimer_candidats(db: Session, candidat_ids: list[int]) -> int:
+    """Supprime des candidats et tout ce qui leur est rattaché (cascade ORM manuelle)."""
+    ids = [c.id for c in db.query(Candidat.id).filter(Candidat.id.in_(candidat_ids)).all()]
+    if not ids:
+        return 0
     # Désassigner les épreuves liées
-    db.query(Epreuve).filter_by(candidat_id=candidat_id).update(
-        {"candidat_id": None, "statut": "LIBRE"}
+    db.query(Epreuve).filter(Epreuve.candidat_id.in_(ids)).update(
+        {"candidat_id": None, "statut": "LIBRE"}, synchronize_session="fetch"
     )
-    # Supprimer les enregistrements liés (cascade ORM manuelle)
-    insc_ids = [i.id for i in db.query(Inscription).filter_by(candidat_id=candidat_id).all()]
+    insc_ids = [i.id for i in db.query(Inscription.id).filter(Inscription.candidat_id.in_(ids)).all()]
     if insc_ids:
         db.query(InscriptionEpreuve).filter(InscriptionEpreuve.inscription_id.in_(insc_ids)).delete(synchronize_session="fetch")
-    db.query(Inscription).filter_by(candidat_id=candidat_id).delete()
-    db.query(ListeAttente).filter_by(candidat_id=candidat_id).delete()
-    db.query(Note).filter_by(candidat_id=candidat_id).delete()
-    db.delete(c)
+    db.query(Inscription).filter(Inscription.candidat_id.in_(ids)).delete(synchronize_session="fetch")
+    db.query(ListeAttente).filter(ListeAttente.candidat_id.in_(ids)).delete(synchronize_session="fetch")
+    db.query(Note).filter(Note.candidat_id.in_(ids)).delete(synchronize_session="fetch")
+    db.query(Candidat).filter(Candidat.id.in_(ids)).delete(synchronize_session="fetch")
+    return len(ids)
+
+
+class SelectionIds(BaseModel):
+    ids: List[int]
+
+
+@router.post("/supprimer-selection")
+def supprimer_selection(body: SelectionIds, db: Session = Depends(get_db)):
+    """Supprime plusieurs candidats en une fois (cases cochées dans la liste)."""
+    n = _supprimer_candidats(db, body.ids)
+    db.commit()
+    return {"deleted": n}
+
+
+@router.delete("/{candidat_id}", status_code=204)
+def delete_candidat(candidat_id: int, db: Session = Depends(get_db)):
+    if not db.get(Candidat, candidat_id):
+        raise HTTPException(status_code=404, detail="Candidat not found")
+    _supprimer_candidats(db, [candidat_id])
     db.commit()
 
 

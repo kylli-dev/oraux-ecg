@@ -5,6 +5,7 @@ from typing import List, Optional
 import openpyxl
 from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, UploadFile
 from fastapi.responses import Response
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.core.admin_guard import require_admin
@@ -263,6 +264,20 @@ def toggle_actif(surveillant_id: int, body: dict, db: Session = Depends(get_db))
     db.commit()
     db.refresh(s)
     return s
+
+
+class SelectionIds(BaseModel):
+    ids: List[int]
+
+
+@router.post("/supprimer-selection")
+def supprimer_selection(body: SelectionIds, db: Session = Depends(get_db)):
+    """Supprime plusieurs surveillants en une fois (cases cochées dans la liste)."""
+    survs = db.query(Surveillant).filter(Surveillant.id.in_(body.ids)).all()
+    for s in survs:
+        db.delete(s)
+    db.commit()
+    return {"deleted": len(survs)}
 
 
 @router.delete("/{surveillant_id}", status_code=204)
