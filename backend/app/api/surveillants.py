@@ -19,7 +19,7 @@ from app.schemas.surveillant import (
     SurveillantOut,
     SurveillantUpdate,
 )
-from app.services.email import send_credentials_surveillant
+from app.services.email import envoyer_identifiants_tache_fond, send_credentials_surveillant
 
 router = APIRouter(
     prefix="/admin/surveillants",
@@ -129,7 +129,7 @@ def import_surveillants(
 
     if envoyer_identifiants:
         for to, prenom, nom, plain in a_envoyer:
-            background_tasks.add_task(_envoyer_identifiants_import, to, prenom, nom, plain)
+            background_tasks.add_task(envoyer_identifiants_tache_fond, "surveillant", to, prenom, nom, plain)
 
     return {
         "created": len(crees),
@@ -138,18 +138,6 @@ def import_surveillants(
         "errors": erreurs,
         "emails_programmes": len(a_envoyer) if envoyer_identifiants else 0,
     }
-
-
-def _envoyer_identifiants_import(to: str, prenom: str, nom: str, plain: str) -> None:
-    """Tâche de fond : sa propre session (celle de la requête est fermée à ce stade)."""
-    from app.db.session import SessionLocal
-    db = SessionLocal()
-    try:
-        send_credentials_surveillant(to_email=to, prenom=prenom, nom=nom, login=to, plain_password=plain, db=db)
-    except Exception as e:  # un échec d'envoi ne doit pas interrompre les suivants
-        print(f"[import surveillants] email non envoyé à {to} : {e}")
-    finally:
-        db.close()
 
 
 # ── CRUD ──────────────────────────────────────────────────────────────────────

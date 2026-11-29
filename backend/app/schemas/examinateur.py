@@ -45,6 +45,12 @@ class ExaminateurOut(BaseModel):
         from_attributes = True
 
 
+class ExaminateurCreatedOut(ExaminateurOut):
+    """Retourné à la création et au renvoi des identifiants : inclut le mot de passe en clair."""
+    plain_password: str
+    email_sent: bool = False
+
+
 class AssignerExaminateurIn(BaseModel):
     examinateur_id: Optional[int] = None
     slot: int = 1  # 1 or 2

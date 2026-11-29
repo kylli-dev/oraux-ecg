@@ -1,20 +1,17 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
-import { motion } from "framer-motion";
 import { useToast, useConfirm } from "../Toast";
 import {
   ChevronRight,
   Plus,
   Trash2,
-  CheckCircle2,
   AlertTriangle,
   Shield,
   Key,
-  Copy,
-  Mail,
   Upload,
 } from "lucide-react";
+import { CredentialsModal, IdentifiantsGeneres } from "./identifiants";
 import {
   Btn,
   Empty,
@@ -48,85 +45,6 @@ type Surveillant = {
 };
 
 // ── Section : Surveillants ────────────────────────────────────────────────────
-
-function CredentialsModal({
-  nom, prenom, email, code_acces, plainPassword, emailSent,
-  onClose,
-}: {
-  nom: string; prenom: string; email: string; code_acces: string;
-  plainPassword: string; emailSent: boolean; onClose: () => void;
-}) {
-  const [copied, setCopied] = useState<string | null>(null);
-  const copy = (text: string, key: string) => {
-    const el = document.createElement('textarea');
-    el.value = text;
-    document.body.appendChild(el);
-    el.select();
-    document.execCommand('copy');
-    document.body.removeChild(el);
-    setCopied(key);
-    setTimeout(() => setCopied(null), 1500);
-  };
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
-      <motion.div
-        initial={{ opacity: 0, scale: 0.96 }}
-        animate={{ opacity: 1, scale: 1 }}
-        className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6"
-      >
-        <div className="flex items-center gap-2 mb-4">
-          <Key className="h-5 w-5 text-[#C62828]" />
-          <h3 className="text-base font-semibold">Identifiants générés</h3>
-        </div>
-        <p className="text-sm text-gray-800 mb-4">
-          {prenom} {nom} — <span className="font-mono text-xs">{email}</span>
-        </p>
-
-        {emailSent ? (
-          <div className="flex items-center gap-2 text-sm text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2 mb-4">
-            <Mail className="h-4 w-4 shrink-0" />
-            Email envoyé à {email}
-          </div>
-        ) : (
-          <div className="flex items-center gap-2 text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mb-4">
-            <Mail className="h-4 w-4 shrink-0" />
-            Email non envoyé (SMTP non configuré) — communiquez ces identifiants manuellement.
-          </div>
-        )}
-
-        <div className="space-y-2 mb-5">
-          {[
-            { label: "Login (email)", value: email, key: "login" },
-            { label: "Mot de passe", value: plainPassword, key: "pwd" },
-          ].map(({ label, value, key }) => (
-            <div key={key} className="flex items-center justify-between bg-gray-50 rounded-lg border px-3 py-2">
-              <div>
-                <p className="text-[10px] text-gray-700 uppercase tracking-wide">{label}</p>
-                <p className="text-sm font-mono font-medium">{value}</p>
-              </div>
-              <button
-                onClick={() => copy(value, key)}
-                className="text-gray-700 hover:text-[#C62828] transition"
-                title="Copier"
-              >
-                {copied === key
-                  ? <CheckCircle2 className="h-4 w-4 text-emerald-500" />
-                  : <Copy className="h-4 w-4" />}
-              </button>
-            </div>
-          ))}
-        </div>
-
-        <button
-          onClick={onClose}
-          className="w-full py-2 bg-black text-white text-sm font-semibold rounded-lg hover:bg-black/80 transition"
-        >
-          Fermer
-        </button>
-      </motion.div>
-    </div>
-  );
-}
 
 // ── Charge par surveillant ────────────────────────────────────────────────────
 // Nombre de créneaux surveillés par personne (1er et 2ᵉ surveillant), pour équilibrer la
@@ -298,10 +216,7 @@ export function SurveillantsSection() {
   const [loading, setLoading] = useState(false);
   const [showCreate, setShowCreate] = useState(false);
   const [showImport, setShowImport] = useState(false);
-  const [credentials, setCredentials] = useState<{
-    nom: string; prenom: string; email: string; code_acces: string;
-    plainPassword: string; emailSent: boolean;
-  } | null>(null);
+  const [credentials, setCredentials] = useState<IdentifiantsGeneres | null>(null);
   const [filterActif, setFilterActif] = useFiltre<"tous" | "actif" | "inactif">("surveillants:actif", "tous");
   const [survRecherche] = useState(() => intentions.surveillant);
   useEffect(() => { if (survRecherche) intentions.surveillant = null; }, [survRecherche]);
@@ -361,16 +276,15 @@ export function SurveillantsSection() {
   };
 
   const handleSendCredentials = async (s: Surveillant) => {
+    if (!await confirm(
+      `Générer un nouveau mot de passe provisoire pour ${s.prenom} ${s.nom} et le lui envoyer par email ? Son mot de passe actuel ne fonctionnera plus.`,
+      { confirmLabel: "Générer et envoyer", danger: true }
+    )) return;
     try {
-      const res = await post<Surveillant & { plain_password: string; email_sent: boolean }>(
-        `surveillants/${s.id}/envoyer-identifiants`, {}
-      );
-      setCredentials({
-        nom: res.nom, prenom: res.prenom, email: res.email,
-        code_acces: res.code_acces, plainPassword: res.plain_password, emailSent: res.email_sent,
-      });
+      const res = await post<Surveillant & IdentifiantsGeneres>(`surveillants/${s.id}/envoyer-identifiants`, {});
+      setCredentials(res);
       if (res.email_sent) toast.success("Identifiants envoyés par email");
-      else toast.info("Nouveau mot de passe généré (SMTP non configuré)");
+      else toast.info("Nouveau mot de passe généré (email non envoyé)");
     } catch (e: unknown) { toast.error(e instanceof Error ? e.message : String(e)); }
   };
 
@@ -536,10 +450,7 @@ export function SurveillantsSection() {
           onSuccess={(res) => {
             setShowCreate(false);
             toast.success("Surveillant créé");
-            setCredentials({
-              nom: res.nom, prenom: res.prenom, email: res.email,
-              code_acces: res.code_acces, plainPassword: res.plain_password, emailSent: res.email_sent,
-            });
+            setCredentials(res);
             load();
           }}
         />
@@ -600,7 +511,7 @@ function CreateSurveillantForm({
   onSuccess,
 }: {
   planningId: number | null;
-  onSuccess: (res: Surveillant & { plain_password: string; email_sent: boolean }) => void;
+  onSuccess: (res: Surveillant & IdentifiantsGeneres) => void;
 }) {
   const [form, setForm] = useState({ nom: "", prenom: "", email: "" });
   const [loading, setLoading] = useState(false);
@@ -615,10 +526,7 @@ function CreateSurveillantForm({
     setLoading(true);
     setError("");
     try {
-      const res = await post<Surveillant & { plain_password: string; email_sent: boolean }>(
-        "surveillants/",
-        { ...form }
-      );
+      const res = await post<Surveillant & IdentifiantsGeneres>("surveillants/", { ...form });
       // Si un planning est sélectionné, on l'associe automatiquement
       if (planningId) {
         await patch(`surveillants/${res.id}/plannings/${planningId}`, { actif: true });

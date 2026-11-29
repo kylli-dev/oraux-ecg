@@ -13,7 +13,6 @@ from app.core.admin_guard import require_admin
 from app.core.auth import hash_password
 from app.db.deps import get_db
 from app.models.candidat import Candidat
-from app.models.examinateur import Examinateur
 from app.models.message_type import MessageType
 from app.models.matiere import Matiere
 from app.models.salle import Salle
@@ -106,6 +105,19 @@ MESSAGE_TYPE_DEFAULTS = {
             "<li><strong>Mot de passe :</strong> {password}</li></ul>"
             "<p>Accédez à la plateforme : <a href=\"{url}\">{url}</a></p>"
             "<p>Nous vous recommandons de modifier votre mot de passe dès la première connexion.</p>"
+            "<p>Cordialement,<br>Le service des admissions</p>"
+        ),
+    },
+    "EXAMINATEUR_IDENTIFIANTS": {
+        "sujet": "Accès à la plateforme des oraux ECG — vos identifiants",
+        "corps_html": (
+            "<p>Bonjour {prenom} {nom},</p>"
+            "<p>Vous avez été ajouté(e) comme examinateur·rice sur la plateforme des oraux ECG.</p>"
+            "<p>Vos identifiants de connexion :</p>"
+            "<ul><li><strong>Login :</strong> {login}</li>"
+            "<li><strong>Mot de passe :</strong> {password}</li></ul>"
+            "<p>Accédez à la plateforme : <a href=\"{url}\">{url}</a></p>"
+            "<p>Ce mot de passe est provisoire : vous devrez en choisir un nouveau à la première connexion.</p>"
             "<p>Cordialement,<br>Le service des admissions</p>"
         ),
     },
@@ -300,22 +312,8 @@ def reset_password_candidat(candidat_id: int, db: Session = Depends(get_db)):
     return ResetPasswordOut(login=c.login, new_password=new_pwd)
 
 
-@router.post("/examinateurs/{examinateur_id}/reset-password", response_model=ResetPasswordOut)
-def reset_password_examinateur(examinateur_id: int, db: Session = Depends(get_db)):
-    """Génère un nouveau mot de passe temporaire pour un examinateur."""
-    ex = db.get(Examinateur, examinateur_id)
-    if not ex:
-        raise HTTPException(status_code=404, detail="Examinateur introuvable")
-
-    new_pwd = secrets.token_urlsafe(8)
-    # Le mot de passe généré était renvoyé sans être enregistré : il ne permettait pas de
-    # se connecter. Il est désormais réellement appliqué au compte de l'examinateur.
-    ex.password_hash = hash_password(new_pwd)
-    ex.mot_de_passe_provisoire = True
-    ex.reset_token = None
-    ex.reset_token_expires_at = None
-    db.commit()
-    return ResetPasswordOut(login=ex.email, new_password=new_pwd)
+# Identifiants examinateur : POST /admin/examinateurs/{id}/envoyer-identifiants
+# (même logique que les surveillants : nouveau mot de passe provisoire + email).
 
 
 # ── Matières ────────────────────────────────────────────────────────────────────

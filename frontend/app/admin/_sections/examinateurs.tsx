@@ -5,7 +5,6 @@ import { useToast, useConfirm } from "../Toast";
 import {
   Plus,
   Trash2,
-  KeyRound,
   X,
   Loader2,
   Download,
@@ -47,6 +46,7 @@ import {
   useIntentionAffectation,
   useMatieres,
 } from "./commun";
+import { CredentialsModal, IdentifiantsGeneres } from "./identifiants";
 
 type Indisponibilite = {
   id: number;
@@ -924,8 +924,7 @@ function ExaminateurFiche({
   const [selectedMatieres, setSelectedMatieres] = useState<string[]>(ex.matieres);
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState("");
-  const [showIdentifiants, setShowIdentifiants] = useState(false);
-  const [mdpProvisoire, setMdpProvisoire] = useState<string | null>(null);
+  const [identifiants, setIdentifiants] = useState<IdentifiantsGeneres | null>(null);
   // Export du planning de l'examinateur (mêmes documents que dans son espace)
   const [showExport, setShowExport] = useState(false);
   const [exportPerimetre, setExportPerimetre] = useState<"planning" | "tous">("planning");
@@ -955,15 +954,18 @@ function ExaminateurFiche({
     finally { setExportEnCours(null); }
   };
   const [generationMdp, setGenerationMdp] = useState(false);
-  const genererMotDePasse = async () => {
+  // Même logique que les surveillants : nouveau mot de passe provisoire envoyé par email
+  const envoyerIdentifiants = async () => {
     if (!await confirm(
-      `Générer un nouveau mot de passe provisoire pour ${ex.prenom} ${ex.nom} ? Son mot de passe actuel ne fonctionnera plus.`,
-      { confirmLabel: "Générer", danger: true }
+      `Générer un nouveau mot de passe provisoire pour ${ex.prenom} ${ex.nom} et le lui envoyer par email ? Son mot de passe actuel ne fonctionnera plus.`,
+      { confirmLabel: "Générer et envoyer", danger: true }
     )) return;
     setGenerationMdp(true);
     try {
-      const r = await post<{ login: string; new_password: string }>(`parametrages/examinateurs/${ex.id}/reset-password`, {});
-      setMdpProvisoire(r.new_password);
+      const r = await post<IdentifiantsGeneres>(`examinateurs/${ex.id}/envoyer-identifiants`, {});
+      setIdentifiants(r);
+      if (r.email_sent) toast.success("Identifiants envoyés par email");
+      else toast.info("Nouveau mot de passe généré (email non envoyé)");
     } catch (e) { toast.error(e instanceof Error ? e.message : String(e)); }
     finally { setGenerationMdp(false); }
   };
@@ -1047,10 +1049,12 @@ function ExaminateurFiche({
             {ex.actif_planning === true ? "Actif ce planning" : ex.actif_planning === false ? "Inactif ce planning" : "Non associé"}
           </button>
           <button
-            onClick={() => setShowIdentifiants(true)}
-            className="text-xs px-2.5 py-1.5 rounded-lg border border-blue-200 text-blue-600 hover:bg-blue-50 transition font-medium flex items-center gap-1"
+            onClick={envoyerIdentifiants}
+            disabled={generationMdp}
+            title="Générer un mot de passe provisoire et l'envoyer par email"
+            className="text-xs px-2.5 py-1.5 rounded-lg border border-blue-200 text-blue-700 hover:bg-blue-50 transition font-medium flex items-center gap-1 disabled:opacity-50"
           >
-            <Send className="h-3 w-3" /> Identifiants
+            {generationMdp ? <Loader2 className="h-3 w-3 animate-spin" /> : <Send className="h-3 w-3" />} Identifiants
           </button>
           <button
             onClick={() => setShowExport(true)}
@@ -1180,50 +1184,7 @@ function ExaminateurFiche({
         </div>
       </Modal>
 
-      <Modal open={showIdentifiants} onClose={() => { setShowIdentifiants(false); setMdpProvisoire(null); }} title="Identifiants examinateur">
-        <div className="space-y-4">
-          <p className="text-sm text-gray-900">
-            <strong>{ex.prenom} {ex.nom}</strong> se connecte à l&apos;espace examinateur avec son adresse email
-            et son mot de passe.
-          </p>
-          <div className="rounded-lg bg-black/[0.03] p-4 space-y-2.5 font-mono text-sm border">
-            <div className="flex justify-between gap-4 items-center">
-              <span className="text-gray-900 text-xs uppercase tracking-wide">Login</span>
-              <span className="font-semibold select-all">{ex.email}</span>
-            </div>
-            {mdpProvisoire && (
-              <>
-                <div className="h-px bg-black/5" />
-                <div className="flex justify-between gap-4 items-center">
-                  <span className="text-gray-900 text-xs uppercase tracking-wide">Mot de passe provisoire</span>
-                  <span className="font-semibold select-all text-lg">{mdpProvisoire}</span>
-                </div>
-              </>
-            )}
-          </div>
-          {mdpProvisoire ? (
-            <p className="text-xs text-gray-900">
-              Communiquez ce mot de passe à l&apos;examinateur : il ne sera plus affiché après fermeture de cette fenêtre.
-              Il pourra le modifier depuis « Changer mon mot de passe ».
-            </p>
-          ) : (
-            <div className="space-y-2">
-              <p className="text-xs text-gray-900">
-                Première connexion ou mot de passe oublié : l&apos;examinateur clique sur « Mot de passe oublié ? »
-                sur la page de connexion et reçoit un lien par email. Vous pouvez aussi lui générer un mot de passe provisoire.
-              </p>
-              <Btn
-                label={generationMdp ? "Génération…" : "Générer un mot de passe provisoire"}
-                icon={generationMdp ? Loader2 : KeyRound}
-                small
-                variant="ghost"
-                disabled={generationMdp}
-                onClick={genererMotDePasse}
-              />
-            </div>
-          )}
-        </div>
-      </Modal>
+      {identifiants && <CredentialsModal {...identifiants} onClose={() => setIdentifiants(null)} />}
     </div>
   );
 }
@@ -1236,7 +1197,7 @@ function CreateExaminateurForm({
   onCancel,
 }: {
   planningId: number;
-  onCreated: () => void;
+  onCreated: (res: IdentifiantsGeneres) => void;
   onCancel: () => void;
 }) {
   const matieres = useMatieres();
@@ -1272,7 +1233,7 @@ function CreateExaminateurForm({
   async function submit() {
     setLoading(true); setError("");
     try {
-      const created = await post<Examinateur>("examinateurs/", {
+      const created = await post<Examinateur & IdentifiantsGeneres>("examinateurs/", {
         nom: nom.trim().toUpperCase(), prenom: prenom.trim(), email: email.trim(),
         telephone: telephone.trim() || null,
         matieres: selectedMatieres,
@@ -1280,7 +1241,7 @@ function CreateExaminateurForm({
         etablissement: etablissement.trim() || null,
       });
       await patch(`examinateurs/${created.id}/plannings/${planningId}`, { actif: true });
-      onCreated();
+      onCreated(created);
     } catch (e: unknown) { setError(e instanceof Error ? e.message : "Erreur"); }
     finally { setLoading(false); }
   }
@@ -1335,7 +1296,7 @@ function CreateExaminateurForm({
         </Field>
         <ErrorMsg msg={error} />
         <div className="flex gap-2">
-          <Btn label={loading ? "Création…" : "Créer l'examinateur"} icon={Plus} onClick={submit}
+          <Btn label={loading ? "Création…" : "Créer et générer identifiants"} icon={Plus} onClick={submit}
             disabled={loading || !nom || !prenom || !email} />
           <Btn label="Annuler" onClick={onCancel} variant="ghost" />
         </div>
@@ -1355,6 +1316,7 @@ export function ExaminateursSection() {
   const [selectedEx, setSelectedEx] = useState<Examinateur | null>(null);
   const [showCreate, setShowCreate] = useState(false);
   const [showImportEx, setShowImportEx] = useState(false);
+  const [identifiantsCrees, setIdentifiantsCrees] = useState<IdentifiantsGeneres | null>(null);
   const [loading, setLoading] = useState(false);
   const [filterActif, setFilterActif] = useFiltre<"tous" | "actif" | "inactif">("examinateurs:actif", "tous");
   // Recherche globale : fiche de l'examinateur à ouvrir dès le chargement de la liste
@@ -1544,7 +1506,12 @@ export function ExaminateursSection() {
             {showCreate ? (
               <CreateExaminateurForm
                 planningId={selectedPlanningId}
-                onCreated={() => { setShowCreate(false); toast.success("Examinateur créé"); loadExaminateurs(); }}
+                onCreated={(res) => {
+                  setShowCreate(false);
+                  toast.success("Examinateur créé");
+                  setIdentifiantsCrees(res);
+                  loadExaminateurs();
+                }}
                 onCancel={() => setShowCreate(false)}
               />
             ) : selectedEx ? (
@@ -1568,35 +1535,52 @@ export function ExaminateursSection() {
         </div>
       )}
 
+      {identifiantsCrees && <CredentialsModal {...identifiantsCrees} onClose={() => setIdentifiantsCrees(null)} />}
+
       <ImportExcelModal
         open={showImportEx}
         onClose={() => setShowImportEx(false)}
         title="Importer des examinateurs"
+        libelle="examinateur"
         templateUrl={`/api/backend/excel/examinateurs/template`}
         uploadUrl={`/api/backend/excel/plannings/${selectedPlanningId}/examinateurs/import`}
         onSuccess={loadExaminateurs}
-        resultRenderer={(r) => r.examinateurs?.length > 0 && (
-          <div className="mt-3 max-h-40 overflow-y-auto">
-            <p className="text-xs font-medium text-green-700 mb-1">Examinateurs importés :</p>
-            <table className="w-full text-xs">
-              <thead><tr>
-                <th className="text-left text-green-700">Nom</th>
-                <th className="text-left text-green-700">Matières</th>
-              </tr></thead>
-              <tbody>
-                {r.examinateurs.map((e: {id: number; prenom: string; nom: string; matieres: string[]}) => (
-                  <tr key={e.id}>
-                    <td>{e.prenom} {e.nom}</td>
-                    <td>{e.matieres.join(", ")}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <p className="text-xs text-gray-900 mt-2">
-              Pour leur première connexion, les examinateurs cliquent sur « Mot de passe oublié ? » dans
-              l&apos;espace examinateur (lien envoyé par email), ou utilisent un mot de passe provisoire généré
-              depuis leur fiche (bouton « Identifiants »).
-            </p>
+        resultRenderer={(r) => (r.examinateurs?.length > 0 || r.deja_presents?.length > 0) && (
+          <div className="mt-3 max-h-48 overflow-y-auto space-y-2">
+            {r.examinateurs?.length > 0 && (
+              <div>
+                <p className="text-xs font-medium text-green-800 mb-1">Examinateurs créés :</p>
+                <table className="w-full text-xs text-gray-900">
+                  <thead><tr>
+                    <th className="text-left text-green-800">Nom</th>
+                    <th className="text-left text-green-800">Matières</th>
+                  </tr></thead>
+                  <tbody>
+                    {r.examinateurs.map((e: {id: number; prenom: string; nom: string; matieres: string[]}) => (
+                      <tr key={e.id}>
+                        <td>{e.prenom} {e.nom}</td>
+                        <td>{e.matieres.join(", ")}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            {r.deja_presents?.length > 0 && (
+              <div>
+                <p className="text-xs font-medium text-gray-900 mb-1">Déjà présents (non recréés, associés au planning) :</p>
+                <ul className="text-xs text-gray-900 space-y-0.5">
+                  {r.deja_presents.map((x: { id: number; prenom: string; nom: string; email: string }) => (
+                    <li key={x.id}>{x.prenom} {x.nom} — {x.email}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {r.emails_programmes > 0 && (
+              <p className="text-xs text-gray-900">
+                Les identifiants sont envoyés par email à {r.emails_programmes} examinateur{r.emails_programmes > 1 ? "s" : ""}.
+              </p>
+            )}
           </div>
         )}
       />

@@ -24,6 +24,7 @@ import os
 import smtplib
 import urllib.error
 import urllib.request
+from html import escape
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from typing import Optional
@@ -135,33 +136,17 @@ def build_from_template(db, code: str, variables: dict) -> Optional[tuple]:
         return tpl.sujet, tpl.corps_html
 
 
-def render_and_send(db, to_email: str, code: str, variables: dict) -> bool:
-    """
-    Récupère le template MessageType identifié par `code`,
-    substitue les variables et envoie l'email.
-    """
-    from app.models.message_type import MessageType
-    tpl = db.query(MessageType).filter_by(code=code).first()
-    if not tpl or not tpl.sujet or not tpl.corps_html:
-        return False
-    try:
-        subject = tpl.sujet.format(**variables)
-        body = tpl.corps_html.format(**variables)
-    except KeyError:
-        subject = tpl.sujet
-        body = tpl.corps_html
-    return send_email(to_email, subject, body)
+# ── Identifiants surveillant / examinateur ────────────────────────────────────
+# Même logique pour les deux rôles : modèle éditable dans Paramétrages
+# (SURVEILLANT_IDENTIFIANTS / EXAMINATEUR_IDENTIFIANTS), sinon modèle intégré ci-dessous.
 
+_IDENTIFIANTS_SUBJECT = "Accès à la plateforme des oraux ECG — vos identifiants"
 
-# ── Templates intégrés (fallback si le DB template est vide) ──────────────────
-
-_SURVEILLANT_SUBJECT = "Accès à la plateforme des oraux ECG — vos identifiants"
-
-_SURVEILLANT_BODY = """\
+_IDENTIFIANTS_BODY = """\
 <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto">
   <h2 style="color:#C62828">Oraux ECG — Identifiants de connexion</h2>
   <p>Bonjour <strong>{prenom} {nom}</strong>,</p>
-  <p>Vous avez été ajouté(e) comme surveillant(e) sur la plateforme des oraux ECG.
+  <p>Vous avez été ajouté(e) comme {role} sur la plateforme des oraux ECG.
      Voici vos identifiants :</p>
   <table style="border-collapse:collapse;margin:16px 0">
     <tr>
@@ -186,35 +171,58 @@ _SURVEILLANT_BODY = """\
 """
 
 
-def send_credentials_surveillant(
-    to_email: str,
-    prenom: str,
-    nom: str,
-    login: str,
-    plain_password: str,
-    db=None,
-) -> bool:
-    """Envoie les identifiants à un nouveau surveillant."""
+_ROLES_IDENTIFIANTS = {
+    # espace : (code du Message-type, libellé dans le modèle intégré)
+    "surveillant": ("SURVEILLANT_IDENTIFIANTS", "surveillant(e)"),
+    "examinateur": ("EXAMINATEUR_IDENTIFIANTS", "examinateur·rice"),
+}
+
+
+def build_credentials(espace: str, prenom: str, nom: str, login: str, plain_password: str, db=None) -> tuple:
+    """
+    (sujet, corps_html) de l'email d'identifiants pour `espace` (« surveillant » ou
+    « examinateur ») : modèle de Paramétrages s'il existe, sinon modèle intégré.
+    Les valeurs sont échappées (HTML) avant d'être insérées dans le modèle.
+    """
+    code, role = _ROLES_IDENTIFIANTS[espace]
     variables = {
-        "prenom": prenom,
-        "nom": nom,
-        "login": login,
-        "password": plain_password,
-        "url": SITE_URL,
+        "prenom": escape(prenom or ""),
+        "nom": escape(nom or ""),
+        "login": escape(login or ""),
+        "password": escape(plain_password),
+        "url": f"{SITE_URL.rstrip('/')}/{espace}",
     }
-    # Essaie d'abord le template DB
     if db is not None:
-        sent = render_and_send(db, to_email, "SURVEILLANT_IDENTIFIANTS", variables)
-        if sent:
-            return True
-    # Fallback sur le template intégré
-    try:
-        body = _SURVEILLANT_BODY.format(**variables)
-        subject = _SURVEILLANT_SUBJECT
-    except KeyError:
-        body = _SURVEILLANT_BODY
-        subject = _SURVEILLANT_SUBJECT
+        message = build_from_template(db, code, variables)
+        if message:
+            return message
+    return _IDENTIFIANTS_SUBJECT, _IDENTIFIANTS_BODY.format(role=role, **variables)
+
+
+def send_credentials(espace: str, to_email: str, prenom: str, nom: str, login: str, plain_password: str, db=None) -> bool:
+    """Construit puis envoie l'email d'identifiants. True si l'envoi a réussi."""
+    subject, body = build_credentials(espace, prenom, nom, login, plain_password, db=db)
     return send_email(to_email, subject, body)
+
+
+def send_credentials_surveillant(to_email: str, prenom: str, nom: str, login: str, plain_password: str, db=None) -> bool:
+    return send_credentials("surveillant", to_email, prenom, nom, login, plain_password, db=db)
+
+
+def send_credentials_examinateur(to_email: str, prenom: str, nom: str, login: str, plain_password: str, db=None) -> bool:
+    return send_credentials("examinateur", to_email, prenom, nom, login, plain_password, db=db)
+
+
+def envoyer_identifiants_tache_fond(espace: str, to: str, prenom: str, nom: str, plain: str) -> None:
+    """Tâche de fond (imports) : sa propre session, celle de la requête est fermée à ce stade."""
+    from app.db.session import SessionLocal
+    db = SessionLocal()
+    try:
+        send_credentials(espace, to, prenom, nom, to, plain, db=db)
+    except Exception as e:  # un échec d'envoi ne doit pas interrompre les suivants
+        print(f"[email] identifiants {espace} non envoyés à {to} : {e}", flush=True)
+    finally:
+        db.close()
 
 
 # ── Mot de passe oublié (candidat) ────────────────────────────────────────────

@@ -1,7 +1,7 @@
 """
 Import / Export Excel des plannings.
 """
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, UploadFile, File
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
@@ -168,9 +168,13 @@ def export_parametrages_excel(db: Session = Depends(get_db)):
 @router.post("/plannings/{planning_id}/examinateurs/import")
 def import_examinateurs_excel(
     planning_id: int,
+    background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
+    envoyer_identifiants: bool = True,
     db: Session = Depends(get_db),
 ):
+    """Comme l'import des surveillants : identifiants envoyés par email, en arrière-plan."""
+    from app.services.email import envoyer_identifiants_tache_fond
     if not file.filename or not file.filename.endswith((".xlsx", ".xls")):
         raise HTTPException(status_code=400, detail="Fichier Excel (.xlsx) requis")
     content = file.file.read()
@@ -178,4 +182,9 @@ def import_examinateurs_excel(
         result = import_examinateurs(db, planning_id, content)
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e))
+    a_envoyer = result.pop("a_envoyer")
+    if envoyer_identifiants:
+        for to, prenom, nom, plain in a_envoyer:
+            background_tasks.add_task(envoyer_identifiants_tache_fond, "examinateur", to, prenom, nom, plain)
+    result["emails_programmes"] = len(a_envoyer) if envoyer_identifiants else 0
     return result

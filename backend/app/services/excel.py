@@ -291,7 +291,12 @@ def import_examinateurs(db: Session, planning_id: int, file_bytes: bytes) -> dic
     Colonnes attendues :
       A: nom  B: prenom  C: email
       D: matieres (séparées par ';')  E: code_uai (optionnel)
+    Même logique que l'import des surveillants : une adresse déjà connue n'est pas recréée
+    (elle est seulement associée au planning) ; chaque nouvel examinateur reçoit un mot de
+    passe provisoire, renvoyé dans « a_envoyer » pour l'envoi des identifiants par email.
     """
+    from app.core.auth import hash_password
+
     planning = db.get(Planning, planning_id)
     if not planning:
         raise ValueError("Planning not found")
@@ -299,8 +304,14 @@ def import_examinateurs(db: Session, planning_id: int, file_bytes: bytes) -> dic
     wb = openpyxl.load_workbook(io.BytesIO(file_bytes), data_only=True)
     ws = wb.active
 
+    existants = {
+        e.strip().lower(): eid for eid, e in db.query(Examinateur.id, Examinateur.email).all() if e
+    }
     created = []
+    deja: list[dict] = []
     errors: list[str] = []
+    a_envoyer: list[tuple[str, str, str, str]] = []
+    vus: set[str] = set()
 
     for i, row in enumerate(ws.iter_rows(min_row=2, values_only=True), start=2):
         if not any(row):
@@ -315,32 +326,53 @@ def import_examinateurs(db: Session, planning_id: int, file_bytes: bytes) -> dic
             if not all([nom, prenom, email]):
                 errors.append(f"Ligne {i} : nom, prénom et email obligatoires")
                 continue
+            cle = email.lower()
+            if cle in vus:
+                errors.append(f"Ligne {i} : {email} figure déjà plus haut dans le fichier")
+                continue
+            vus.add(cle)
 
-            matieres = [m.strip() for m in matieres_raw.split(";") if m.strip()]
+            if cle in existants:
+                eid = existants[cle]
+                deja.append({"id": eid, "nom": nom, "prenom": prenom, "email": email})
+            else:
+                matieres = [m.strip() for m in matieres_raw.split(";") if m.strip()]
+                plain = secrets.token_urlsafe(10)
+                ex = Examinateur(
+                    nom=nom,
+                    prenom=prenom,
+                    email=email,
+                    matieres_json=json.dumps(matieres),
+                    code_uai=code_uai,
+                    password_hash=hash_password(plain, rounds=4),
+                    mot_de_passe_provisoire=True,
+                )
+                db.add(ex)
+                db.flush()
+                eid = ex.id
+                created.append({
+                    "id": ex.id,
+                    "nom": nom,
+                    "prenom": prenom,
+                    "email": email,
+                    "code_acces": ex.code_acces,
+                    "matieres": matieres,
+                })
+                a_envoyer.append((email, prenom, nom, plain))
 
-            ex = Examinateur(
-                nom=nom,
-                prenom=prenom,
-                email=email,
-                matieres_json=json.dumps(matieres),
-                code_uai=code_uai,
-            )
-            db.add(ex)
-            db.flush()
-            db.add(ExaminateurPlanning(examinateur_id=ex.id, planning_id=planning_id, actif=True))
-            created.append({
-                "id": ex.id,
-                "nom": nom,
-                "prenom": prenom,
-                "email": email,
-                "code_acces": ex.code_acces,
-                "matieres": matieres,
-            })
+            lien = db.query(ExaminateurPlanning).filter_by(examinateur_id=eid, planning_id=planning_id).first()
+            if lien:
+                lien.actif = True
+            else:
+                db.add(ExaminateurPlanning(examinateur_id=eid, planning_id=planning_id, actif=True))
         except Exception as ex_err:
             errors.append(f"Ligne {i} : {ex_err}")
 
     db.commit()
-    return {"created": len(created), "examinateurs": created, "errors": errors}
+    return {
+        "created": len(created), "examinateurs": created, "deja_presents": deja,
+        "errors": errors, "a_envoyer": a_envoyer,
+    }
 
 
 def export_template_examinateurs() -> bytes:

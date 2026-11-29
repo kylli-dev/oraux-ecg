@@ -1,8 +1,11 @@
+import secrets
 from datetime import datetime
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from app.core.admin_guard import require_admin
+from app.core.auth import hash_password
+from app.services.email import send_credentials_examinateur
 from app.db.deps import get_db
 from app.models.examinateur import Examinateur
 from app.models.examinateur_indisponibilite import ExaminateurIndisponibilite
@@ -10,7 +13,7 @@ from app.models.examinateur_planning import ExaminateurPlanning
 from app.models.epreuve import Epreuve
 from app.models.demi_journee import DemiJournee
 from app.schemas.examinateur import (
-    ExaminateurCreate, ExaminateurOut, ExaminateurUpdate, AssignerExaminateurIn,
+    ExaminateurCreate, ExaminateurCreatedOut, ExaminateurOut, ExaminateurUpdate, AssignerExaminateurIn,
     IndisponibiliteCreate, IndisponibiliteUpdate, IndisponibiliteOut,
     AssignBulkIn, AssignBulkOut, ConflictItem,
 )
@@ -42,16 +45,56 @@ def list_examinateurs(planning_id: Optional[int] = None, db: Session = Depends(g
     return result
 
 
-@router.post("/", response_model=ExaminateurOut, status_code=201)
+def _gen_password() -> str:
+    return secrets.token_urlsafe(10)
+
+
+def _identifiants_out(ex: Examinateur, plain_pwd: str, email_sent: bool) -> ExaminateurCreatedOut:
+    return ExaminateurCreatedOut(
+        **ExaminateurOut.model_validate(ex).model_dump(), plain_password=plain_pwd, email_sent=email_sent,
+    )
+
+
+@router.post("/", response_model=ExaminateurCreatedOut, status_code=201)
 def create_examinateur(body: ExaminateurCreate, db: Session = Depends(get_db)):
+    """
+    Crée un examinateur, génère un mot de passe provisoire et lui envoie ses identifiants
+    par email (même logique que les surveillants). Le mot de passe est aussi renvoyé en
+    clair pour affichage admin.
+    """
     data = body.model_dump()
     matieres = data.pop("matieres")
     ex = Examinateur(**data)
     ex.matieres = matieres
+    plain_pwd = _gen_password()
+    ex.password_hash = hash_password(plain_pwd, rounds=4)
+    ex.mot_de_passe_provisoire = True
     db.add(ex)
     db.commit()
     db.refresh(ex)
-    return ex
+    email_sent = send_credentials_examinateur(
+        to_email=ex.email, prenom=ex.prenom, nom=ex.nom, login=ex.email, plain_password=plain_pwd, db=db,
+    )
+    return _identifiants_out(ex, plain_pwd, email_sent)
+
+
+@router.post("/{examinateur_id}/envoyer-identifiants", response_model=ExaminateurCreatedOut)
+def envoyer_identifiants(examinateur_id: int, db: Session = Depends(get_db)):
+    """Génère un nouveau mot de passe provisoire et l'envoie par email."""
+    ex = db.get(Examinateur, examinateur_id)
+    if not ex:
+        raise HTTPException(status_code=404, detail="Examinateur not found")
+    plain_pwd = _gen_password()
+    ex.password_hash = hash_password(plain_pwd, rounds=4)
+    ex.mot_de_passe_provisoire = True
+    ex.reset_token = None
+    ex.reset_token_expires_at = None
+    db.commit()
+    db.refresh(ex)
+    email_sent = send_credentials_examinateur(
+        to_email=ex.email, prenom=ex.prenom, nom=ex.nom, login=ex.email, plain_password=plain_pwd, db=db,
+    )
+    return _identifiants_out(ex, plain_pwd, email_sent)
 
 
 @router.get("/{examinateur_id}", response_model=ExaminateurOut)
