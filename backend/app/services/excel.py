@@ -304,8 +304,12 @@ def import_examinateurs(db: Session, planning_id: int, file_bytes: bytes) -> dic
     wb = openpyxl.load_workbook(io.BytesIO(file_bytes), data_only=True)
     ws = wb.active
 
+    # Fiches déjà en base, par e-mail : on renvoie leurs nom/prénom réels (pas ceux du fichier),
+    # pour que l'admin puisse les retrouver dans la liste.
     existants = {
-        e.strip().lower(): eid for eid, e in db.query(Examinateur.id, Examinateur.email).all() if e
+        e.strip().lower(): (eid, n, p, e)
+        for eid, n, p, e in db.query(Examinateur.id, Examinateur.nom, Examinateur.prenom, Examinateur.email).all()
+        if e
     }
     created = []
     deja: list[dict] = []
@@ -333,8 +337,8 @@ def import_examinateurs(db: Session, planning_id: int, file_bytes: bytes) -> dic
             vus.add(cle)
 
             if cle in existants:
-                eid = existants[cle]
-                deja.append({"id": eid, "nom": nom, "prenom": prenom, "email": email})
+                eid, nom_base, prenom_base, email_base = existants[cle]
+                deja.append({"id": eid, "nom": nom_base, "prenom": prenom_base, "email": email_base})
             else:
                 matieres = [m.strip() for m in matieres_raw.split(";") if m.strip()]
                 plain = generer_mot_de_passe()

@@ -79,8 +79,11 @@ def import_surveillants(
         raise HTTPException(status_code=400, detail="Fichier Excel illisible")
     ws = wb.active
 
+    # Fiches déjà en base, par e-mail : on renvoie leurs nom/prénom réels (pas ceux du fichier)
     existants = {
-        e.lower(): sid for sid, e in db.query(Surveillant.id, Surveillant.email).all() if e
+        e.strip().lower(): (sid, n, p, e)
+        for sid, n, p, e in db.query(Surveillant.id, Surveillant.nom, Surveillant.prenom, Surveillant.email).all()
+        if e
     }
     crees: list[dict] = []
     deja: list[dict] = []
@@ -108,8 +111,8 @@ def import_surveillants(
         vus.add(cle)
 
         if cle in existants:
-            sid = existants[cle]
-            deja.append({"id": sid, "nom": nom.upper(), "prenom": prenom, "email": email})
+            sid, nom_base, prenom_base, email_base = existants[cle]
+            deja.append({"id": sid, "nom": nom_base, "prenom": prenom_base, "email": email_base})
         else:
             plain = _gen_password()
             s = Surveillant(nom=nom.upper(), prenom=prenom, email=email, actif=True,
