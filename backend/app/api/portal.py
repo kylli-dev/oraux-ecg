@@ -196,6 +196,7 @@ def login(body: LoginIn, request: Request, db: Session = Depends(get_db)):
     if not c or not c.password_hash or not verify_password(body.password, c.password_hash):
         limitation.echec(cles, "Identifiants incorrects. Vérifiez votre login et votre mot de passe.")
     limitation.effacer(cles[0][0])
+    mot_de_passe.refuser_si_provisoire_expire(c)
     signaler_acteur(request, "candidat", c.id)
     return TokenOut(access_token=create_access_token(c.id))
 

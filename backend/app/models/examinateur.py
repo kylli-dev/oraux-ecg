@@ -37,6 +37,8 @@ class Examinateur(Base):
     password_hash: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     # Mot de passe généré par l'admin (envoyé par email) : à changer dès la première connexion
     mot_de_passe_provisoire: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=false())
+    # Fin de validité du mot de passe provisoire (remplie automatiquement, cf. core/mot_de_passe.py)
+    mot_de_passe_provisoire_expire_le: Mapped[Optional[DateTime]] = mapped_column(DateTime(timezone=True), nullable=True)
     reset_token: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
     reset_token_expires_at: Mapped[Optional[DateTime]] = mapped_column(DateTime(timezone=True), nullable=True)
 

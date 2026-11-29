@@ -136,6 +136,7 @@ def login(body: LoginIn, request: Request, db: Session = Depends(get_db)):
     if not s or not s.password_hash or not verify_password(body.password, s.password_hash):
         limitation.echec(cles, "Email ou mot de passe incorrect.")
     limitation.effacer(cles[0][0])
+    mot_de_passe.refuser_si_provisoire_expire(s)
     signaler_acteur(request, "surveillant", s.id)
     return LoginOut(access_token=create_surveillant_token(s.id))
 

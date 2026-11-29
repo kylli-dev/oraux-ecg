@@ -164,7 +164,8 @@ _IDENTIFIANTS_BODY = """\
     </a>
   </p>
   <p style="color:#888;font-size:13px;margin-top:24px">
-    Nous vous recommandons de modifier votre mot de passe dès la première connexion.<br>
+    Ce mot de passe est provisoire et valable 24 heures : vous choisirez votre mot de passe
+    définitif à la première connexion.<br>
     Si vous avez reçu cet email par erreur, ignorez-le.
   </p>
 </div>

@@ -23,6 +23,10 @@ from app.models.admin import Admin
 from app.models.audit_log import AuditLog
 from app.models.notification_admin import NotificationAdmin
 
+# Date de fin des mots de passe provisoires, posée automatiquement (24 h)
+from app.core.mot_de_passe import installer_suivi_provisoire
+installer_suivi_provisoire()
+
 __all__ = [
     "Planning",
     "DemiJournee",

@@ -36,6 +36,8 @@ MESSAGE_TYPE_DEFAULTS = {
             "<ul><li><strong>Login :</strong> {login}</li>"
             "<li><strong>Mot de passe provisoire :</strong> {password}</li></ul>"
             "<p>Rendez-vous sur <a href=\"{url}\">{url}</a></p>"
+            "<p>Ce mot de passe provisoire est valable <strong>24 heures</strong> : connectez-vous "
+            "avant ce délai pour choisir votre mot de passe définitif.</p>"
             "<p>Cordialement,<br>Le service des admissions</p>"
         ),
     },
@@ -106,7 +108,8 @@ MESSAGE_TYPE_DEFAULTS = {
             "<ul><li><strong>Login :</strong> {login}</li>"
             "<li><strong>Mot de passe :</strong> {password}</li></ul>"
             "<p>Accédez à la plateforme : <a href=\"{url}\">{url}</a></p>"
-            "<p>Ce mot de passe est provisoire : vous devrez en choisir un nouveau à la première connexion.</p>"
+            "<p>Ce mot de passe est provisoire et valable <strong>24 heures</strong> : vous devrez "
+            "en choisir un nouveau à la première connexion.</p>"
             "<p>Cordialement,<br>Le service des admissions</p>"
         ),
     },

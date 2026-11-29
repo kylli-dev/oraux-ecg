@@ -267,6 +267,10 @@ def _run_migrations():
         "ALTER TABLE candidat ADD COLUMN mot_de_passe_provisoire BOOLEAN NOT NULL DEFAULT FALSE",
         "ALTER TABLE examinateur ADD COLUMN mot_de_passe_provisoire BOOLEAN NOT NULL DEFAULT FALSE",
         "ALTER TABLE surveillant ADD COLUMN mot_de_passe_provisoire BOOLEAN NOT NULL DEFAULT FALSE",
+        # Fin de validité (24 h) du mot de passe provisoire — vide = compte antérieur, sans limite
+        "ALTER TABLE candidat ADD COLUMN mot_de_passe_provisoire_expire_le TIMESTAMP WITH TIME ZONE",
+        "ALTER TABLE examinateur ADD COLUMN mot_de_passe_provisoire_expire_le TIMESTAMP WITH TIME ZONE",
+        "ALTER TABLE surveillant ADD COLUMN mot_de_passe_provisoire_expire_le TIMESTAMP WITH TIME ZONE",
         "ALTER TABLE message_type ADD COLUMN enregistre_le TIMESTAMP WITH TIME ZONE",
         # Monitoring : précision lisible de l'action (ex. gabarit appliqué et date)
         "ALTER TABLE audit_log ADD COLUMN detail VARCHAR(300)",

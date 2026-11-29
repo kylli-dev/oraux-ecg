@@ -171,6 +171,7 @@ def login(body: LoginIn, request: Request, db: Session = Depends(get_db)):
     if not ex or not ex.password_hash or not verify_password(body.password, ex.password_hash):
         limitation.echec(cles, "Email ou mot de passe incorrect.")
     limitation.effacer(cles[0][0])
+    mot_de_passe.refuser_si_provisoire_expire(ex)
     token = create_examinateur_token(ex.id)
     signaler_acteur(request, "examinateur", ex.id)
     return LoginOut(access_token=token)
