@@ -177,6 +177,8 @@ const MESSAGE_LABELS: Record<string, string> = {
   LISTE_ATTENTE:     "Enregistrement liste d'attente",
   PLACE_LIBEREE:     "Place libérée (liste d'attente, envoi manuel)",
   PUBLICATION_NOTES: "Publication des notes",
+  IDENTIFIANTS_INTERVENANT: "Identifiants surveillants et examinateurs",
+  REINITIALISATION_MDP: "Mot de passe oublié (lien de réinitialisation)",
   CONSIGNES_ACCUEIL: "Consignes importantes (page d'accueil candidat)",
   CONTACTS_SURVEILLANT: "Contacts utiles (espace surveillant)",
 };
@@ -184,6 +186,16 @@ const MESSAGE_LABELS: Record<string, string> = {
 // Codes qui ne sont pas des emails (pas de "Sujet") — juste du contenu affiché tel quel
 // sur une page du portail candidat ou de l'espace surveillant.
 const MESSAGE_NON_EMAIL_CODES = new Set(["CONSIGNES_ACCUEIL", "CONTACTS_SURVEILLANT"]);
+
+// Variables propres à un modèle (sinon : liste générique)
+const MESSAGE_VARIABLES: Record<string, { vars: string[]; aide?: string }> = {
+  IDENTIFIANTS_INTERVENANT: {
+    vars: ["{prenom}", "{nom}", "{login}", "{password}", "{url}", "{role}"],
+    aide: "Un seul modèle pour les surveillants et les examinateurs : {role} vaut « surveillant(e) » ou « examinateur·rice », {url} mène à l'espace correspondant.",
+  },
+  REINITIALISATION_MDP: { vars: ["{prenom}", "{nom}", "{login}", "{url}", "{minutes}"] },
+};
+const VARIABLES_GENERIQUES = ["{prenom}", "{nom}", "{login}", "{password}", "{date}", "{epreuves}", "{journees}", "{url}", "{jours}"];
 
 // ── ReferentielSection : générique Matières / Salles ──────────────────────────
 type ReferentielItem = { id: number; intitule: string; active: boolean };
@@ -770,7 +782,10 @@ export function ParametragesSection() {
               {!MESSAGE_NON_EMAIL_CODES.has(selected.code) && (
                 <div className="rounded-lg bg-gray-50 border border-gray-100 px-4 py-3 text-xs text-gray-700">
                   <p className="font-medium mb-1">Variables disponibles :</p>
-                  <p className="font-mono">{"{prenom}"} {"{nom}"} {"{login}"} {"{password}"} {"{date}"} {"{epreuves}"} {"{journees}"} {"{url}"} {"{jours}"}</p>
+                  <p className="font-mono">{(MESSAGE_VARIABLES[selected.code]?.vars ?? VARIABLES_GENERIQUES).join(" ")}</p>
+                  {MESSAGE_VARIABLES[selected.code]?.aide && (
+                    <p className="mt-1.5 text-gray-800">{MESSAGE_VARIABLES[selected.code].aide}</p>
+                  )}
                 </div>
               )}
             </div>

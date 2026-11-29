@@ -95,24 +95,13 @@ MESSAGE_TYPE_DEFAULTS = {
             "<p>Cordialement,<br>Le service des admissions</p>"
         ),
     },
-    "SURVEILLANT_IDENTIFIANTS": {
+    # Identifiants des surveillants ET des examinateurs (un seul modèle) : {role} vaut
+    # « surveillant(e) » ou « examinateur·rice », {url} mène à l'espace correspondant.
+    "IDENTIFIANTS_INTERVENANT": {
         "sujet": "Accès à la plateforme des oraux ECG — vos identifiants",
         "corps_html": (
             "<p>Bonjour {prenom} {nom},</p>"
-            "<p>Vous avez été ajouté(e) comme surveillant(e) sur la plateforme des oraux ECG.</p>"
-            "<p>Vos identifiants de connexion :</p>"
-            "<ul><li><strong>Login :</strong> {login}</li>"
-            "<li><strong>Mot de passe :</strong> {password}</li></ul>"
-            "<p>Accédez à la plateforme : <a href=\"{url}\">{url}</a></p>"
-            "<p>Nous vous recommandons de modifier votre mot de passe dès la première connexion.</p>"
-            "<p>Cordialement,<br>Le service des admissions</p>"
-        ),
-    },
-    "EXAMINATEUR_IDENTIFIANTS": {
-        "sujet": "Accès à la plateforme des oraux ECG — vos identifiants",
-        "corps_html": (
-            "<p>Bonjour {prenom} {nom},</p>"
-            "<p>Vous avez été ajouté(e) comme examinateur·rice sur la plateforme des oraux ECG.</p>"
+            "<p>Vous avez été ajouté(e) comme {role} sur la plateforme des oraux ECG.</p>"
             "<p>Vos identifiants de connexion :</p>"
             "<ul><li><strong>Login :</strong> {login}</li>"
             "<li><strong>Mot de passe :</strong> {password}</li></ul>"
@@ -165,8 +154,33 @@ MESSAGE_TYPE_DEFAULTS = {
 }
 
 
+_ANCIENS_IDENTIFIANTS = ("SURVEILLANT_IDENTIFIANTS", "EXAMINATEUR_IDENTIFIANTS")
+
+
+def _fusionner_identifiants(db: Session) -> None:
+    """
+    Remplace les anciens modèles SURVEILLANT_IDENTIFIANTS / EXAMINATEUR_IDENTIFIANTS par
+    IDENTIFIANTS_INTERVENANT. Le texte déjà personnalisé du modèle surveillant est conservé,
+    le rôle écrit en dur y devenant la variable {role}.
+    """
+    anciens = {m.code: m for m in db.query(MessageType).filter(MessageType.code.in_(_ANCIENS_IDENTIFIANTS)).all()}
+    if not anciens:
+        return
+    if not db.query(MessageType).filter_by(code="IDENTIFIANTS_INTERVENANT").first():
+        source = anciens.get("SURVEILLANT_IDENTIFIANTS") or anciens.get("EXAMINATEUR_IDENTIFIANTS")
+        if source and source.corps_html:
+            corps = source.corps_html
+            for role in ("surveillant(e)", "examinateur·rice"):
+                corps = corps.replace(role, "{role}")
+            db.add(MessageType(code="IDENTIFIANTS_INTERVENANT", sujet=source.sujet, corps_html=corps))
+    for m in anciens.values():
+        db.delete(m)
+    db.flush()
+
+
 def init_message_types(db: Session) -> None:
     """Crée les message-types manquants avec les valeurs par défaut."""
+    _fusionner_identifiants(db)
     for code, defaults in MESSAGE_TYPE_DEFAULTS.items():
         existing = db.query(MessageType).filter_by(code=code).first()
         if not existing:

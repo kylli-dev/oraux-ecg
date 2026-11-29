@@ -137,8 +137,8 @@ def build_from_template(db, code: str, variables: dict) -> Optional[tuple]:
 
 
 # ── Identifiants surveillant / examinateur ────────────────────────────────────
-# Même logique pour les deux rôles : modèle éditable dans Paramétrages
-# (SURVEILLANT_IDENTIFIANTS / EXAMINATEUR_IDENTIFIANTS), sinon modèle intégré ci-dessous.
+# Un seul modèle pour les deux rôles : IDENTIFIANTS_INTERVENANT (éditable dans Paramétrages,
+# variable {role}), sinon modèle intégré ci-dessous.
 
 _IDENTIFIANTS_SUBJECT = "Accès à la plateforme des oraux ECG — vos identifiants"
 
@@ -171,32 +171,34 @@ _IDENTIFIANTS_BODY = """\
 """
 
 
+CODE_IDENTIFIANTS = "IDENTIFIANTS_INTERVENANT"
+
+# espace → valeur de {role} dans le modèle
 _ROLES_IDENTIFIANTS = {
-    # espace : (code du Message-type, libellé dans le modèle intégré)
-    "surveillant": ("SURVEILLANT_IDENTIFIANTS", "surveillant(e)"),
-    "examinateur": ("EXAMINATEUR_IDENTIFIANTS", "examinateur·rice"),
+    "surveillant": "surveillant(e)",
+    "examinateur": "examinateur·rice",
 }
 
 
 def build_credentials(espace: str, prenom: str, nom: str, login: str, plain_password: str, db=None) -> tuple:
     """
     (sujet, corps_html) de l'email d'identifiants pour `espace` (« surveillant » ou
-    « examinateur ») : modèle de Paramétrages s'il existe, sinon modèle intégré.
+    « examinateur ») : modèle IDENTIFIANTS_INTERVENANT s'il existe, sinon modèle intégré.
     Les valeurs sont échappées (HTML) avant d'être insérées dans le modèle.
     """
-    code, role = _ROLES_IDENTIFIANTS[espace]
     variables = {
         "prenom": escape(prenom or ""),
         "nom": escape(nom or ""),
         "login": escape(login or ""),
         "password": escape(plain_password),
         "url": f"{SITE_URL.rstrip('/')}/{espace}",
+        "role": _ROLES_IDENTIFIANTS[espace],
     }
     if db is not None:
-        message = build_from_template(db, code, variables)
+        message = build_from_template(db, CODE_IDENTIFIANTS, variables)
         if message:
             return message
-    return _IDENTIFIANTS_SUBJECT, _IDENTIFIANTS_BODY.format(role=role, **variables)
+    return _IDENTIFIANTS_SUBJECT, _IDENTIFIANTS_BODY.format(**variables)
 
 
 def send_credentials(espace: str, to_email: str, prenom: str, nom: str, login: str, plain_password: str, db=None) -> bool:
