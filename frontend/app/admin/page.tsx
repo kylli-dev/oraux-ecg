@@ -179,6 +179,16 @@ export default function AdminPage() {
       setCleNavigation((c) => c + 1);
       return;
     }
+    // Conflit d'établissement : écran Conflits (et compteur du menu remis à jour)
+    if (n.type === "CONFLIT") {
+      setSection("conflits");
+      localStorage.setItem("admin_section", "conflits");
+      setSelectedPlanning(null);
+      setMobileSidebar(false);
+      setCleNavigation((c) => c + 1);
+      get<{ count: number }>("conflits/count").then((d) => setNbConflits(d.count)).catch(() => {});
+      return;
+    }
     // Incident signalé par un surveillant : fiche du candidat (où l'incident est affiché)
     if (n.type === "INCIDENT" && n.planning_id && n.candidat_id) {
       memoriserPlanning(n.planning_id);

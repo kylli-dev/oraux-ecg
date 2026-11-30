@@ -2,7 +2,7 @@
 from datetime import datetime, timezone
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Query
 from pydantic import BaseModel
 from sqlalchemy import or_
 from sqlalchemy.orm import Query as RequeteSQL, Session
@@ -10,6 +10,7 @@ from sqlalchemy.orm import Query as RequeteSQL, Session
 from app.core.admin_guard import require_admin
 from app.db.deps import get_db
 from app.models.notification_admin import NotificationAdmin
+from app.services.alertes_conflits import signaler_nouveaux_conflits
 
 router = APIRouter(
     prefix="/admin/notifications",
@@ -65,6 +66,7 @@ def _categorie(q: RequeteSQL, categorie: Optional[str]) -> RequeteSQL:
 
 @router.get("/", response_model=NotificationsOut)
 def lister(
+    background_tasks: BackgroundTasks,
     limite: int = Query(30, ge=1, le=200),
     categorie: Optional[str] = Query(None, pattern="^(metier|activite)$"),
     x_admin_role: Optional[str] = Header(default=None),
@@ -72,6 +74,12 @@ def lister(
     db: Session = Depends(get_db),
 ):
     """Les plus récentes d'abord (d'une catégorie, ou toutes), et le nombre de non lues."""
+    # Nouveaux conflits d'établissement → notification CONFLIT (jamais bloquant pour la cloche)
+    try:
+        signaler_nouveaux_conflits(db, background_tasks)
+    except Exception as exc:  # noqa: BLE001
+        db.rollback()
+        print(f"[notifications] vérification des conflits impossible : {exc}", flush=True)
     visibles = lambda: _visibles(db, x_admin_role, x_admin_id)
     lignes = _categorie(visibles(), categorie).order_by(NotificationAdmin.created_at.desc(), NotificationAdmin.id.desc()).limit(limite).all()
     non_lues_q = lambda c: _categorie(visibles(), c).filter(NotificationAdmin.lue_le.is_(None)).count()

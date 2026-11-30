@@ -37,6 +37,7 @@ class ConflitOut(BaseModel):
     examinateur_nom: str
     examinateur_prenom: str
     code_uai: str
+    planning_id: Optional[int] = None
 
 
 def detect_conflits(db: Session, planning_id: Optional[int] = None) -> List[ConflitOut]:
@@ -71,6 +72,7 @@ def detect_conflits(db: Session, planning_id: Optional[int] = None) -> List[Conf
                 examinateur_nom=examinateur.nom,
                 examinateur_prenom=examinateur.prenom,
                 code_uai=candidat.code_uai,
+                planning_id=dj.planning_id,
             )
         )
     conflits.sort(key=lambda c: (c.date, c.heure_debut))
