@@ -136,6 +136,27 @@ def build_from_template(db, code: str, variables: dict) -> Optional[tuple]:
         return tpl.sujet, tpl.corps_html
 
 
+def preparer_desinscription(db, candidat, epreuves) -> Optional[tuple]:
+    """
+    (destinataire, sujet, corps) de l'email DESINSCRIPTION (Message-type éditable dans
+    Paramétrages) pour un candidat dont l'inscription vient d'être annulée — ou None s'il
+    n'a pas d'adresse ou si l'inscription n'avait plus d'épreuve. `epreuves` = épreuves de
+    l'inscription annulée, pour retrouver la date de passage.
+    Appelée avant le commit ; l'envoi lui-même part en tâche de fond (send_email).
+    """
+    if candidat is None or not candidat.email or not epreuves:
+        return None
+    from app.models.demi_journee import DemiJournee
+    dates = [dj.date for dj in (db.get(DemiJournee, e.demi_journee_id) for e in epreuves) if dj is not None]
+    if not dates:
+        return None
+    message = build_from_template(db, "DESINSCRIPTION", {
+        "prenom": candidat.prenom, "nom": candidat.nom, "date": date_fr(min(dates)),
+        "url": f"{SITE_URL.rstrip('/')}/candidat",
+    })
+    return (candidat.email, *message) if message else None
+
+
 # ── Identifiants surveillant / examinateur ────────────────────────────────────
 # Un seul modèle pour les deux rôles : IDENTIFIANTS_INTERVENANT (éditable dans Paramétrages,
 # variable {role}), sinon modèle intégré ci-dessous.

@@ -45,7 +45,8 @@ from app.core import mot_de_passe
 from app.core.captcha import verifier_captcha
 from app.core.portal_guard import require_candidat
 from app.services.email import (
-    build_from_template, build_reset_password_candidat, date_fr, send_email, send_reset_password_candidat,
+    build_from_template, build_reset_password_candidat, date_fr, preparer_desinscription, send_email,
+    send_reset_password_candidat,
 )
 from app.services.inscriptions import annuler_inscriptions_orphelines, epreuves_valides
 from app.services.publication import condition_publiable, epreuve_publiable
@@ -727,6 +728,7 @@ def s_inscrire_triplet(
 @router.delete("/me/inscriptions/{inscription_id}", status_code=204)
 def annuler_inscription(
     inscription_id: int,
+    background_tasks: BackgroundTasks,
     candidat_id: int = Depends(require_candidat),
     db: Session = Depends(get_db),
 ):
@@ -753,14 +755,18 @@ def annuler_inscription(
             detail="La date de préavis est dépassée, vous ne pouvez plus vous désinscrire.",
         )
 
+    c = db.get(Candidat, candidat_id)
+    # Confirmation par email (Message-type DESINSCRIPTION), préparée avant de libérer les épreuves
+    email_desinscription = preparer_desinscription(db, c, eps)
     for e in eps:
         e.candidat_id = None
         e.statut = "LIBRE"
     insc.statut = "ANNULEE"
     insc.cancelled_at = _now_utc()
-    db.get(Candidat, candidat_id).statut = "IMPORTE"
+    c.statut = "IMPORTE"
     db.commit()
-    # TODO: envoyer Message-type Désinscription
+    if email_desinscription:
+        background_tasks.add_task(send_email, *email_desinscription)
 
 
 # ── Notes (JWT) ───────────────────────────────────────────────────────────────

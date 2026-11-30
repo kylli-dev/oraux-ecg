@@ -1267,14 +1267,14 @@ function CandidatGestionDrawer({
 
                 <div className="flex flex-wrap gap-2">
                   <button
-                    onClick={() => doAction("desinscrire", `Désinscrire ${fiche.nom} ${fiche.prenom} ?`, "Candidat désinscrit", true)}
+                    onClick={() => doAction("desinscrire", `Désinscrire ${fiche.nom} ${fiche.prenom} ? Un e-mail de confirmation lui sera envoyé.`, "Candidat désinscrit", true)}
                     disabled={loadingAction}
                     className="text-xs px-3 py-1.5 bg-red-50 text-red-700 border border-red-200 rounded-lg hover:bg-red-100 transition disabled:opacity-50"
                   >
                     Désinscrire
                   </button>
                   <button
-                    onClick={() => doAction("desinscrire-prereserver", "Désinscrire et préréserver les créneaux ?", "Désinscrit et créneaux préréservés", true)}
+                    onClick={() => doAction("desinscrire-prereserver", "Désinscrire et préréserver les créneaux ? Un e-mail de confirmation de désinscription sera envoyé au candidat.", "Désinscrit et créneaux préréservés", true)}
                     disabled={loadingAction}
                     className="text-xs px-3 py-1.5 bg-amber-50 text-amber-700 border border-amber-200 rounded-lg hover:bg-amber-100 transition disabled:opacity-50"
                   >
@@ -2430,14 +2430,14 @@ function GestionCandidatsTab({ planningId }: { planningId: number }) {
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <button
-                    onClick={() => doAction("desinscrire", `Désinscrire ${fiche.nom} ${fiche.prenom} ?`, "Candidat désinscrit")}
+                    onClick={() => doAction("desinscrire", `Désinscrire ${fiche.nom} ${fiche.prenom} ? Un e-mail de confirmation lui sera envoyé.`, "Candidat désinscrit")}
                     disabled={loadingAction}
                     className="text-xs px-3 py-1.5 bg-red-50 text-red-700 border border-red-200 rounded-lg hover:bg-red-100 transition disabled:opacity-50"
                   >
                     Désinscrire
                   </button>
                   <button
-                    onClick={() => doAction("desinscrire-prereserver", `Désinscrire et préréserver les créneaux ?`, "Désinscrit et créneaux préréservés")}
+                    onClick={() => doAction("desinscrire-prereserver", "Désinscrire et préréserver les créneaux ? Un e-mail de confirmation de désinscription sera envoyé au candidat.", "Désinscrit et créneaux préréservés")}
                     disabled={loadingAction}
                     className="text-xs px-3 py-1.5 bg-amber-50 text-amber-700 border border-amber-200 rounded-lg hover:bg-amber-100 transition disabled:opacity-50"
                   >

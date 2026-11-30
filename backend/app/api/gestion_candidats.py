@@ -1074,7 +1074,6 @@ def admin_inscrire(
     ancienne = _get_active_inscription(candidat_id, db)
     if ancienne:
         _cancel_inscription(ancienne, "LIBRE", db)
-        # TODO: envoyer Message-type Désinscription
 
     nouvelle = Inscription(candidat_id=candidat_id, statut="ACTIVE")
     db.add(nouvelle)
@@ -1094,32 +1093,39 @@ def admin_inscrire(
     return {"candidat_id": candidat_id, "inscription_id": nouvelle.id, "statut": "ACTIVE"}
 
 
-@router.post("/candidat/{candidat_id}/desinscrire")
-def admin_desinscrire(candidat_id: int, db: Session = Depends(get_db)):
-    """Désinscrit un candidat → épreuves LIBRE. Envoie Message-type Désinscription."""
+def _desinscrire(candidat_id: int, nouveau_statut: str, background_tasks: BackgroundTasks, db: Session) -> dict:
+    """
+    Annule l'inscription active du candidat (épreuves → `nouveau_statut`) et lui envoie
+    l'email de confirmation (Message-type DESINSCRIPTION) en tâche de fond.
+    """
+    from app.services.email import preparer_desinscription, send_email
+
     insc = _get_active_inscription(candidat_id, db)
     if not insc:
         raise HTTPException(status_code=404, detail="Aucune inscription active")
-    _cancel_inscription(insc, "LIBRE", db)
     c = db.get(Candidat, candidat_id)
+    email_desinscription = preparer_desinscription(db, c, epreuves_valides(insc))
+    _cancel_inscription(insc, nouveau_statut, db)
     c.statut = "IMPORTE"
     db.commit()
-    # TODO: envoyer Message-type Désinscription
-    return {"candidat_id": candidat_id, "statut": "ANNULEE", "epreuves_statut": "LIBRE"}
+    if email_desinscription:
+        background_tasks.add_task(send_email, *email_desinscription)
+    return {
+        "candidat_id": candidat_id, "statut": "ANNULEE", "epreuves_statut": nouveau_statut,
+        "email": email_desinscription[0] if email_desinscription else None,
+    }
+
+
+@router.post("/candidat/{candidat_id}/desinscrire")
+def admin_desinscrire(candidat_id: int, background_tasks: BackgroundTasks, db: Session = Depends(get_db)):
+    """Désinscrit un candidat → épreuves LIBRE. Envoie Message-type Désinscription."""
+    return _desinscrire(candidat_id, "LIBRE", background_tasks, db)
 
 
 @router.post("/candidat/{candidat_id}/desinscrire-prereserver")
-def admin_desinscrire_prereserver(candidat_id: int, db: Session = Depends(get_db)):
-    """Désinscrit un candidat et préréserve les créneaux → épreuves PRERESERVEE."""
-    insc = _get_active_inscription(candidat_id, db)
-    if not insc:
-        raise HTTPException(status_code=404, detail="Aucune inscription active")
-    _cancel_inscription(insc, "PRERESERVEE", db)
-    c = db.get(Candidat, candidat_id)
-    c.statut = "IMPORTE"
-    db.commit()
-    # TODO: envoyer Message-type Désinscription
-    return {"candidat_id": candidat_id, "statut": "ANNULEE", "epreuves_statut": "PRERESERVEE"}
+def admin_desinscrire_prereserver(candidat_id: int, background_tasks: BackgroundTasks, db: Session = Depends(get_db)):
+    """Désinscrit un candidat et préréserve les créneaux → épreuves PRERESERVEE. Envoie Message-type Désinscription."""
+    return _desinscrire(candidat_id, "PRERESERVEE", background_tasks, db)
 
 
 @router.get("/{planning_id}/epreuves-disponibles", response_model=List[EpreuveDisponibleOut])
