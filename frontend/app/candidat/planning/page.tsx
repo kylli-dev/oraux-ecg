@@ -272,7 +272,7 @@ export default function CandidatPlanningPage() {
       <PageHeader
         icon={<CalendarClock className="h-6 w-6" />}
         title="Mes créneaux d'oral"
-        subtitle="Un triplet regroupe vos trois épreuves sur une même demi-journée."
+        subtitle="Chaque créneau regroupe vos trois épreuves sur une même demi-journée."
       />
 
       {error && <Alert tone="error" className="mb-6">{error}</Alert>}
@@ -309,7 +309,7 @@ export default function CandidatPlanningPage() {
         </div>
       ) : (
         <Alert tone="warning" className="mb-10">
-          Vous n&apos;êtes inscrit à aucun triplet de créneaux pour l&apos;instant. Choisissez-en
+          Vous n&apos;êtes inscrit à aucun créneau pour l&apos;instant. Choisissez-en
           un ci-dessous.
         </Alert>
       )}
@@ -317,10 +317,10 @@ export default function CandidatPlanningPage() {
       {/* ── Triplets disponibles ── */}
       <div className="flex items-baseline justify-between gap-3 mb-4">
         <h2 className="text-lg font-bold text-gray-900">
-          {inscription ? "Changer de créneau" : "Triplets disponibles"}
+          {inscription ? "Changer de créneau" : "Créneaux disponibles"}
         </h2>
         <span className="text-sm text-gray-700 tabular-nums">
-          {tripletsAffiches.length} triplet{tripletsAffiches.length > 1 ? "s" : ""}
+          {tripletsAffiches.length} créneau{tripletsAffiches.length > 1 ? "x" : ""}
           {loading && <Loader2 className="inline h-3.5 w-3.5 ml-2 animate-spin" />}
         </span>
       </div>
@@ -357,8 +357,8 @@ export default function CandidatPlanningPage() {
             {loading
               ? "Chargement des créneaux…"
               : availableDates.length === 0
-                ? "Aucun triplet disponible pour l'instant."
-                : "Plus aucun triplet complet disponible à cette date. Choisissez une autre date."}
+                ? "Aucun créneau disponible pour l'instant."
+                : "Plus aucun créneau disponible à cette date. Choisissez une autre date."}
           </p>
         </div>
       ) : (
