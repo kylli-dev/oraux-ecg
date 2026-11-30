@@ -995,10 +995,29 @@ def prevenir_liste_attente(
     return {"email": c.email}
 
 
+def _preparer_convocation(c: Candidat, epreuves: list, db: Session):
+    """Convocation (Message-type CONVOCATION) si l'option du planning est cochée, sinon None."""
+    from app.services.email import preparer_convocation
+
+    planning = db.get(Planning, c.planning_id)
+    if planning is None or not planning.envoyer_convocations:
+        return None
+    return preparer_convocation(db, c, epreuves)
+
+
+def _programmer_convocation(email, background_tasks: BackgroundTasks):
+    from app.services.email import send_email
+
+    if email:
+        background_tasks.add_task(send_email, *email)
+    return email[0] if email else None
+
+
 @router.post("/candidat/{candidat_id}/inscrire")
 def admin_inscrire(
     candidat_id: int,
     body: InscrireIn,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
 ):
     """
@@ -1088,9 +1107,12 @@ def admin_inscrire(
     db.query(ListeAttente).filter_by(candidat_id=candidat_id).delete()
 
     c.statut = "INSCRIT"
+    email_convocation = _preparer_convocation(c, epreuves_a_attribuer, db)
     db.commit()
-    # TODO: envoyer Message-type Convocation
-    return {"candidat_id": candidat_id, "inscription_id": nouvelle.id, "statut": "ACTIVE"}
+    return {
+        "candidat_id": candidat_id, "inscription_id": nouvelle.id, "statut": "ACTIVE",
+        "convocation_envoyee_a": _programmer_convocation(email_convocation, background_tasks),
+    }
 
 
 def _desinscrire(candidat_id: int, nouveau_statut: str, background_tasks: BackgroundTasks, db: Session) -> dict:
@@ -1169,6 +1191,7 @@ def get_epreuves_disponibles(
 def admin_inscrire_direct(
     candidat_id: int,
     body: InscrireDirectIn,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
 ):
     """
@@ -1212,8 +1235,13 @@ def admin_inscrire_direct(
 
     db.query(ListeAttente).filter_by(candidat_id=candidat_id).delete()
     c.statut = "INSCRIT"
+    email_convocation = _preparer_convocation(c, epreuves_a_attribuer, db)
     db.commit()
-    return {"candidat_id": candidat_id, "inscription_id": nouvelle.id, "statut": "ACTIVE", "nb_epreuves": len(epreuves_a_attribuer)}
+    return {
+        "candidat_id": candidat_id, "inscription_id": nouvelle.id, "statut": "ACTIVE",
+        "nb_epreuves": len(epreuves_a_attribuer),
+        "convocation_envoyee_a": _programmer_convocation(email_convocation, background_tasks),
+    }
 
 
 @router.post("/candidat/{candidat_id}/casser-triplet")

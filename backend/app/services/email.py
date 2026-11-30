@@ -126,14 +126,22 @@ def build_from_template(db, code: str, variables: dict) -> Optional[tuple]:
         from app.api.parametrages import init_message_types
         init_message_types(db)
         tpl = db.query(MessageType).filter_by(code=code).first()
-    if not tpl or not tpl.sujet or not tpl.corps_html:
-        return None
+    sujet = tpl.sujet if tpl else None
+    corps = tpl.corps_html if tpl else None
+    if not sujet or not corps:
+        # Modèle vidé dans Paramétrages : on retombe sur le texte par défaut plutôt que de
+        # ne rien envoyer sans prévenir personne.
+        from app.api.parametrages import MESSAGE_TYPE_DEFAULTS
+        defaut = MESSAGE_TYPE_DEFAULTS.get(code)
+        if not defaut:
+            return None
+        sujet, corps = sujet or defaut["sujet"], corps or defaut["corps_html"]
     try:
-        return tpl.sujet.format(**variables), tpl.corps_html.format(**variables)
+        return sujet.format(**variables), corps.format(**variables)
     except (KeyError, IndexError, ValueError):
         # Variable inconnue ou accolade isolée saisie par l'admin : on envoie le texte
         # tel quel plutôt que de ne rien envoyer.
-        return tpl.sujet, tpl.corps_html
+        return sujet, corps
 
 
 def preparer_convocation(db, candidat, epreuves) -> Optional[tuple]:

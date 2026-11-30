@@ -151,6 +151,15 @@ type ListeAttenteAdminItem = {
   premier_enregistrement: string;
 };
 
+// Réponse des inscriptions faites par l'admin : à qui la convocation a été envoyée (null =
+// pas envoyée : option « Envoyer les convocations » du planning décochée ou pas d'e-mail)
+type ResultatInscription = { convocation_envoyee_a?: string | null };
+function suffixeConvocation(r: ResultatInscription): string {
+  return r.convocation_envoyee_a
+    ? ` — convocation envoyée à ${r.convocation_envoyee_a}`
+    : " — aucune convocation envoyée (option du planning décochée ou candidat sans e-mail)";
+}
+
 // ── Section : Candidats ────────────────────────────────────────────────────────
 export function CandidatsSection() {
   const toast = useToast();
@@ -900,8 +909,8 @@ function CandidatGestionDrawer({
   const doInscrire = async (t: TripletDisponible) => {
     setLoadingAction(true);
     try {
-      await post(`gestion-candidats/candidat/${candidatId}/inscrire`, { date: t.date, heure_debut: t.heure_debut, epreuve_ids: t.epreuves.map((e) => e.id) });
-      toast.success(fiche?.inscription ? "Réinscription effectuée" : "Candidat inscrit");
+      const r = await post<ResultatInscription>(`gestion-candidats/candidat/${candidatId}/inscrire`, { date: t.date, heure_debut: t.heure_debut, epreuve_ids: t.epreuves.map((e) => e.id) });
+      toast.success((fiche?.inscription ? "Réinscription effectuée" : "Candidat inscrit") + suffixeConvocation(r));
       refresh();
     } catch (e) { toast.error(e instanceof Error ? e.message : String(e)); }
     finally { setLoadingAction(false); }
@@ -986,8 +995,8 @@ function CandidatGestionDrawer({
     if (ids.length === 0) return;
     setLoadingAction(true);
     try {
-      await post(`gestion-candidats/candidat/${candidatId}/inscrire-direct`, { epreuve_ids: ids });
-      toast.success("Assignation libre effectuée");
+      const r = await post<ResultatInscription>(`gestion-candidats/candidat/${candidatId}/inscrire-direct`, { epreuve_ids: ids });
+      toast.success("Assignation libre effectuée" + suffixeConvocation(r));
       setModeLibre(false);
       setSelection({});
       setLibresData({});
@@ -1944,8 +1953,8 @@ function ListeAttenteTab({ planningId, candidatInitial = null }: { planningId: n
     if (!await confirm(`Inscrire ${c.nom} ${c.prenom} sur le créneau du ${fmt_date(t.date)} à ${t.heure_debut} ?`, { confirmLabel: "Inscrire" })) return;
     setLoadingAction(true);
     try {
-      await post(`gestion-candidats/candidat/${c.id}/inscrire`, { date: t.date, heure_debut: t.heure_debut, epreuve_ids: t.epreuves.map((e) => e.id) });
-      toast.success(`${c.prenom} ${c.nom} inscrit(e) — sorti(e) de la liste d'attente`);
+      const r = await post<ResultatInscription>(`gestion-candidats/candidat/${c.id}/inscrire`, { date: t.date, heure_debut: t.heure_debut, epreuve_ids: t.epreuves.map((e) => e.id) });
+      toast.success(`${c.prenom} ${c.nom} inscrit(e) — sorti(e) de la liste d'attente` + suffixeConvocation(r));
       setSelectedId(null);
       loadAll();
     } catch (e) { toast.error(e instanceof Error ? e.message : String(e)); }
@@ -2208,8 +2217,8 @@ function GestionCandidatsTab({ planningId }: { planningId: number }) {
     if (!selectedId) return;
     setLoadingAction(true);
     try {
-      await post(`gestion-candidats/candidat/${selectedId}/inscrire`, { date: t.date, heure_debut: t.heure_debut, epreuve_ids: t.epreuves.map((e) => e.id) });
-      toast.success("Candidat inscrit");
+      const r = await post<ResultatInscription>(`gestion-candidats/candidat/${selectedId}/inscrire`, { date: t.date, heure_debut: t.heure_debut, epreuve_ids: t.epreuves.map((e) => e.id) });
+      toast.success("Candidat inscrit" + suffixeConvocation(r));
       refresh();
     } catch (e) { toast.error(e instanceof Error ? e.message : String(e)); }
     finally { setLoadingAction(false); }
