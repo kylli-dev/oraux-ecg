@@ -415,8 +415,40 @@ from app.services.triplets import (  # noqa: E402
 )
 
 
+@router.get("/me/triplets/dates", response_model=List[Date])
+def get_dates_triplets(
+    candidat_id: int = Depends(require_candidat),
+    db: Session = Depends(get_db),
+):
+    """
+    Dates (à partir du préavis) ayant au moins une épreuve LIBRE et publiable pour le profil
+    du candidat. Requête légère : la page « Mes créneaux » s'en sert pour son filtre, puis
+    charge les triplets d'UNE date à la fois (calculer toutes les journées d'un coup était
+    trop long et faisait planter la page).
+    """
+    c = db.get(Candidat, candidat_id)
+    if not c:
+        raise HTTPException(status_code=404, detail="Candidat introuvable")
+    planning = db.get(Planning, c.planning_id)
+    q = (
+        db.query(DemiJournee.date)
+        .join(Epreuve, Epreuve.demi_journee_id == DemiJournee.id)
+        .filter(
+            DemiJournee.planning_id == c.planning_id,
+            DemiJournee.date >= _cutoff_date(planning),
+            Epreuve.statut == "LIBRE",
+            condition_publiable(),
+        )
+    )
+    matiere_exclue = _PROFIL_EXCLUSION.get(_profil_effectif(c))
+    if matiere_exclue:
+        q = q.filter(func.upper(Epreuve.matiere) != matiere_exclue)
+    return [d for (d,) in q.distinct().order_by(DemiJournee.date).all()]
+
+
 @router.get("/me/triplets", response_model=List[TripletOut])
 def get_triplets(
+    date: Optional[Date] = Query(default=None),
     candidat_id: int = Depends(require_candidat),
     db: Session = Depends(get_db),
 ):
@@ -424,6 +456,7 @@ def get_triplets(
     Retourne les triplets disponibles à l'inscription : ceux de la matrice de la journée
     type quand la journée en vient, sinon la rotation (voir services/triplets). Un triplet
     est disponible si chacune de ses cases a une épreuve LIBRE.
+    `date` : limite le calcul à cette journée (usage normal de la page candidat).
     """
     c = db.get(Candidat, candidat_id)
     if not c:
@@ -432,15 +465,13 @@ def get_triplets(
     planning = db.get(Planning, c.planning_id)
     cutoff = _cutoff_date(planning)
 
-    djs = (
-        db.query(DemiJournee)
-        .filter(
-            DemiJournee.planning_id == c.planning_id,
-            DemiJournee.date >= cutoff,
-        )
-        .order_by(DemiJournee.date, DemiJournee.heure_debut)
-        .all()
+    q_djs = db.query(DemiJournee).filter(
+        DemiJournee.planning_id == c.planning_id,
+        DemiJournee.date >= cutoff,
     )
+    if date is not None:
+        q_djs = q_djs.filter(DemiJournee.date == date)
+    djs = q_djs.order_by(DemiJournee.date, DemiJournee.heure_debut).all()
 
     from collections import defaultdict
 

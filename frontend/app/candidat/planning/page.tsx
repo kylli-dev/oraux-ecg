@@ -49,6 +49,15 @@ function authHeaders(token: string) {
   return { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
 }
 
+// Dernière date choisie dans le filtre, retenue d'une visite à l'autre (sur cet appareil)
+const CLE_DATE_MEMORISEE = "candidat_filtre_date";
+function dateMemorisee(): string {
+  try { return localStorage.getItem(CLE_DATE_MEMORISEE) ?? ""; } catch { return ""; }
+}
+function memoriserDate(d: string) {
+  try { localStorage.setItem(CLE_DATE_MEMORISEE, d); } catch { /* navigation privée */ }
+}
+
 // ── Composants ──────────────────────────────────────────────────────────────────
 function EpreuveRow({ ep }: { ep: EpreuveOut }) {
   return (
@@ -120,38 +129,54 @@ export default function CandidatPlanningPage() {
   const [confirmDesinscription, setConfirmDesinscription] = useState(false);
   // Confirmation de changement
   const [pendingTriplet, setPendingTriplet] = useState<Choix | null>(null);
-  // Filtre par date
+  // Filtre par date : une seule journée affichée à la fois (charger toutes les journées
+  // d'un coup était trop long et faisait planter la page). Par défaut la dernière date
+  // choisie par le candidat si elle est encore proposée, sinon la plus proche.
+  const [availableDates, setAvailableDates] = useState<string[]>([]);
   const [filterDate, setFilterDate] = useState("");
   // Triplet dont l'inscription est en cours — le spinner ne s'affiche que sur son bouton
   const [inscritKey, setInscritKey] = useState<string | null>(null);
+
+  const deconnecter = useCallback(() => {
+    sessionStorage.removeItem("candidat_token");
+    router.replace("/candidat");
+  }, [router]);
+
+  // Triplets d'une seule date
+  const loadTriplets = useCallback(async (tok: string, d: string) => {
+    if (!d) { setTriplets([]); return; }
+    const res = await fetch(`${API_BASE}/portal/me/triplets?date=${d}`, { headers: authHeaders(tok) });
+    if (res.status === 401) { deconnecter(); return; }
+    if (!res.ok) throw new Error("Erreur lors du chargement des créneaux");
+    setTriplets(await res.json());
+  }, [deconnecter]);
 
   const loadData = useCallback(async (tok: string) => {
     setLoading(true);
     setError("");
     try {
-      const [resInsc, resTriplets] = await Promise.all([
+      const [resInsc, resDates] = await Promise.all([
         fetch(`${API_BASE}/portal/me/inscription`, { headers: authHeaders(tok) }),
-        fetch(`${API_BASE}/portal/me/triplets`, { headers: authHeaders(tok) }),
+        fetch(`${API_BASE}/portal/me/triplets/dates`, { headers: authHeaders(tok) }),
       ]);
-      if (!resInsc.ok || !resTriplets.ok) {
-        if (resInsc.status === 401 || resTriplets.status === 401) {
-          sessionStorage.removeItem("candidat_token");
-          router.replace("/candidat");
-          return;
-        }
+      if (!resInsc.ok || !resDates.ok) {
+        if (resInsc.status === 401 || resDates.status === 401) { deconnecter(); return; }
         throw new Error("Erreur lors du chargement");
       }
-      const insc = await resInsc.json();
-      const trips = await resTriplets.json();
-      setInscription(insc);
-      setTriplets(trips);
+      setInscription(await resInsc.json());
+      const dates: string[] = await resDates.json();
+      setAvailableDates(dates);
+      const memo = dateMemorisee();
+      const choisie = dates.includes(memo) ? memo : (dates[0] ?? "");
+      setFilterDate(choisie);
+      await loadTriplets(tok, choisie);
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
       setLoading(false);
       setCharge(true);
     }
-  }, [router]);
+  }, [deconnecter, loadTriplets]);
 
   useEffect(() => {
     const tok = sessionStorage.getItem("candidat_token");
@@ -160,13 +185,19 @@ export default function CandidatPlanningPage() {
     loadData(tok);
   }, [router, loadData]);
 
-  // Après un rechargement (inscription, désinscription…), la date filtrée peut ne plus
-  // avoir aucun triplet : elle disparaît alors des filtres, qui retombaient visuellement
-  // sur « Toutes les dates » alors que le filtre restait actif (liste vide).
-  // On réinitialise le filtre dans ce cas pour que l'affichage et la sélection concordent.
-  useEffect(() => {
-    if (filterDate && !triplets.some((t) => t.date === filterDate)) setFilterDate("");
-  }, [triplets, filterDate]);
+  const choisirDate = async (d: string) => {
+    setFilterDate(d);
+    memoriserDate(d);
+    setLoading(true);
+    setError("");
+    try {
+      await loadTriplets(token, d);
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const doInscrire = async ({ date, heure_debut, cle }: Choix) => {
     setActionLoading(true);
@@ -223,11 +254,10 @@ export default function CandidatPlanningPage() {
 
   if (loading && !charge) return <PageLoader />;
 
-  const availableDates = Array.from(new Set(triplets.map((t) => t.date))).sort();
   // Une seule liste filtrée + triée (date puis heure de début), partagée par le compteur,
   // le message « aucun triplet » et l'affichage — les trois ne peuvent plus diverger.
   const tripletsAffiches = triplets
-    .filter((t) => !filterDate || t.date === filterDate)
+    .filter((t) => t.date === filterDate)
     .sort((a, b) => a.date.localeCompare(b.date) || a.heure_debut.localeCompare(b.heure_debut));
   // Regroupement par journée (la liste est déjà triée par date)
   const parJour: { date: string; triplets: TripletOut[] }[] = [];
@@ -295,45 +325,41 @@ export default function CandidatPlanningPage() {
         </span>
       </div>
 
-      {/* Filtre par date, toujours visible dès qu'il y a des triplets. Liste déroulante
-          plutôt qu'un <input type="date"> : seules les dates ayant réellement des triplets
-          sont proposées, et « Toutes les dates » retire le filtre. */}
+      {/* Choix de la journée : une seule date affichée à la fois. Liste déroulante plutôt
+          qu'un <input type="date"> : seules les dates ayant des créneaux libres sont proposées. */}
       {availableDates.length > 0 && (
         <div className="flex flex-wrap items-center gap-3 mb-5 bg-white rounded-2xl border border-black/5 shadow-sm px-4 py-3">
           <label htmlFor="filtre-date" className="flex items-center gap-2 text-sm font-semibold text-gray-900">
             <CalendarDays className="h-4 w-4" style={{ color: RED }} />
-            Filtrer par date
+            Date
           </label>
           <select
             id="filtre-date"
             value={filterDate}
-            onChange={(e) => setFilterDate(e.target.value)}
-            className="flex-1 min-w-[200px] text-sm border border-gray-300 rounded-lg px-3 py-2 text-gray-900 bg-white focus:outline-none focus:ring-2 focus:border-transparent"
+            onChange={(e) => choisirDate(e.target.value)}
+            disabled={loading}
+            className="flex-1 min-w-[200px] text-sm border border-gray-300 rounded-lg px-3 py-2 text-gray-900 bg-white focus:outline-none focus:ring-2 focus:border-transparent disabled:opacity-60"
             style={{ "--tw-ring-color": RED } as React.CSSProperties}
           >
-            <option value="">Toutes les dates ({triplets.length})</option>
             {availableDates.map((d) => (
               <option key={d} value={d}>
-                {formatDate(d)} ({triplets.filter((t) => t.date === d).length})
+                {formatDate(d)}
               </option>
             ))}
           </select>
-          {filterDate && (
-            <button
-              onClick={() => setFilterDate("")}
-              className="text-sm font-medium hover:underline underline-offset-2"
-              style={{ color: RED }}
-            >
-              Effacer
-            </button>
-          )}
         </div>
       )}
 
-      {triplets.length === 0 ? (
+      {tripletsAffiches.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-gray-300 bg-white p-12 text-center">
           <CalendarDays className="h-8 w-8 mx-auto mb-3" style={{ color: RED }} />
-          <p className="text-sm font-medium text-gray-900">Aucun triplet disponible pour l&apos;instant.</p>
+          <p className="text-sm font-medium text-gray-900">
+            {loading
+              ? "Chargement des créneaux…"
+              : availableDates.length === 0
+                ? "Aucun triplet disponible pour l'instant."
+                : "Plus aucun triplet complet disponible à cette date. Choisissez une autre date."}
+          </p>
         </div>
       ) : (
         <div className="space-y-8">
