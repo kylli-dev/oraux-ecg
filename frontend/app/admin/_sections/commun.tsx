@@ -61,6 +61,7 @@ export type Epreuve = {
   salle_preparation_intitule?: string | null;
   planche_id?: number | null;
   planche_nom?: string | null;
+  planche_couleur?: string | null;
 };
 
 export type DemiJournee = {
@@ -996,6 +997,36 @@ export const EPREUVE_STATUT_LABEL: Record<string, string> = {
   ATTRIBUEE: "Attribué", EN_EVALUATION: "En évaluation", FINALISEE: "Finalisé", ANNULEE: "Annulé",
   ABSENT: "Absent",
 };
+
+// ── Code couleur des planches (Planches > Assignation, Vue créneaux) ──
+// Couleur choisie par l'admin, sinon couleur automatique dérivée de l'id ; code court P + id.
+const PALETTE_PLANCHES = [
+  "#C62828", "#1565C0", "#2E7D32", "#EF6C00", "#6A1B9A", "#00838F", "#AD1457", "#827717",
+  "#4E342E", "#283593", "#00695C", "#D84315", "#5D4037", "#0277BD", "#558B2F", "#8E24AA",
+];
+export function couleurPlancheAuto(id: number): string {
+  return PALETTE_PLANCHES[Math.abs(id) % PALETTE_PLANCHES.length];
+}
+// Texte lisible sur une couleur claire (jaune, beige…) : on bascule alors sur du texte
+// foncé, la couleur restant visible par la bordure et la pastille.
+export function estCouleurClaire(hex: string): boolean {
+  const n = parseInt(hex.slice(1), 16);
+  const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+  return 0.299 * r + 0.587 * g + 0.114 * b > 170;
+}
+export function PastilleCodePlanche({ id, nom, couleur }: { id: number; nom?: string | null; couleur: string }) {
+  const c = couleur;
+  return (
+    <span
+      className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border text-xs font-semibold tabular-nums whitespace-nowrap"
+      style={{ borderColor: c, color: estCouleurClaire(c) ? "#1F2937" : c, backgroundColor: c + "14" }}
+      title={nom ? `Planche « ${nom} » — code P${id}` : `Planche P${id}`}
+    >
+      <span className="h-2.5 w-2.5 rounded-full shrink-0" style={{ backgroundColor: c }} />
+      P{id}
+    </span>
+  );
+}
 
 // Couleurs d'un statut d'épreuve — UNE seule palette pour toutes les vues du planning
 // (Vue tableau, Vue triplets, Association triplets, Vue créneaux) : Libre = vert,

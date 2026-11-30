@@ -34,6 +34,7 @@ import {
   LigneManque,
   Modal,
   NavAffectationContext,
+  PastilleCodePlanche,
   Planning,
   RED,
   Select,
@@ -41,6 +42,7 @@ import {
   StatutBadge,
   TripletDisponible,
   addDays,
+  couleurPlancheAuto,
   del,
   formatDate,
   formatDateCourte,
@@ -1890,12 +1892,22 @@ function DemiJourneeCard({
                                 title={ep.planche_nom
                                   ? `Planche « ${ep.planche_nom} » : ouvrir Planches > Assignation sur ce créneau`
                                   : "Aucune planche : ouvrir Planches > Assignation pour en assigner une"}
-                                className="inline-flex items-center gap-1 max-w-[130px] text-[11px] underline decoration-dotted underline-offset-2 hover:decoration-solid"
+                                className="flex flex-col items-center gap-0.5 max-w-[130px] text-[11px] hover:opacity-80"
                               >
-                                <FileText className="h-3 w-3 shrink-0" />
-                                {ep.planche_nom
-                                  ? <span className="truncate font-medium">{ep.planche_nom}</span>
-                                  : <span className="italic">Aucune planche</span>}
+                                {ep.planche_id ? (
+                                  <>
+                                    <PastilleCodePlanche
+                                      id={ep.planche_id}
+                                      nom={ep.planche_nom}
+                                      couleur={ep.planche_couleur ?? couleurPlancheAuto(ep.planche_id)}
+                                    />
+                                    <span className="truncate max-w-full font-medium underline decoration-dotted underline-offset-2">{ep.planche_nom}</span>
+                                  </>
+                                ) : (
+                                  <span className="inline-flex items-center gap-1 italic underline decoration-dotted underline-offset-2">
+                                    <FileText className="h-3 w-3 shrink-0" /> Aucune planche
+                                  </span>
+                                )}
                               </button>
                             </div>
                           ))}

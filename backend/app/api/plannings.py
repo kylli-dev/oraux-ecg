@@ -669,6 +669,7 @@ def day_view(planning_id: int, date: Date = Query(...), db: Session = Depends(ge
                         salle_preparation_intitule=e.salle_preparation.intitule if e.salle_preparation else None,
                         planche_id=e.planche_id,
                         planche_nom=e.planche.nom if e.planche else None,
+                        planche_couleur=e.planche.couleur if e.planche else None,
                     )
                     for e in epreuves
                 ],

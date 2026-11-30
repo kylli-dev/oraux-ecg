@@ -23,10 +23,12 @@ import {
   Field,
   Input,
   Modal,
+  PastilleCodePlanche,
   Planning,
   RED,
   Select,
   Spinner,
+  couleurPlancheAuto,
   del,
   formatDateCourte,
   get,
@@ -61,10 +63,7 @@ type PlancheItem = {
 // l'onglet « Gestion des sujets »), sinon une couleur automatique dérivée de son
 // identifiant. La même planche a toujours la même couleur, dans l'assignation, la liste
 // des sujets et la fenêtre d'assignation. Le code court (P + numéro) lève toute ambiguïté.
-const PALETTE_PLANCHES = [
-  "#C62828", "#1565C0", "#2E7D32", "#EF6C00", "#6A1B9A", "#00838F", "#AD1457", "#827717",
-  "#4E342E", "#283593", "#00695C", "#D84315", "#5D4037", "#0277BD", "#558B2F", "#8E24AA",
-];
+// (palette automatique et lisibilité : partagées avec la Vue créneaux, dans commun.tsx)
 
 // Couleurs choisies, par id de planche — renseigné au chargement de la liste des
 // planches, pour que les pastilles qui ne connaissent que l'id (tableau d'assignation)
@@ -77,29 +76,11 @@ function enregistrerCouleursPlanches(planches: PlancheItem[]) {
 }
 
 function couleurPlanche(id: number): string {
-  return couleursChoisies.get(id) ?? PALETTE_PLANCHES[Math.abs(id) % PALETTE_PLANCHES.length];
-}
-
-// Texte lisible sur une couleur claire (jaune, beige…) : on bascule alors sur du texte
-// foncé, la couleur restant visible par la bordure et la pastille.
-function estCouleurClaire(hex: string): boolean {
-  const n = parseInt(hex.slice(1), 16);
-  const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
-  return 0.299 * r + 0.587 * g + 0.114 * b > 170;
+  return couleursChoisies.get(id) ?? couleurPlancheAuto(id);
 }
 
 function PastillePlanche({ id, nom }: { id: number; nom?: string | null }) {
-  const c = couleurPlanche(id);
-  return (
-    <span
-      className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border text-xs font-semibold tabular-nums whitespace-nowrap"
-      style={{ borderColor: c, color: estCouleurClaire(c) ? "#1F2937" : c, backgroundColor: c + "14" }}
-      title={nom ? `Planche « ${nom} » — code P${id}` : `Planche P${id}`}
-    >
-      <span className="h-2.5 w-2.5 rounded-full shrink-0" style={{ backgroundColor: c }} />
-      P{id}
-    </span>
-  );
+  return <PastilleCodePlanche id={id} nom={nom} couleur={couleurPlanche(id)} />;
 }
 
 // Palette proposée dans le sélecteur : couleurs franches, bien distinctes entre elles

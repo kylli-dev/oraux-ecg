@@ -20,6 +20,7 @@ class DayEpreuveOut(BaseModel):
     salle_preparation_intitule: Optional[str] = None
     planche_id: Optional[int] = None
     planche_nom: Optional[str] = None
+    planche_couleur: Optional[str] = None  # choisie par l'admin ; None = couleur automatique
 
     class Config:
         from_attributes = True
