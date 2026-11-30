@@ -14,6 +14,7 @@ import {
   Wand2,
   Download,
   Edit2,
+  FileText,
 } from "lucide-react";
 import {
   ApplyForm,
@@ -32,6 +33,7 @@ import {
   LiensManques,
   LigneManque,
   Modal,
+  NavAffectationContext,
   Planning,
   RED,
   Select,
@@ -1689,6 +1691,7 @@ function DemiJourneeCard({
 }) {
   const toast = useToast();
   const confirm = useConfirm();
+  const allerAffecter = React.useContext(NavAffectationContext);
   const [panneau, setPanneau] = useState<"ajout" | "suppression" | null>(null);
   const [modeles, setModeles] = useState<TripletDisponible[] | null>(null);
   const [modeleKey, setModeleKey] = useState("");
@@ -1877,6 +1880,23 @@ function DemiJourneeCard({
                               <span className="text-[11px]">
                                 {ep.salle_intitule ? <>Salle {ep.salle_intitule}</> : <span className="italic">Salle non assignée</span>}
                               </span>
+                              {/* Planche : ouvre Planches > Assignation filtrée sur ce créneau */}
+                              <button
+                                type="button"
+                                onClick={() => allerAffecter({
+                                  manque: "planche", planningId, date, matiere: ep.matiere, heure: hm(ep.heure_debut),
+                                  planche: ep.planche_nom ?? undefined,
+                                })}
+                                title={ep.planche_nom
+                                  ? `Planche « ${ep.planche_nom} » : ouvrir Planches > Assignation sur ce créneau`
+                                  : "Aucune planche : ouvrir Planches > Assignation pour en assigner une"}
+                                className="inline-flex items-center gap-1 max-w-[130px] text-[11px] underline decoration-dotted underline-offset-2 hover:decoration-solid"
+                              >
+                                <FileText className="h-3 w-3 shrink-0" />
+                                {ep.planche_nom
+                                  ? <span className="truncate font-medium">{ep.planche_nom}</span>
+                                  : <span className="italic">Aucune planche</span>}
+                              </button>
                             </div>
                           ))}
                         </td>

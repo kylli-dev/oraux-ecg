@@ -18,6 +18,8 @@ class DayEpreuveOut(BaseModel):
     preparation_minutes: Optional[int] = None
     salle_intitule: Optional[str] = None
     salle_preparation_intitule: Optional[str] = None
+    planche_id: Optional[int] = None
+    planche_nom: Optional[str] = None
 
     class Config:
         from_attributes = True

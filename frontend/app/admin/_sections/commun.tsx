@@ -59,6 +59,8 @@ export type Epreuve = {
   candidat_prenom?: string | null;
   salle_intitule?: string | null;
   salle_preparation_intitule?: string | null;
+  planche_id?: number | null;
+  planche_nom?: string | null;
 };
 
 export type DemiJournee = {
@@ -277,6 +279,8 @@ export type IntentionAffectation = {
   date?: string;
   matiere?: string;
   heure?: string;
+  // Planches > Assignation : filtre sur cette planche (au lieu de « non assignée »)
+  planche?: string;
 };
 const lireIntention = (manque: AffectationManquante) =>
   intentions.affectation?.manque === manque ? intentions.affectation : null;

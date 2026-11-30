@@ -619,7 +619,7 @@ export function PlanchesSection() {
   // "" = tous, "avec" / "sans" candidat, sinon l'id du candidat
   const [filterCandAss, setFilterCandAss] = useFiltre("planches:candidat", "", planningId, !!intention);
   // "" = toutes, "assignee" / "non_assignee", sinon le nom de la planche
-  const [filterPlancheAss, setFilterPlancheAss] = useFiltre("planches:planche", intention ? "non_assignee" : "", planningId, !!intention);
+  const [filterPlancheAss, setFilterPlancheAss] = useFiltre("planches:planche", intention ? (intention.planche ?? "non_assignee") : "", planningId, !!intention);
   const [rechercheAss, setRechercheAss] = useState("");
   // "" = tous, "aucun" = sans examinateur, sinon l'id de l'examinateur (1er ou 2e)
   const [filterExamAss, setFilterExamAss] = useFiltre("planches:examinateur", "", planningId, !!intention);
