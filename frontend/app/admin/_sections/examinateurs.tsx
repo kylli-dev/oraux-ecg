@@ -76,7 +76,7 @@ function AffectationTab({ planningId, examinateurs, filtresInitiaux }: {
   const [filterHeure, setFilterHeure] = useFiltre("affectation:heure", filtresInitiaux?.heure ?? "", planningId, !!filtresInitiaux);
   // "" = tous, "__sans" = épreuves sans numéro de matrice, sinon « T5 »
   const [filterTriplet, setFilterTriplet] = useFiltre("affectation:triplet", "", planningId, !!filtresInitiaux);
-  const [filterEtat, setFilterEtat] = useFiltre<"" | "sans" | "avec" | "lui">("affectation:etat", filtresInitiaux ? "sans" : "", planningId, !!filtresInitiaux);
+  const [filterEtat, setFilterEtat] = useFiltre<"" | "sans" | "avec" | "lui">("affectation:etat", filtresInitiaux ? (filtresInitiaux.affectee ? "avec" : "sans") : "", planningId, !!filtresInitiaux);
   // 2ᵉ examinateur : "" = tous, "__avec" / "__sans", ou l'id d'un examinateur précis
   const [filterEx2, setFilterEx2] = useFiltre("affectation:ex2", "", planningId, !!filtresInitiaux);
   // Dédoublement : "" = tous, "__doublons" / "__simples", ou le rang du jury ("1", "2"…)

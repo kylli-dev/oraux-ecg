@@ -1,10 +1,12 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
-import { RefreshCw, CheckCircle2, AlertTriangle } from "lucide-react";
+import React, { useState, useEffect, useCallback } from "react";
+import { RefreshCw, CheckCircle2, AlertTriangle, UserCog, CalendarClock } from "lucide-react";
 import {
   Btn,
   ErrorMsg,
+  NavAffectationContext,
+  NavFicheCandidatContext,
   RED,
   Spinner,
   formatDate,
@@ -25,10 +27,14 @@ type Conflit = {
   examinateur_nom: string;
   examinateur_prenom: string;
   code_uai: string;
+  planning_id?: number | null;
 };
 
 // ── ConflitsSection ────────────────────────────────────────────────────────────
 export function ConflitsSection() {
+  // Liens pour corriger un conflit : changer l'examinateur de l'épreuve, ou le créneau du candidat
+  const allerAffecter = React.useContext(NavAffectationContext);
+  const ouvrirFicheCandidat = React.useContext(NavFicheCandidatContext);
   const [conflits, setConflits] = useState<Conflit[]>([]);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState("");
@@ -123,6 +129,33 @@ export function ConflitsSection() {
                           <p className="text-sm font-bold font-mono" style={{ color: RED }}>{c.code_uai}</p>
                         </div>
                       </div>
+                      {/* Corriger : deux façons de lever le conflit */}
+                      {c.planning_id && (
+                        <div className="mt-3 flex flex-wrap items-center gap-2">
+                          <span className="text-xs font-medium text-gray-800">Corriger :</span>
+                          <button
+                            type="button"
+                            onClick={() => allerAffecter({
+                              manque: "examinateur", planningId: c.planning_id!, date: c.date,
+                              matiere: c.matiere, heure: hm(c.heure_debut), affectee: true,
+                            })}
+                            title="Ouvre Examinateurs > Affectation, filtré sur ce créneau, pour attribuer un autre examinateur"
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-purple-200 bg-purple-50 px-3 py-1.5 text-xs font-semibold text-purple-900 hover:bg-purple-100 transition"
+                          >
+                            <UserCog className="h-3.5 w-3.5" />
+                            Changer l&apos;examinateur
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => ouvrirFicheCandidat(c.planning_id!, c.candidat_id)}
+                            title="Ouvre la fiche du candidat pour l'inscrire sur un autre créneau"
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-900 hover:bg-blue-100 transition"
+                          >
+                            <CalendarClock className="h-3.5 w-3.5" />
+                            Changer le créneau du candidat
+                          </button>
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>

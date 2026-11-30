@@ -282,7 +282,12 @@ export type IntentionAffectation = {
   heure?: string;
   // Planches > Assignation : filtre sur cette planche (au lieu de « non assignée »)
   planche?: string;
+  // Le créneau a déjà cette affectation et on veut la CHANGER (ex. conflit d'établissement) :
+  // l'écran ne filtre pas sur « sans … », sinon le créneau serait masqué
+  affectee?: boolean;
 };
+// Ouvre la fiche d'un candidat (Candidats > Liste) depuis n'importe quel écran
+export const NavFicheCandidatContext = React.createContext<(planningId: number, candidatId: number) => void>(() => {});
 const lireIntention = (manque: AffectationManquante) =>
   intentions.affectation?.manque === manque ? intentions.affectation : null;
 export const NavAffectationContext = React.createContext<(i: IntentionAffectation) => void>(() => {});

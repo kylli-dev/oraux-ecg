@@ -18,6 +18,7 @@ import {
   IntentionAffectation,
   JourneeType,
   NavAffectationContext,
+  NavFicheCandidatContext,
   Planning,
   SectionKey,
   get,
@@ -246,6 +247,17 @@ export default function AdminPage() {
     } catch { /* planning supprimé entre-temps : rien à ouvrir */ }
   }, [allerSection]);
 
+  // Fiche d'un candidat (ex. depuis un conflit d'établissement, pour changer son créneau)
+  const ouvrirFicheCandidat = useCallback((planningId: number, candidatId: number) => {
+    memoriserPlanning(planningId);
+    intentions.candidats = { planningId, tab: "liste", candidatId };
+    setSection("candidats");
+    localStorage.setItem("admin_section", "candidats");
+    setSelectedPlanning(null);
+    setMobileSidebar(false);
+    setCleNavigation((c) => c + 1);
+  }, []);
+
   const allerAffecter = useCallback((i: IntentionAffectation) => {
     intentions.affectation = i;
     const k = SECTION_AFFECTATION[i.manque];
@@ -312,6 +324,7 @@ export default function AdminPage() {
 
         <main ref={zoneDefilement} className="flex-1 min-h-0 overflow-auto">
           <NavAffectationContext.Provider value={allerAffecter}>
+          <NavFicheCandidatContext.Provider value={ouvrirFicheCandidat}>
           <div key={cleNavigation} className={`${(section === "plannings" && selectedPlanning) || section === "salles" || section === "candidats" || section === "examinateurs" ? "max-w-none" : "max-w-6xl"} mx-auto px-4 md:px-8 py-8`}>
             {section === "plannings" && !selectedPlanning && (
               <PlanningsSection onSelect={setSelectedPlanning} />
@@ -336,6 +349,7 @@ export default function AdminPage() {
             {section === "parametrages" && <ParametragesSection />}
             {section === "monitoring" && <MonitoringSection get={get} />}
           </div>
+          </NavFicheCandidatContext.Provider>
           </NavAffectationContext.Provider>
         </main>
       </div>
