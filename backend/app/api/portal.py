@@ -45,7 +45,7 @@ from app.core import mot_de_passe
 from app.core.captcha import verifier_captcha
 from app.core.portal_guard import require_candidat
 from app.services.email import (
-    build_from_template, build_reset_password_candidat, date_fr, preparer_desinscription, send_email,
+    build_from_template, build_reset_password_candidat, date_fr, preparer_convocation, preparer_desinscription, send_email,
     send_reset_password_candidat,
 )
 from app.services.inscriptions import annuler_inscriptions_orphelines, epreuves_valides
@@ -607,6 +607,7 @@ def get_inscription(
 @router.post("/me/inscriptions", response_model=InscriptionActiveOut, status_code=201)
 def s_inscrire_triplet(
     body: TripletInscrireIn,
+    background_tasks: BackgroundTasks,
     candidat_id: int = Depends(require_candidat),
     db: Session = Depends(get_db),
 ):
@@ -744,9 +745,14 @@ def s_inscrire_triplet(
     # ça, il restait affiché « en liste d'attente » côté admin alors qu'il était déjà inscrit,
     # et la liste d'attente ne peut de toute façon plus être modifiée tant qu'il l'est.
     db.query(ListeAttente).filter_by(candidat_id=candidat_id).delete()
+    # Convocation par email (Message-type CONVOCATION), si le planning l'autorise
+    # (option « Envoyer les convocations aux candidats »)
+    email_convocation = (
+        preparer_convocation(db, c, epreuves_a_attribuer) if planning.envoyer_convocations else None
+    )
     db.commit()
-    if planning.envoyer_convocations:
-        pass  # TODO: envoyer Message-type Convocation par email
+    if email_convocation:
+        background_tasks.add_task(send_email, *email_convocation)
 
     return InscriptionActiveOut(
         id=nouvelle.id,

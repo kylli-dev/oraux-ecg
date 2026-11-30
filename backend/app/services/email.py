@@ -136,6 +136,51 @@ def build_from_template(db, code: str, variables: dict) -> Optional[tuple]:
         return tpl.sujet, tpl.corps_html
 
 
+def preparer_convocation(db, candidat, epreuves) -> Optional[tuple]:
+    """
+    (destinataire, sujet, corps) de l'email CONVOCATION (Message-type éditable dans
+    Paramétrages) pour le triplet auquel le candidat vient de s'inscrire — ou None s'il n'a
+    pas d'adresse. {epreuves} = tableau matière / préparation / examen / salles.
+    Appelée avant le commit ; l'envoi part en tâche de fond (send_email).
+    """
+    if candidat is None or not candidat.email or not epreuves:
+        return None
+    from datetime import datetime as _dt, timedelta as _td
+    from app.models.demi_journee import DemiJournee
+    dj = db.get(DemiJournee, epreuves[0].demi_journee_id)
+    if dj is None:
+        return None
+
+    def hm(t) -> str:
+        return str(t)[:5]
+
+    def prepa(e) -> str:
+        if not e.preparation_minutes:
+            return "—"
+        debut = _dt.combine(dj.date, e.heure_debut) - _td(minutes=e.preparation_minutes)
+        return debut.strftime("%H:%M")
+
+    cell = 'style="padding:6px 10px;border:1px solid #ddd"'
+    lignes = "".join(
+        f"<tr><td {cell}><strong>{escape(e.matiere)}</strong></td>"
+        f"<td {cell}>{prepa(e)}</td>"
+        f"<td {cell}>{hm(e.heure_debut)} – {hm(e.heure_fin)}</td>"
+        f"<td {cell}>{escape(e.salle_preparation.intitule) if e.salle_preparation else '—'}</td>"
+        f"<td {cell}>{escape(e.salle.intitule) if e.salle else 'communiquée ultérieurement'}</td></tr>"
+        for e in sorted(epreuves, key=lambda x: x.heure_debut)
+    )
+    entete = "".join(
+        f'<th style="padding:6px 10px;border:1px solid #ddd;background:#f5f5f5;text-align:left">{h}</th>'
+        for h in ("Matière", "Préparation", "Examen", "Salle de préparation", "Salle d'examen")
+    )
+    tableau = f'<table style="border-collapse:collapse;font-size:14px"><tr>{entete}</tr>{lignes}</table>'
+    message = build_from_template(db, "CONVOCATION", {
+        "prenom": candidat.prenom, "nom": candidat.nom, "date": date_fr(dj.date),
+        "epreuves": tableau, "url": f"{SITE_URL.rstrip('/')}/candidat",
+    })
+    return (candidat.email, *message) if message else None
+
+
 def preparer_desinscription(db, candidat, epreuves) -> Optional[tuple]:
     """
     (destinataire, sujet, corps) de l'email DESINSCRIPTION (Message-type éditable dans
