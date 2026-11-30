@@ -169,6 +169,19 @@ MESSAGE_TYPE_DEFAULTS = {
             "</ul>"
         ),
     },
+    # Pas un email — page « Contact » de l'espace examinateur (menu du profil ; voir
+    # /examinateur/contacts). Même principe que CONTACTS_CANDIDAT.
+    "CONTACTS_EXAMINATEUR": {
+        "sujet": "",
+        "corps_html": (
+            "<p><strong>Coordination des oraux ECG</strong></p>"
+            "<ul>"
+            "<li><strong>Responsable des oraux :</strong> Prénom Nom — 06 00 00 00 00</li>"
+            "<li><strong>E-mail :</strong> …</li>"
+            "<li><strong>Le jour des oraux :</strong> salle de coordination …</li>"
+            "</ul>"
+        ),
+    },
 }
 
 

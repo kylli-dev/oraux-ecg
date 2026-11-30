@@ -3,6 +3,7 @@
 // Espace examinateur : réutilise les éléments partagés (app/_espace/ui.tsx) avec les
 // réglages propres à l'examinateur (jeton, pages publiques, lien de retour).
 
+import { Mail } from "lucide-react";
 import { EspaceHeader, PageHeader as BasePageHeader } from "../_espace/ui";
 
 export { RED, PAGE_MIN_H, inputClass, inputStyle, primaryButtonClass, PageLoader, AuthCard, AuthEntete, Alert } from "../_espace/ui";
@@ -28,6 +29,7 @@ export function ExaminateurHeader() {
         { href: "/examinateur/notes", label: "Mes notes" },
         { href: "/examinateur/changer-mot-de-passe", label: "Mot de passe" },
       ]}
+      liensProfil={[{ href: "/examinateur/contact", label: "Contact", icon: <Mail /> }]}
     />
   );
 }

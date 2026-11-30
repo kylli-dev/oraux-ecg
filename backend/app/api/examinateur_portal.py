@@ -236,6 +236,21 @@ def changer_mot_de_passe(
     db.commit()
 
 
+@router.get("/contacts")
+def contacts(ex: Examinateur = Depends(get_current_examinateur), db: Session = Depends(get_db)):
+    """
+    Page « Contact » de l'espace examinateur — éditable côté admin dans Paramétrages >
+    Messages-type (code CONTACTS_EXAMINATEUR). Vide tant qu'un admin ne l'a pas enregistré
+    (le modèle par défaut ne contient que des exemples).
+    """
+    from app.models.message_type import MessageType
+
+    mt = db.query(MessageType).filter_by(code="CONTACTS_EXAMINATEUR").first()
+    if not mt or not mt.enregistre_le:
+        return {"corps_html": ""}
+    return {"corps_html": mt.corps_html}
+
+
 @router.get("/me", response_model=ExaminateurMe)
 def me(ex: Examinateur = Depends(get_current_examinateur)):
     return ExaminateurMe(
