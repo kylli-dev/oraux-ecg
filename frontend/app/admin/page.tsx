@@ -5,7 +5,7 @@
 // (types, appels à l'API, composants d'interface, navigation entre écrans) est dans
 // _sections/commun.tsx.
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import RechercheGlobale, { type ResultatRecherche } from "./RechercheGlobale";
 import { ToastProvider } from "./Toast";
@@ -163,6 +163,12 @@ export default function AdminPage() {
   // Lien « manque … » : ouvre l'écran d'affectation (remonté pour qu'il lise ses filtres)
   const [cleNavigation, setCleNavigation] = useState(0);
 
+  // Zone qui défile (<main>) : revient en haut à chaque changement d'écran
+  const zoneDefilement = useRef<HTMLElement>(null);
+  useEffect(() => {
+    zoneDefilement.current?.scrollTo({ top: 0 });
+  }, [section, selectedPlanning, cleNavigation]);
+
   // Notification « liste d'attente » : Candidats > Liste d'attente du planning, candidat présélectionné
   const ouvrirNotification = useCallback((n: NotificationAdmin) => {
     if (n.type === "ACTIVITE") {
@@ -210,7 +216,6 @@ export default function AdminPage() {
     setSelectedPlanning(null);
     setMobileSidebar(false);
     setCleNavigation((c) => c + 1);
-    window.scrollTo({ top: 0 });
   }, []);
   const allerRecherche = useCallback(async (r: ResultatRecherche) => {
     setRechercheOuverte(false);
@@ -238,7 +243,6 @@ export default function AdminPage() {
     localStorage.setItem("admin_section", k);
     setSelectedPlanning(null);
     setCleNavigation((c) => c + 1);
-    window.scrollTo({ top: 0 });
   }, []);
 
   return (
@@ -247,7 +251,9 @@ export default function AdminPage() {
     {rechercheOuverte && (
       <RechercheGlobale get={get} sections={SECTIONS_RECHERCHE} onChoisir={allerRecherche} onFermer={() => setRechercheOuverte(false)} />
     )}
-    <div className="flex min-h-screen bg-[#F5F5F5]">
+    {/* Hauteur d'écran fixe : c'est <main> qui défile (et non la fenêtre), sinon les
+        éléments « sticky » des sections (filtres, barres d'actions) ne restaient pas en haut */}
+    <div className="flex h-screen bg-[#F5F5F5]">
       {/* Sidebar desktop */}
       <div className="hidden md:block h-screen sticky top-0">
         <Sidebar active={section} onSelect={switchSection} nbConflits={nbConflits} onNotification={ouvrirNotification} onRecherche={() => setRechercheOuverte(true)} />
@@ -280,7 +286,7 @@ export default function AdminPage() {
       </AnimatePresence>
 
       {/* Main content */}
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className="flex-1 flex flex-col min-w-0 min-h-0">
         {/* Mobile top bar */}
         <div className="md:hidden sticky top-0 z-20 bg-white/80 backdrop-blur border-b border-black/5 px-4 py-3 flex items-center gap-3">
           <button
@@ -294,7 +300,7 @@ export default function AdminPage() {
           <span className="text-sm font-semibold text-gray-900">Admin</span>
         </div>
 
-        <main className="flex-1 overflow-auto">
+        <main ref={zoneDefilement} className="flex-1 min-h-0 overflow-auto">
           <NavAffectationContext.Provider value={allerAffecter}>
           <div key={cleNavigation} className={`${(section === "plannings" && selectedPlanning) || section === "salles" || section === "candidats" || section === "examinateurs" ? "max-w-none" : "max-w-6xl"} mx-auto px-4 md:px-8 py-8`}>
             {section === "plannings" && !selectedPlanning && (
