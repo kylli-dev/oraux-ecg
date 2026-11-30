@@ -277,7 +277,9 @@ export default function AdminPage() {
         éléments « sticky » des sections (filtres, barres d'actions) ne restaient pas en haut */}
     <div className="flex h-screen bg-[#F5F5F5]">
       {/* Sidebar desktop */}
-      <div className="hidden md:block h-screen sticky top-0">
+      {/* z-40 : le menu (et la fenêtre de la cloche qui en déborde) passe au-dessus des
+          en-têtes et colonnes figées des tableaux (z-20/z-30), mais sous les fenêtres modales (z-50) */}
+      <div className="hidden md:block h-screen sticky top-0 z-40">
         <Sidebar active={section} onSelect={switchSection} nbConflits={nbConflits} onNotification={ouvrirNotification} onRecherche={() => setRechercheOuverte(true)} />
       </div>
 
