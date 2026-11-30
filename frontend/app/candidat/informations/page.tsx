@@ -6,6 +6,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { IdCard, School, User } from "lucide-react";
 import { RED, PageLoader, PageHeader, Alert } from "../_ui";
 
@@ -134,7 +135,11 @@ export default function InformationsPersonnellesPage() {
           />
           <Alert tone="info">
             Une information est inexacte ? Ces données proviennent de votre dossier de concours :
-            signalez toute erreur au service des admissions, qui la corrigera.
+            signalez toute erreur au{" "}
+            <Link href="/candidat/contact" className="font-semibold underline underline-offset-2">
+              service des admissions
+            </Link>
+            , qui la corrigera.
           </Alert>
         </div>
       )}

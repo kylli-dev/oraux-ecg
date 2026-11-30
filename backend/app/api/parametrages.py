@@ -155,6 +155,20 @@ MESSAGE_TYPE_DEFAULTS = {
             "</ul>"
         ),
     },
+    # Pas un email — page « Contact » de l'espace candidat (menu du profil ; voir
+    # /portal/contacts). Modèle à compléter par l'admin : rien ne s'affiche tant qu'il n'a
+    # pas été enregistré.
+    "CONTACTS_CANDIDAT": {
+        "sujet": "",
+        "corps_html": (
+            "<p><strong>Service des admissions — oraux ECG</strong></p>"
+            "<ul>"
+            "<li><strong>E-mail :</strong> …</li>"
+            "<li><strong>Téléphone :</strong> 01 00 00 00 00 (du lundi au vendredi, 9h–17h)</li>"
+            "<li><strong>Adresse :</strong> ENSAE Paris, 5 avenue Henry Le Chatelier, 91120 Palaiseau</li>"
+            "</ul>"
+        ),
+    },
 }
 
 

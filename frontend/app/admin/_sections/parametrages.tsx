@@ -182,11 +182,12 @@ const MESSAGE_LABELS: Record<string, string> = {
   REINITIALISATION_MDP: "Mot de passe oublié (lien de réinitialisation)",
   CONSIGNES_ACCUEIL: "Consignes importantes (page d'accueil candidat)",
   CONTACTS_SURVEILLANT: "Contacts utiles (espace surveillant)",
+  CONTACTS_CANDIDAT: "Contact (espace candidat)",
 };
 
 // Codes qui ne sont pas des emails (pas de "Sujet") — juste du contenu affiché tel quel
 // sur une page du portail candidat ou de l'espace surveillant.
-const MESSAGE_NON_EMAIL_CODES = new Set(["CONSIGNES_ACCUEIL", "CONTACTS_SURVEILLANT"]);
+const MESSAGE_NON_EMAIL_CODES = new Set(["CONSIGNES_ACCUEIL", "CONTACTS_SURVEILLANT", "CONTACTS_CANDIDAT"]);
 
 // Variables propres à un modèle (sinon : liste générique)
 const MESSAGE_VARIABLES: Record<string, { vars: string[]; aide?: string }> = {
@@ -795,6 +796,8 @@ export function ParametragesSection() {
                 <div className="rounded-lg bg-blue-50 border border-blue-100 px-4 py-3 text-xs text-blue-700">
                   {selected.code === "CONTACTS_SURVEILLANT"
                     ? "Ce n'est pas un email : ce contenu s'affiche dans l'encadré « Contacts utiles » des pages Accueil et Aujourd'hui de l'espace surveillant. Les numéros de téléphone y deviennent cliquables (appel direct sur mobile). L'encadré apparaît dès le premier clic sur « Enregistrer » ; videz le message pour le masquer."
+                    : selected.code === "CONTACTS_CANDIDAT"
+                    ? "Ce n'est pas un email : ce contenu s'affiche sur la page « Contact » de l'espace candidat (menu du profil, en haut à droite). Les numéros de téléphone et adresses e-mail y deviennent cliquables. Remplacez les exemples puis cliquez sur « Enregistrer » : rien ne s'affiche aux candidats avant."
                     : "Ce n'est pas un email : ce contenu s'affiche tel quel dans un encadré du portail candidat — pas de sujet ni de variables ici."}
                 </div>
               ) : (

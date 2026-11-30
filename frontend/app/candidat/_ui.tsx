@@ -3,6 +3,7 @@
 // Espace candidat : réutilise les éléments partagés (app/_espace/ui.tsx) avec les
 // réglages propres au candidat (jeton, pages publiques, lien de retour).
 
+import { IdCard, Mail } from "lucide-react";
 import { EspaceHeader, PageHeader as BasePageHeader } from "../_espace/ui";
 
 export { RED, PAGE_MIN_H, inputClass, inputStyle, primaryButtonClass, PageLoader, AuthCard, AuthEntete, Alert } from "../_espace/ui";
@@ -23,7 +24,10 @@ export function CandidatHeader() {
         { href: "/candidat/liste-attente", label: "Liste d'attente" },
         { href: "/candidat/changer-mot-de-passe", label: "Mot de passe" },
       ]}
-      liensProfil={[{ href: "/candidat/informations", label: "Informations personnelles" }]}
+      liensProfil={[
+        { href: "/candidat/informations", label: "Informations personnelles", icon: <IdCard /> },
+        { href: "/candidat/contact", label: "Contact", icon: <Mail /> },
+      ]}
     />
   );
 }

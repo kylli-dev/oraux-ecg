@@ -253,6 +253,19 @@ def get_informations_personnelles(candidat_id: int = Depends(require_candidat), 
     )
 
 
+@router.get("/contacts")
+def get_contacts(candidat_id: int = Depends(require_candidat), db: Session = Depends(get_db)):
+    """
+    Page « Contact » de l'espace candidat — éditable côté admin dans Paramétrages >
+    Messages-type (code CONTACTS_CANDIDAT). Vide tant qu'un admin ne l'a pas enregistré
+    (le modèle par défaut ne contient que des exemples).
+    """
+    mt = db.query(MessageType).filter_by(code="CONTACTS_CANDIDAT").first()
+    if not mt or not mt.enregistre_le:
+        return {"corps_html": ""}
+    return {"corps_html": mt.corps_html}
+
+
 @router.get("/consignes-accueil")
 def get_consignes_accueil(candidat_id: int = Depends(require_candidat), db: Session = Depends(get_db)):
     """

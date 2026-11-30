@@ -25,7 +25,7 @@ export const primaryButtonClass =
 // Pastille ronde aux initiales de la personne connectée ; un clic ouvre un menu avec son
 // nom et « Se déconnecter ». Le nom vient de meUrl (…/me) ; tant qu'il n'est pas chargé, la
 // pastille montre une icône.
-export type LienProfil = { href: string; label: string };
+export type LienProfil = { href: string; label: string; icon?: React.ReactNode };
 
 function MenuProfil({ tokenKey, base, meUrl, liens = [] }: { tokenKey: string; base: string; meUrl: string; liens?: LienProfil[] }) {
   const router = useRouter();
@@ -82,7 +82,9 @@ function MenuProfil({ tokenKey, base, meUrl, liens = [] }: { tokenKey: string; b
               onClick={() => setOuvert(false)}
               className="w-full flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-gray-900 hover:bg-red-50 transition"
             >
-              <IdCard className="h-4 w-4" style={{ color: RED }} />
+              <span className="h-4 w-4 shrink-0 [&>svg]:h-4 [&>svg]:w-4" style={{ color: RED }}>
+                {l.icon ?? <IdCard />}
+              </span>
               {l.label}
             </Link>
           ))}
