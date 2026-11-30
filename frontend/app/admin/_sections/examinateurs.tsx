@@ -122,6 +122,36 @@ function AffectationTab({ planningId, examinateurs, filtresInitiaux }: {
     return indispos.some((ind) => start < new Date(ind.fin) && end > new Date(ind.debut));
   }
 
+  // Un examinateur ne peut pas être dans deux salles à la fois : un créneau qui chevauche
+  // une épreuve où il est déjà affecté (ou un créneau déjà coché) n'est pas proposé
+  const chevauche = (a: EpreuveFlat, b: EpreuveFlat) =>
+    a.date === b.date && a.heure_debut.slice(0, 5) < b.heure_fin.slice(0, 5) && b.heure_debut.slice(0, 5) < a.heure_fin.slice(0, 5);
+  const estAffecteA = (e: EpreuveFlat) =>
+    selectedExId !== "" && (e.examinateur_id === selectedExId || e.examinateur2_id === selectedExId);
+  function dejaOccupe(ep: EpreuveFlat): EpreuveFlat | null {
+    if (selectedExId === "" || estAffecteA(ep)) return null;
+    return epreuves.find((o) => o.id !== ep.id && estAffecteA(o) && chevauche(o, ep)) ?? null;
+  }
+  function chevaucheSelection(ep: EpreuveFlat): boolean {
+    if (selected.has(ep.id)) return false;
+    return epreuves.some((o) => o.id !== ep.id && selected.has(o.id) && chevauche(o, ep));
+  }
+  // Raison pour laquelle le créneau ne peut pas être coché (null = possible)
+  function blocage(ep: EpreuveFlat): { court: string; detail: string } | null {
+    if (isIndispo(ep)) return { court: "Indisponible", detail: "Indisponibilité de l'examinateur" };
+    const autre = dejaOccupe(ep);
+    if (autre) {
+      return {
+        court: "Déjà pris à cette heure",
+        detail: `Déjà examinateur à cette heure : ${autre.matiere} ${autre.heure_debut.slice(0, 5)}–${autre.heure_fin.slice(0, 5)}${autre.salle_intitule ? `, salle ${autre.salle_intitule}` : ""}`,
+      };
+    }
+    if (chevaucheSelection(ep)) {
+      return { court: "Même horaire qu'un créneau coché", detail: "Un créneau coché a lieu au même moment (autre salle)" };
+    }
+    return null;
+  }
+
   // Filter epreuves
   const matieres = selectedEx
     ? selectedEx.matieres
@@ -175,16 +205,20 @@ function AffectationTab({ planningId, examinateurs, filtresInitiaux }: {
     });
   }
 
+  // Cocher toute la journée : un seul créneau par horaire (les salles en parallèle au même
+  // moment sont sautées) ; si des créneaux de la journée sont déjà cochés, on les décoche
   function toggleAll(ids: number[]) {
-    const selectable = ids.filter((id) => {
-      const ep = epreuves.find((e) => e.id === id);
-      return ep && !isIndispo(ep);
-    });
-    const allSelected = selectable.every((id) => selected.has(id));
+    const candidats = ids
+      .map((id) => epreuves.find((e) => e.id === id))
+      .filter((ep): ep is EpreuveFlat => !!ep && !isIndispo(ep) && !dejaOccupe(ep));
+    const dejaCoches = candidats.some((ep) => selected.has(ep.id));
     setSelected((prev) => {
       const next = new Set(prev);
-      if (allSelected) selectable.forEach((id) => next.delete(id));
-      else selectable.forEach((id) => next.add(id));
+      if (dejaCoches) { candidats.forEach((ep) => next.delete(ep.id)); return next; }
+      for (const ep of candidats) {
+        const conflit = epreuves.some((o) => o.id !== ep.id && next.has(o.id) && chevauche(o, ep));
+        if (!conflit) next.add(ep.id);
+      }
       return next;
     });
   }
@@ -425,9 +459,9 @@ function AffectationTab({ planningId, examinateurs, filtresInitiaux }: {
           const allIds = eps.map((e) => e.id);
           const selectableIds = allIds.filter((id) => {
             const ep = eps.find((e) => e.id === id)!;
-            return !isIndispo(ep);
+            return !isIndispo(ep) && !dejaOccupe(ep);
           });
-          const allChecked = selectableIds.length > 0 && selectableIds.every((id) => selected.has(id));
+          const allChecked = selectableIds.length > 0 && selectableIds.some((id) => selected.has(id));
 
           return (
             <div key={date}>
@@ -465,7 +499,8 @@ function AffectationTab({ planningId, examinateurs, filtresInitiaux }: {
                   </thead>
                   <tbody>
                     {eps.map((ep, i) => {
-                      const indispo = isIndispo(ep);
+                      const bloque = blocage(ep);
+                      const indispo = !!bloque;
                       const isChecked = selected.has(ep.id);
                       const isMine1 = selectedExId !== "" && ep.examinateur_id === (selectedExId as number);
                       const isMine2 = selectedExId !== "" && ep.examinateur2_id === (selectedExId as number);
@@ -482,7 +517,7 @@ function AffectationTab({ planningId, examinateurs, filtresInitiaux }: {
                           {selectedExId && (
                             <td className="px-3 py-3 text-center" onClick={(e) => e.stopPropagation()}>
                               {indispo ? (
-                                <span title="Indisponibilité" className="text-amber-500 text-xs">&#9888;</span>
+                                <span title={bloque?.detail} className="text-amber-600 text-xs">&#9888;</span>
                               ) : (
                                 <input
                                   type="checkbox"
@@ -502,8 +537,8 @@ function AffectationTab({ planningId, examinateurs, filtresInitiaux }: {
                           </td>
                           <td className="px-4 py-3 font-mono text-xs text-gray-800 whitespace-nowrap">
                             {ep.heure_debut.slice(0,5)} – {ep.heure_fin.slice(0,5)}
-                            {indispo && (
-                              <span className="ml-1.5 text-[10px] bg-amber-100 text-amber-700 px-1.5 py-0.5 rounded font-medium">Indisponible</span>
+                            {bloque && (
+                              <span title={bloque.detail} className="ml-1.5 text-[10px] bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded font-medium">{bloque.court}</span>
                             )}
                           </td>
                           <td className="px-4 py-3 font-medium text-xs text-gray-700 whitespace-nowrap">

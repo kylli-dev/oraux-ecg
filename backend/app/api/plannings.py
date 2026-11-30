@@ -372,6 +372,9 @@ def patch_epreuve(
     if not e:
         raise HTTPException(status_code=404, detail="Epreuve not found")
     data = body.model_dump(exclude_none=True)
+    # Un examinateur ne peut pas être dans deux salles au même moment
+    from app.api.examinateurs import verifier_examinateurs_libres
+    verifier_examinateurs_libres(db, e, [data.get("examinateur_id"), data.get("examinateur2_id")])
     # Changer la salle d'examen invalide toute validation antérieure du doublon — la
     # remise à True ne peut venir que d'une action "Valider" explicite (qui la passe elle-
     # même dans le payload), jamais implicitement au choix d'une salle dans la liste.

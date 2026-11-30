@@ -238,6 +238,9 @@ def update_epreuve(epreuve_id: int, body: EpreuveUpdate, db: Session = Depends(g
     if not e:
         raise HTTPException(status_code=404, detail="Epreuve not found")
     data = body.model_dump(exclude_none=True)
+    # Un examinateur ne peut pas être dans deux salles au même moment
+    from app.api.examinateurs import verifier_examinateurs_libres
+    verifier_examinateurs_libres(db, e, [data.get("examinateur_id"), data.get("examinateur2_id")])
     for k, v in data.items():
         setattr(e, k, v)
     db.commit()

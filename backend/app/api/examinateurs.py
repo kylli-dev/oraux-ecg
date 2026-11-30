@@ -2,6 +2,7 @@ from datetime import datetime
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 from app.core.admin_guard import require_admin
 from app.core.auth import hash_password
@@ -174,6 +175,50 @@ def delete_examinateur(examinateur_id: int, db: Session = Depends(get_db)):
 
 # ── Affectation épreuve ───────────────────────────────────────────────────────
 
+def _epreuve_au_meme_moment(db: Session, examinateur_id: int, e: Epreuve, dj: DemiJournee) -> Optional[Epreuve]:
+    """
+    Autre épreuve (tous plannings confondus) où cet examinateur est déjà affecté, le même
+    jour, à un horaire qui chevauche celui de `e` — il ne peut pas être dans deux salles à
+    la fois. None si aucune.
+    """
+    return (
+        db.query(Epreuve)
+        .join(DemiJournee, Epreuve.demi_journee_id == DemiJournee.id)
+        .filter(
+            DemiJournee.date == dj.date,
+            Epreuve.id != e.id,
+            or_(Epreuve.examinateur_id == examinateur_id, Epreuve.examinateur2_id == examinateur_id),
+            Epreuve.heure_debut < e.heure_fin,
+            Epreuve.heure_fin > e.heure_debut,
+        )
+        .first()
+    )
+
+
+def _message_meme_moment(autre: Epreuve) -> str:
+    salle = f", salle {autre.salle.intitule}" if autre.salle else ""
+    return (
+        f"Déjà examinateur à cette heure : {autre.matiere} "
+        f"{str(autre.heure_debut)[:5]}–{str(autre.heure_fin)[:5]}{salle}"
+    )
+
+
+def verifier_examinateurs_libres(db: Session, e: Epreuve, examinateur_ids) -> None:
+    """409 si l'un des examinateurs (ids non nuls) est déjà affecté ailleurs au même moment.
+    À appeler AVANT de modifier l'épreuve (ses horaires actuels font foi)."""
+    dj = db.get(DemiJournee, e.demi_journee_id)
+    if dj is None:
+        return
+    for ex_id in {i for i in examinateur_ids if i}:
+        if ex_id in (e.examinateur_id, e.examinateur2_id):
+            continue  # déjà affecté à cette épreuve : rien de nouveau
+        autre = _epreuve_au_meme_moment(db, ex_id, e, dj)
+        if autre is not None:
+            ex = db.get(Examinateur, ex_id)
+            nom = f"{ex.prenom} {ex.nom}" if ex else "Cet examinateur"
+            raise HTTPException(status_code=409, detail=f"{nom} — {_message_meme_moment(autre)}.")
+
+
 @router.post("/epreuves/{epreuve_id}/assigner")
 def assigner_examinateur(epreuve_id: int, body: AssignerExaminateurIn, db: Session = Depends(get_db)):
     e = db.get(Epreuve, epreuve_id)
@@ -189,6 +234,10 @@ def assigner_examinateur(epreuve_id: int, body: AssignerExaminateurIn, db: Sessi
         ex = db.get(Examinateur, body.examinateur_id)
         if not ex:
             raise HTTPException(status_code=404, detail="Examinateur not found")
+        dj = db.get(DemiJournee, e.demi_journee_id)
+        autre = _epreuve_au_meme_moment(db, body.examinateur_id, e, dj) if dj else None
+        if autre is not None:
+            raise HTTPException(status_code=409, detail=f"{ex.prenom} {ex.nom} — {_message_meme_moment(autre)}.")
         if body.slot == 2:
             e.examinateur2_id = body.examinateur_id
         else:
@@ -244,6 +293,18 @@ def assign_bulk(body: AssignBulkIn, db: Session = Depends(get_db)):
         # Already assigned to this examiner (either slot)
         if e.examinateur_id == body.examinateur_id or e.examinateur2_id == body.examinateur_id:
             assigned.append(epreuve_id)
+            continue
+
+        # Déjà affecté ailleurs au même moment (autre salle) — y compris par une épreuve
+        # affectée plus haut dans ce même lot (l'autoflush la rend visible à la requête)
+        autre = _epreuve_au_meme_moment(db, body.examinateur_id, e, dj)
+        if autre is not None:
+            conflicts.append(ConflictItem(
+                epreuve_id=epreuve_id,
+                reason=_message_meme_moment(autre),
+                date=date_str,
+                heure=heure_str,
+            ))
             continue
 
         # Assign to available slot
