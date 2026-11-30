@@ -5,7 +5,7 @@
 // en bas du menu.
 // Données : /admin/notifications (backend/app/api/notifications.py), relues toutes les minutes.
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Bell } from "lucide-react";
+import { Bell, X } from "lucide-react";
 
 export type NotificationAdmin = {
   id: number;
@@ -128,11 +128,22 @@ export default function NotificationsCloche({
         <div className="absolute bottom-full left-0 mb-2 w-80 max-h-[70vh] flex flex-col rounded-xl border border-black/10 bg-white text-gray-900 shadow-xl z-50">
           <div className="flex items-center justify-between px-4 py-2.5 border-b border-black/10">
             <span className="text-sm font-semibold">Notifications</span>
-            {nonLuesOnglet[onglet] > 0 && (
-              <button type="button" onClick={toutLu} className="text-xs font-medium text-[#C62828] hover:underline">
-                Tout marquer comme lu
+            <div className="flex items-center gap-2">
+              {nonLuesOnglet[onglet] > 0 && (
+                <button type="button" onClick={toutLu} className="text-xs font-medium text-[#C62828] hover:underline">
+                  Tout marquer comme lu
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setOuvert(false)}
+                title="Fermer"
+                aria-label="Fermer les notifications"
+                className="h-7 w-7 -mr-1.5 grid place-items-center rounded-md text-gray-800 hover:bg-black/10 hover:text-black transition"
+              >
+                <X className="h-4 w-4" />
               </button>
-            )}
+            </div>
           </div>
           {donnees.super_admin && (
             <div className="flex border-b border-black/10 text-xs font-medium">
