@@ -1107,8 +1107,8 @@ export function PlanchesSection() {
             <Empty message="Aucun sujet chargé" sub="Cliquez sur « Injecter des sujets » pour importer des PDFs." />
           ) : (
             <>
-            {/* Filtres et recherche par mots */}
-            <div className="bg-white rounded-xl border border-black/10 shadow-sm p-4 space-y-3">
+            {/* Filtres et recherche par mots — restent visibles en haut quand on descend */}
+            <div className="sticky top-0 z-20 bg-white rounded-xl border border-black/10 shadow-md p-4 space-y-3">
               <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-5">
                 <div className="sm:col-span-2 lg:col-span-1">
                   <Field label="Recherche">
@@ -1297,9 +1297,10 @@ export function PlanchesSection() {
             </Field>
           </div>
 
-          {/* Filtres sur toutes les colonnes */}
+          {/* Filtres sur toutes les colonnes — restent visibles en haut quand on descend,
+              avec la barre d'actions groupées dès qu'une case est cochée */}
           {planningId !== "" && epreuves.length > 0 && (
-            <div className="bg-white rounded-xl border border-black/10 shadow-sm p-4 space-y-3">
+            <div className="sticky top-0 z-20 bg-white rounded-xl border border-black/10 shadow-md p-4 space-y-3">
               <div className="grid gap-3 grid-cols-2 md:grid-cols-4 lg:grid-cols-7">
                 <Field label="Recherche">
                   <Input
@@ -1363,6 +1364,31 @@ export function PlanchesSection() {
                   </button>
                 )}
               </div>
+              {/* Actions groupées, dès qu'une case est cochée */}
+              {selectionnees.length > 0 && (
+                <div
+                  className="flex flex-wrap items-center gap-3 rounded-lg border px-4 py-2.5 bg-red-50/40"
+                  style={{ borderColor: RED + "55" }}
+                >
+                  <span className="text-sm font-semibold text-gray-900">
+                    {selectionnees.length} épreuve{selectionnees.length > 1 ? "s" : ""} sélectionnée{selectionnees.length > 1 ? "s" : ""}
+                    {matieresSelection.length === 1 && <span className="font-normal text-gray-800"> · {matieresSelection[0]}</span>}
+                  </span>
+                  {progresMulti ? (
+                    <span className="inline-flex items-center gap-1.5 text-sm text-gray-900">
+                      <Loader2 className="h-4 w-4 animate-spin" /> {progresMulti.fait} / {progresMulti.total}…
+                    </span>
+                  ) : (
+                    <>
+                      <Btn label="Assigner une planche" small icon={FileText} onClick={ouvrirAssignMulti} />
+                      <Btn label="Retirer les planches" small variant="danger" icon={X} onClick={retirerEnMasse} />
+                      <button onClick={() => setSelAss(new Set())} className="ml-auto text-sm font-medium text-gray-800 hover:underline">
+                        Tout désélectionner
+                      </button>
+                    </>
+                  )}
+                </div>
+              )}
             </div>
           )}
 
@@ -1376,31 +1402,6 @@ export function PlanchesSection() {
             <Empty message="Aucune épreuve ne correspond aux filtres" />
           ) : (
             <div className="space-y-3">
-            {/* Barre d'actions groupées, dès qu'une case est cochée */}
-            {selectionnees.length > 0 && (
-              <div
-                className="sticky top-0 z-20 flex flex-wrap items-center gap-3 rounded-xl border px-4 py-2.5 shadow-sm bg-white"
-                style={{ borderColor: RED + "55" }}
-              >
-                <span className="text-sm font-semibold text-gray-900">
-                  {selectionnees.length} épreuve{selectionnees.length > 1 ? "s" : ""} sélectionnée{selectionnees.length > 1 ? "s" : ""}
-                  {matieresSelection.length === 1 && <span className="font-normal text-gray-800"> · {matieresSelection[0]}</span>}
-                </span>
-                {progresMulti ? (
-                  <span className="inline-flex items-center gap-1.5 text-sm text-gray-900">
-                    <Loader2 className="h-4 w-4 animate-spin" /> {progresMulti.fait} / {progresMulti.total}…
-                  </span>
-                ) : (
-                  <>
-                    <Btn label="Assigner une planche" small icon={FileText} onClick={ouvrirAssignMulti} />
-                    <Btn label="Retirer les planches" small variant="danger" icon={X} onClick={retirerEnMasse} />
-                    <button onClick={() => setSelAss(new Set())} className="ml-auto text-sm font-medium text-gray-800 hover:underline">
-                      Tout désélectionner
-                    </button>
-                  </>
-                )}
-              </div>
-            )}
             <div className="rounded-xl border bg-white shadow-sm overflow-hidden">
               <table className="w-full text-sm">
                 <thead>
@@ -1716,8 +1717,8 @@ export function PlanchesSection() {
 
       {tab === "impression" && (
         <div className="space-y-5">
-          {/* Filtres */}
-          <div className="flex items-end gap-4 flex-wrap">
+          {/* Filtres — restent visibles en haut quand on descend */}
+          <div className="sticky top-0 z-20 flex items-end gap-4 flex-wrap bg-white rounded-xl border border-black/10 shadow-md p-4">
             <Field label="Planning">
               <Select
                 value={impPlanningId}
