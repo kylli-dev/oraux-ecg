@@ -126,7 +126,7 @@ export function Sidebar({
         </button>
       </div>
 
-      <nav className="px-3 flex-1 overflow-y-auto">
+      <NavDefilante active={active}>
         {groupes.map(({ titre, items }) => (
           <div key={titre ?? "accueil"} className="mb-2">
             {titre && (
@@ -144,7 +144,7 @@ export function Sidebar({
             <BoutonMenu key={item.key} item={item} active={active} onSelect={onSelect} />
           ))}
         </div>
-      </nav>
+      </NavDefilante>
 
       <div className="p-3 border-t border-white/10 flex items-center gap-2">
         <div className="flex-1 min-w-0">
@@ -156,6 +156,67 @@ export function Sidebar({
   );
 }
 
+// Zone défilante du menu : barre fine blanche translucide (au lieu de la barre grise du
+// système, peu lisible sur le rouge), dégradés en haut/en bas quand des entrées sont
+// cachées, et entrée active toujours ramenée dans la partie visible.
+function NavDefilante({ active, children }: { active: SectionKey; children: React.ReactNode }) {
+  const ref = useRef<HTMLElement>(null);
+  const [ombres, setOmbres] = useState({ haut: false, bas: false });
+
+  const mesurer = React.useCallback(() => {
+    const el = ref.current;
+    if (!el) return;
+    const haut = el.scrollTop > 2;
+    const bas = el.scrollTop + el.clientHeight < el.scrollHeight - 2;
+    setOmbres((o) => (o.haut === haut && o.bas === bas ? o : { haut, bas }));
+  }, []);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    mesurer();
+    const obs = new ResizeObserver(mesurer);
+    obs.observe(el);
+    Array.from(el.children).forEach((c) => obs.observe(c));
+    return () => obs.disconnect();
+  }, [mesurer]);
+
+  useEffect(() => {
+    ref.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: "nearest" });
+  }, [active]);
+
+  return (
+    <div className="relative flex-1 min-h-0">
+      <nav
+        ref={ref}
+        onScroll={mesurer}
+        className={[
+          "h-full overflow-y-auto overscroll-contain pl-3 pr-1.5 pb-1 [scrollbar-gutter:stable]",
+          // Firefox, Chrome et Edge récents
+          "[scrollbar-width:thin] [scrollbar-color:rgba(255,255,255,0.28)_transparent]",
+          "hover:[scrollbar-color:rgba(255,255,255,0.5)_transparent]",
+          // Safari
+          "[&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent",
+          "[&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-white/30",
+          "hover:[&::-webkit-scrollbar-thumb]:bg-white/50",
+        ].join(" ")}
+      >
+        {children}
+      </nav>
+      <div
+        aria-hidden
+        className={`pointer-events-none absolute inset-x-0 top-0 h-6 transition-opacity duration-200 ${ombres.haut ? "opacity-100" : "opacity-0"}`}
+        style={{ background: `linear-gradient(to bottom, ${RED}, transparent)` }}
+      />
+      <div
+        aria-hidden
+        className={`pointer-events-none absolute inset-x-0 bottom-0 h-6 transition-opacity duration-200 ${ombres.bas ? "opacity-100" : "opacity-0"}`}
+        style={{ background: `linear-gradient(to top, ${RED}, transparent)` }}
+      />
+    </div>
+  );
+}
+
 function BoutonMenu({ item: { key, label, icon: Icon, badge }, active, onSelect }: {
   item: { key: SectionKey; label: string; icon: React.ElementType; badge?: number };
   active: SectionKey;
@@ -164,6 +225,7 @@ function BoutonMenu({ item: { key, label, icon: Icon, badge }, active, onSelect 
   return (
     <button
       onClick={() => onSelect(key)}
+      aria-current={active === key ? "page" : undefined}
       className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg transition text-sm mb-0.5 text-left ${
         active === key
           ? "bg-white/15 font-semibold"
