@@ -7,6 +7,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { motion } from "framer-motion";
 import { useToast, useConfirm } from "../Toast";
+import { type GabaritDemiJournee, gabaritsParDate, resumeGabarits } from "../gabaritsAppliques";
 import {
   Trash2,
   X,
@@ -1228,6 +1229,35 @@ export function ApplyForm({
   const [results, setResults] = useState<ApplyResult[] | null>(null);
   const [failed, setFailed] = useState<{ date: string; message: string }[]>([]);
   const [error, setError] = useState("");
+  // Journées déjà générées du planning (et gabarit qui les a produites), affichées à côté
+  // des dates pour éviter de réappliquer un gabarit par erreur
+  const [dejaAppliques, setDejaAppliques] = useState<Record<string, (GabaritDemiJournee & { date: string })[]>>({});
+  useEffect(() => {
+    get<(GabaritDemiJournee & { date: string })[]>(`plannings/${planningId}/gabarits-appliques`)
+      .then((l) => setDejaAppliques(gabaritsParDate(l)))
+      .catch(() => {});
+  }, [planningId]);
+  const nbDatesGenerees = allDates.filter((d) => dejaAppliques[d]).length;
+  const indicationDate = (d: string, compacte = false) => {
+    const djs = dejaAppliques[d];
+    if (!djs) {
+      return compacte
+        ? <span className="ml-auto shrink-0 text-xs text-gray-700">Libre</span>
+        : <span className="inline-flex items-center rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-800">Aucune journée générée à cette date</span>;
+    }
+    const resume = resumeGabarits(djs);
+    return (
+      <span
+        className={`${compacte ? "ml-auto max-w-[60%] truncate" : ""} inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900`}
+        title={`Déjà générée avec le gabarit : ${resume}. L'appliquer de nouveau remplace toute la journée (ses épreuves sont recréées).`}
+      >
+        <AlertTriangle className="h-3 w-3 shrink-0" />
+        <span className="truncate">
+          Déjà générée — {resume}{!compacte && " (sera remplacée)"}
+        </span>
+      </span>
+    );
+  };
 
   const toggleDate = (d: string) => {
     setSelectedDates((prev) => {
@@ -1369,13 +1399,18 @@ export function ApplyForm({
 
       {mode === "single" ? (
         <Field label="Date">
-          <Input
-            type="date"
-            value={singleDate}
-            min={dateDebut}
-            max={dateFin}
-            onChange={(e) => setSingleDate(e.target.value)}
-          />
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="w-48">
+              <Input
+                type="date"
+                value={singleDate}
+                min={dateDebut}
+                max={dateFin}
+                onChange={(e) => setSingleDate(e.target.value)}
+              />
+            </div>
+            {singleDate && indicationDate(singleDate)}
+          </div>
         </Field>
       ) : (
         <div className="space-y-3">
@@ -1395,6 +1430,9 @@ export function ApplyForm({
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-gray-800 uppercase tracking-wide">
               {selectedDates.size} date{selectedDates.size > 1 ? "s" : ""} sélectionnée{selectedDates.size > 1 ? "s" : ""}
+              <span className="normal-case tracking-normal font-normal text-gray-700">
+                {" "}· {nbDatesGenerees} / {allDates.length} déjà générée{nbDatesGenerees > 1 ? "s" : ""}
+              </span>
             </span>
             <div className="flex gap-3">
               <button onClick={() => setSelectedDates(new Set(allDates))} className="text-xs text-gray-700 hover:text-black underline">
@@ -1409,7 +1447,8 @@ export function ApplyForm({
             {allDates.map((d) => (
               <label key={d} className="flex items-center gap-2.5 px-3 py-2 text-sm hover:bg-black/[0.02] cursor-pointer">
                 <input type="checkbox" checked={selectedDates.has(d)} onChange={() => toggleDate(d)} />
-                <span className="capitalize">{formatDate(d)}</span>
+                <span className="capitalize shrink-0">{formatDate(d)}</span>
+                {indicationDate(d, true)}
               </label>
             ))}
           </div>
