@@ -211,6 +211,48 @@ def get_me(candidat_id: int = Depends(require_candidat), db: Session = Depends(g
     return c
 
 
+class InformationsPersonnellesOut(BaseModel):
+    civilite: Optional[str] = None
+    nom: str
+    prenom: str
+    date_naissance: Optional[str] = None
+    email: str
+    tel_portable: Optional[str] = None
+    cp: Optional[str] = None
+    ville: Optional[str] = None
+    libelle_pays: Optional[str] = None
+    code_candidat: Optional[str] = None
+    numero_ine: Optional[str] = None
+    classe: Optional[str] = None
+    profil: Optional[str] = None
+    etablissement: Optional[str] = None
+    ville_etablissement: Optional[str] = None
+    departement_etablissement: Optional[str] = None
+    handicape: Optional[bool] = None
+    planning: Optional[str] = None
+
+
+@router.get("/me/informations", response_model=InformationsPersonnellesOut)
+def get_informations_personnelles(candidat_id: int = Depends(require_candidat), db: Session = Depends(get_db)):
+    """
+    Rubrique « Informations personnelles » du candidat (lecture seule : données issues de
+    l'import du concours ; une correction passe par le service des admissions). Le
+    commentaire interne de l'admin, le code d'accès et le statut ne sont pas renvoyés.
+    """
+    c = db.get(Candidat, candidat_id)
+    if not c:
+        raise HTTPException(status_code=404, detail="Candidat introuvable")
+    planning = db.get(Planning, c.planning_id)
+    return InformationsPersonnellesOut(
+        civilite=c.civilite, nom=c.nom, prenom=c.prenom, date_naissance=c.date_naissance,
+        email=c.email, tel_portable=c.tel_portable, cp=c.cp, ville=c.ville,
+        libelle_pays=c.libelle_pays, code_candidat=c.code_candidat, numero_ine=c.numero_ine,
+        classe=c.classe, profil=_profil_effectif(c) or None, etablissement=c.etablissement,
+        ville_etablissement=c.ville_etablissement, departement_etablissement=c.departement_etablissement,
+        handicape=c.handicape, planning=planning.nom if planning else None,
+    )
+
+
 @router.get("/consignes-accueil")
 def get_consignes_accueil(candidat_id: int = Depends(require_candidat), db: Session = Depends(get_db)):
     """

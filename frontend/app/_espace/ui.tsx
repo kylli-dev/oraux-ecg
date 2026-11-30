@@ -7,7 +7,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { ArrowLeft, GraduationCap, Loader2, LogOut, User, CheckCircle2, AlertTriangle, AlertCircle, Info } from "lucide-react";
+import { ArrowLeft, GraduationCap, IdCard, Loader2, LogOut, User, CheckCircle2, AlertTriangle, AlertCircle, Info } from "lucide-react";
 
 export const RED = "#C62828";
 
@@ -25,7 +25,9 @@ export const primaryButtonClass =
 // Pastille ronde aux initiales de la personne connectée ; un clic ouvre un menu avec son
 // nom et « Se déconnecter ». Le nom vient de meUrl (…/me) ; tant qu'il n'est pas chargé, la
 // pastille montre une icône.
-function MenuProfil({ tokenKey, base, meUrl }: { tokenKey: string; base: string; meUrl: string }) {
+export type LienProfil = { href: string; label: string };
+
+function MenuProfil({ tokenKey, base, meUrl, liens = [] }: { tokenKey: string; base: string; meUrl: string; liens?: LienProfil[] }) {
   const router = useRouter();
   const [ouvert, setOuvert] = useState(false);
   const [moi, setMoi] = useState<{ prenom?: string; nom?: string } | null>(null);
@@ -72,6 +74,18 @@ function MenuProfil({ tokenKey, base, meUrl }: { tokenKey: string; base: string;
               <p className="text-sm font-semibold text-gray-900 truncate">{nomComplet}</p>
             </div>
           )}
+          {liens.map((l) => (
+            <Link
+              key={l.href}
+              href={l.href}
+              role="menuitem"
+              onClick={() => setOuvert(false)}
+              className="w-full flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-gray-900 hover:bg-red-50 transition"
+            >
+              <IdCard className="h-4 w-4" style={{ color: RED }} />
+              {l.label}
+            </Link>
+          ))}
           <button
             type="button"
             role="menuitem"
@@ -119,6 +133,7 @@ export function EspaceHeader({
   pagesPubliques,
   logoEnsae = false,
   onglets = [],
+  liensProfil = [],
 }: {
   libelle: string;
   base: string;
@@ -127,6 +142,8 @@ export function EspaceHeader({
   pagesPubliques: string[];
   logoEnsae?: boolean;
   onglets?: { href: string; label: string }[];
+  // Entrées ajoutées au menu du profil (pastille aux initiales), au-dessus de la déconnexion
+  liensProfil?: LienProfil[];
 }) {
   const pathname = usePathname().replace(/\/$/, "");
   const connecte = !pagesPubliques.includes(pathname);
@@ -184,7 +201,7 @@ export function EspaceHeader({
             })}
           </nav>
         )}
-        {connecte && <MenuProfil tokenKey={tokenKey} base={base} meUrl={meUrl} />}
+        {connecte && <MenuProfil tokenKey={tokenKey} base={base} meUrl={meUrl} liens={provisoire ? [] : liensProfil} />}
       </div>
     </header>
   );

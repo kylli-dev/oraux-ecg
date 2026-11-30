@@ -23,6 +23,7 @@ export function CandidatHeader() {
         { href: "/candidat/liste-attente", label: "Liste d'attente" },
         { href: "/candidat/changer-mot-de-passe", label: "Mot de passe" },
       ]}
+      liensProfil={[{ href: "/candidat/informations", label: "Informations personnelles" }]}
     />
   );
 }
