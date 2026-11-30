@@ -199,7 +199,7 @@ const MESSAGE_VARIABLES: Record<string, { vars: string[]; aide?: string }> = {
 const VARIABLES_GENERIQUES = ["{prenom}", "{nom}", "{login}", "{password}", "{date}", "{epreuves}", "{journees}", "{url}", "{jours}"];
 
 // ── ReferentielSection : générique Matières / Salles ──────────────────────────
-type ReferentielItem = { id: number; intitule: string; active: boolean };
+type ReferentielItem = { id: number; intitule: string; active: boolean; planche_requise?: boolean };
 
 function ReferentielSection({
   entite,
@@ -257,6 +257,20 @@ function ReferentielSection({
     }
   };
 
+  // Matières : planche exigée ou non pour ouvrir les créneaux aux candidats
+  const togglePlanche = async (item: ReferentielItem) => {
+    const requise = item.planche_requise === false;
+    try {
+      const updated = await patch<ReferentielItem>(`parametrages/${entite}/${item.id}`, { planche_requise: requise });
+      setItems((prev) => prev.map((i) => (i.id === updated.id ? updated : i)));
+      toast.success(requise
+        ? `« ${item.intitule} » : planche obligatoire pour ouvrir les créneaux`
+        : `« ${item.intitule} » : créneaux ouverts aux candidats sans planche`);
+    } catch (e: any) {
+      toast.error(e.message);
+    }
+  };
+
   const handleDelete = async (item: ReferentielItem) => {
     if (!await confirm(`Supprimer « ${item.intitule} » ?`, { confirmLabel: "Supprimer", danger: true })) return;
     try {
@@ -297,6 +311,13 @@ function ReferentielSection({
             />
           </div>
           {error && <p className="text-xs text-red-500 mt-2">{error}</p>}
+          {entite === "matieres" && (
+            <p className="text-xs text-gray-800 mt-3">
+              <strong>Planche obligatoire</strong> : un créneau de la matière n&apos;est ouvert aux candidats
+              qu&apos;avec une planche (sujet) assignée, en plus de la salle, de l&apos;examinateur et du
+              surveillant. Décochez-la pour les matières sans planche.
+            </p>
+          )}
         </div>
 
         {/* Liste */}
@@ -311,6 +332,20 @@ function ReferentielSection({
             {actives.map((item) => (
               <div key={item.id} className="flex items-center gap-3 px-5 py-3">
                 <span className="flex-1 text-sm font-medium text-gray-900">{item.intitule}</span>
+                {entite === "matieres" && (
+                  <label
+                    className="inline-flex items-center gap-1.5 text-xs text-gray-900 cursor-pointer select-none"
+                    title="Exiger une planche (sujet) pour ouvrir les créneaux de cette matière aux candidats"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={item.planche_requise !== false}
+                      onChange={() => togglePlanche(item)}
+                      className="accent-[#C62828] cursor-pointer"
+                    />
+                    Planche obligatoire
+                  </label>
+                )}
                 <span className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-medium">
                   Actif
                 </span>

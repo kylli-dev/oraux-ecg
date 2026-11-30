@@ -238,6 +238,9 @@ def list_epreuves_planning(
         .all()
     } if attribuees_ids else set()
 
+    from app.services.publication import matieres_sans_planche, planche_requise
+    sans_planche = matieres_sans_planche(db)
+
     result = []
     for epreuve, dj in rows:
         num = epreuve.triplet_num
@@ -283,6 +286,8 @@ def list_epreuves_planning(
             "surveillant2_prenom": surveillant2.prenom if surveillant2 else None,
             "planche_id": planche.id if planche else None,
             "planche_nom": planche.nom if planche else None,
+            # False : matière sans planche obligatoire (Paramétrages > Matières)
+            "planche_requise": planche_requise(epreuve, sans_planche),
             "triplet": f"T{num}" if num is not None else None,
             # Pointage du surveillant : heure d'arrivée du candidat (ISO UTC)
             "presence_le": epreuve.presence_le.replace(tzinfo=timezone.utc).isoformat() if epreuve.presence_le else None,

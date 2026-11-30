@@ -497,7 +497,8 @@ def _triplets_depuis_groupes(groupes: list, date, seen_global: set, inclure_inco
                 ]
                 motif = (
                     "Triplet libre mais invisible des candidats : il manque une salle, un examinateur, "
-                    "un surveillant ou une planche. L'admin peut tout de même y inscrire un candidat."
+                    "un surveillant ou une planche (si elle est obligatoire pour la matière). "
+                    "L'admin peut tout de même y inscrire un candidat."
                 )
         elif statuts == {"PRERESERVEE"}:
             type_slot = "PRERESERVEE"

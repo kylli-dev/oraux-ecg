@@ -267,6 +267,8 @@ def _run_migrations():
         "ALTER TABLE candidat ADD COLUMN mot_de_passe_provisoire BOOLEAN NOT NULL DEFAULT FALSE",
         "ALTER TABLE examinateur ADD COLUMN mot_de_passe_provisoire BOOLEAN NOT NULL DEFAULT FALSE",
         "ALTER TABLE surveillant ADD COLUMN mot_de_passe_provisoire BOOLEAN NOT NULL DEFAULT FALSE",
+        # Matière : planche obligatoire ou non pour ouvrir ses créneaux aux candidats
+        "ALTER TABLE matiere ADD COLUMN planche_requise BOOLEAN NOT NULL DEFAULT TRUE",
         # Fin de validité (24 h) du mot de passe provisoire — vide = compte antérieur, sans limite
         "ALTER TABLE candidat ADD COLUMN mot_de_passe_provisoire_expire_le TIMESTAMP WITH TIME ZONE",
         "ALTER TABLE examinateur ADD COLUMN mot_de_passe_provisoire_expire_le TIMESTAMP WITH TIME ZONE",

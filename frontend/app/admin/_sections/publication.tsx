@@ -110,7 +110,8 @@ export function PretAPublierSection() {
         <h2 className="text-xl font-bold text-gray-900">Prêt à publier ?</h2>
         <p className="text-sm text-gray-700 mt-1">
           Un créneau n&apos;est proposé aux candidats que s&apos;il a une salle, un examinateur, un surveillant
-          et une planche. Cliquez sur une pastille orange pour compléter l&apos;affectation manquante.
+          et une planche — la planche seulement pour les matières où elle est obligatoire (Paramétrages &gt;
+          Matières). Cliquez sur une pastille orange pour compléter l&apos;affectation manquante.
         </p>
       </div>
 

@@ -2,7 +2,7 @@
 Paramétrages admin : messages-type et réinitialisation des mots de passe.
 """
 from datetime import datetime, timezone
-from typing import List
+from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
@@ -15,6 +15,7 @@ from app.db.deps import get_db
 from app.models.candidat import Candidat
 from app.models.message_type import MessageType
 from app.models.matiere import Matiere
+from app.services.publication import oublier_cache_matieres
 from app.models.salle import Salle
 from app.models.etablissement import Etablissement
 
@@ -215,16 +216,19 @@ class ResetPasswordOut(BaseModel):
 class MatiereCreate(BaseModel):
     intitule: str
     active: bool = True
+    planche_requise: bool = True
 
 
 class MatiereUpdate(BaseModel):
-    active: bool
+    active: Optional[bool] = None
+    planche_requise: Optional[bool] = None
 
 
 class MatiereOut(BaseModel):
     id: int
     intitule: str
     active: bool
+    planche_requise: bool = True
 
     class Config:
         from_attributes = True
@@ -337,7 +341,11 @@ def update_matiere(matiere_id: int, body: MatiereUpdate, db: Session = Depends(g
     m = db.get(Matiere, matiere_id)
     if not m:
         raise HTTPException(status_code=404, detail="Matière introuvable")
-    m.active = body.active
+    if body.active is not None:
+        m.active = body.active
+    if body.planche_requise is not None:
+        m.planche_requise = body.planche_requise
+        oublier_cache_matieres(db)
     db.commit()
     db.refresh(m)
     return m

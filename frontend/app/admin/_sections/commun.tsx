@@ -108,6 +108,8 @@ export type EpreuveFlat = {
   surveillant2_prenom: string | null;
   planche_id: number | null;
   planche_nom: string | null;
+  // false : planche non obligatoire pour cette matière (Paramétrages > Matières)
+  planche_requise?: boolean;
   // Triplet de la matrice de la journée type (« T5 »), null si journée sans matrice
   triplet?: string | null;
   // Pointage du surveillant : heure d'arrivée du candidat (ISO UTC), null si pas pointé
@@ -187,19 +189,20 @@ export type TripletDisponible = {
 };
 
 // Ce qui manque à une épreuve LIBRE pour être proposée aux candidats — même règle que
-// backend/app/services/publication.py (salle, examinateur 1 ou 2, surveillant 1 ou 2, planche)
+// backend/app/services/publication.py (salle, examinateur 1 ou 2, surveillant 1 ou 2, planche
+// — la planche seulement si elle est obligatoire pour la matière : planche_requise)
 export function manquesPublication(e: {
   statut?: string; salle_id?: number | null;
   examinateur_id?: number | null; examinateur2_id?: number | null;
   surveillant_id?: number | null; surveillant2_id?: number | null;
-  planche_id?: number | null;
+  planche_id?: number | null; planche_requise?: boolean;
 }): string[] {
   if (e.statut !== "LIBRE") return [];
   const manques: string[] = [];
   if (!e.salle_id) manques.push("salle");
   if (!e.examinateur_id && !e.examinateur2_id) manques.push("examinateur");
   if (!e.surveillant_id && !e.surveillant2_id) manques.push("surveillant");
-  if (!e.planche_id) manques.push("planche");
+  if (!e.planche_id && e.planche_requise !== false) manques.push("planche");
   return manques;
 }
 
