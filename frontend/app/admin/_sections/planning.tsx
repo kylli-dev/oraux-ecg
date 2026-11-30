@@ -1017,7 +1017,7 @@ export function PlanningDaySection({
   onBack: () => void;
 }) {
   const [viewMode, setViewMode] = useFiltre<"journee" | "tableau" | "triplets">("planning:vue", "tableau");
-  const [daySubView, setDaySubView] = useState<"triplets" | "creneaux">("triplets");
+  const [daySubView, setDaySubView] = useState<"triplets" | "creneaux">("creneaux");
   const [date, setDate] = useState(planning.date_debut);
   const [dayData, setDayData] = useState<DayViewData | null>(null);
   const [loading, setLoading] = useState(false);
@@ -1161,7 +1161,7 @@ export function PlanningDaySection({
           {/* Sous-onglets Triplets / Créneaux */}
           {!loading && dayData && dayData.demi_journees.length > 0 && (
             <div className="flex gap-1 mb-4 border-b border-black/8">
-              {(["triplets", "creneaux"] as const).map(v => (
+              {(["creneaux", "triplets"] as const).map(v => (
                 <button key={v} onClick={() => setDaySubView(v)}
                   className={`px-4 py-1.5 text-xs font-semibold rounded-t-lg transition -mb-px border border-b-0 ${
                     daySubView === v ? "bg-white border-black/10 text-black" : "border-transparent text-gray-700 hover:text-black"
