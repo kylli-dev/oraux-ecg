@@ -6,6 +6,7 @@ import Link from "next/link";
 import { CalendarCheck, CalendarRange, ChevronRight, KeyRound, ListChecks, Mail } from "lucide-react";
 import { RED, PageLoader } from "../_ui";
 import { ContactsUtiles } from "../_contacts";
+import { ServeurIndisponible, lireMe } from "../../_espace/ui";
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8002";
 
@@ -54,16 +55,18 @@ export default function SurveillantAccueilPage() {
   const [me, setMe] = useState<{ nom: string; prenom: string; email: string } | null>(null);
   const [epreuves, setEpreuves] = useState<EpreuveResume[] | null>(null);
   const [loading, setLoading] = useState(true);
+  // Serveur injoignable ou saturé (ex. 429) : message au lieu d'une page blanche
+  const [erreur, setErreur] = useState(false);
 
   useEffect(() => {
     const token = sessionStorage.getItem("surveillant_token");
     if (!token) { router.replace("/surveillant"); return; }
-    fetch(`${API}/surveillant/me`, { headers: { Authorization: `Bearer ${token}` } })
-      .then((r) => {
-        if (r.status === 401) { sessionStorage.removeItem("surveillant_token"); router.replace("/surveillant"); return null; }
-        return r.json();
+    lireMe(`${API}/surveillant/me`, token)
+      .then(({ status, data }) => {
+        if (status === 401) { sessionStorage.removeItem("surveillant_token"); router.replace("/surveillant"); return; }
+        if (data) setMe(data);
+        else setErreur(true);
       })
-      .then((d) => { if (d) setMe(d); })
       .finally(() => setLoading(false));
 
     // Résumé (créneaux, candidats, prochaine journée) — chargé indépendamment :
@@ -75,6 +78,7 @@ export default function SurveillantAccueilPage() {
   }, [router]);
 
   if (loading) return <PageLoader />;
+  if (erreur) return <ServeurIndisponible />;
   if (!me) return null;
 
   const initiales = `${me.prenom?.[0] ?? ""}${me.nom?.[0] ?? ""}`.toUpperCase();

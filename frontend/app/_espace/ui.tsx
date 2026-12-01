@@ -25,6 +25,32 @@ export const primaryButtonClass =
 // Pastille ronde aux initiales de la personne connectée ; un clic ouvre un menu avec son
 // nom et « Se déconnecter ». Le nom vient de meUrl (…/me) ; tant qu'il n'est pas chargé, la
 // pastille montre une icône.
+// ── Lecture partagée de …/me ──
+// Chaque page d'un espace lisait …/me deux ou trois fois (menu du profil, contrôle du mot de
+// passe provisoire, page elle-même) : avec plusieurs personnes derrière la même adresse IP,
+// Render finissait par répondre 429 (Too Many Requests). Une seule requête est désormais
+// partagée et gardée 30 s ; un échec n'est pas gardé, et oublierMe() la jette (après un
+// changement de mot de passe, pour ne pas renvoyer vers la page de changement).
+export type ReponseMe = { status: number; data: any | null }; // status 0 = serveur injoignable
+const DUREE_CACHE_ME_MS = 30_000;
+const cacheMe = new Map<string, { t: number; p: Promise<ReponseMe> }>();
+
+export function lireMe(meUrl: string, token: string): Promise<ReponseMe> {
+  const cle = `${meUrl}|${token}`;
+  const enCache = cacheMe.get(cle);
+  if (enCache && Date.now() - enCache.t < DUREE_CACHE_ME_MS) return enCache.p;
+  const p: Promise<ReponseMe> = fetch(meUrl, { headers: { Authorization: `Bearer ${token}` } })
+    .then(async (r) => ({ status: r.status, data: r.ok ? await r.json() : null }))
+    .catch(() => ({ status: 0, data: null }));
+  cacheMe.set(cle, { t: Date.now(), p });
+  p.then((r) => { if (!r.data) cacheMe.delete(cle); });
+  return p;
+}
+
+export function oublierMe() {
+  cacheMe.clear();
+}
+
 export type LienProfil = { href: string; label: string; icon?: React.ReactNode };
 
 function MenuProfil({ tokenKey, base, meUrl, liens = [] }: { tokenKey: string; base: string; meUrl: string; liens?: LienProfil[] }) {
@@ -36,10 +62,7 @@ function MenuProfil({ tokenKey, base, meUrl, liens = [] }: { tokenKey: string; b
   useEffect(() => {
     const token = sessionStorage.getItem(tokenKey);
     if (!token) return;
-    fetch(meUrl, { headers: { Authorization: `Bearer ${token}` } })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => d && setMoi({ prenom: d.prenom, nom: d.nom }))
-      .catch(() => {});
+    lireMe(meUrl, token).then(({ data: d }) => d && setMoi({ prenom: d.prenom, nom: d.nom }));
   }, [meUrl, tokenKey]);
 
   useEffect(() => {
@@ -118,10 +141,9 @@ export function useMotDePasseProvisoire(tokenKey: string, meUrl: string, cle = "
     const token = sessionStorage.getItem(tokenKey);
     if (!token || !meUrl) return;
     let annule = false;
-    fetch(meUrl, { headers: { Authorization: `Bearer ${token}` } })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => { if (!annule && d) setEtat({ cle, provisoire: !!d.mot_de_passe_provisoire }); })
-      .catch(() => {});
+    lireMe(meUrl, token).then(({ data: d }) => {
+      if (!annule && d) setEtat({ cle, provisoire: !!d.mot_de_passe_provisoire });
+    });
     return () => { annule = true; };
   }, [tokenKey, meUrl, cle]);
   return etat.cle === cle && etat.provisoire;
@@ -214,6 +236,28 @@ export function EspaceFooter() {
     <footer className="py-6 text-center text-xs text-gray-700">
       Oraux ECG — ENSAE, Institut Polytechnique de Paris
     </footer>
+  );
+}
+
+// Serveur injoignable ou momentanément saturé (429, 503 au réveil de Render…) : message et
+// bouton pour réessayer, au lieu d'une page blanche
+export function ServeurIndisponible() {
+  return (
+    <div className={`flex items-center justify-center ${PAGE_MIN_H} px-4`}>
+      <div className="max-w-sm w-full bg-white rounded-2xl border border-black/5 shadow-sm p-6 text-center">
+        <AlertTriangle className="h-8 w-8 mx-auto mb-3 text-amber-600" />
+        <p className="text-base font-semibold text-gray-900">Le serveur est momentanément indisponible</p>
+        <p className="text-sm text-gray-700 mt-1.5">Patientez quelques instants puis réessayez.</p>
+        <button
+          type="button"
+          onClick={() => window.location.reload()}
+          className="mt-5 px-4 py-2 rounded-lg text-white text-sm font-semibold hover:opacity-90 transition"
+          style={{ backgroundColor: RED }}
+        >
+          Réessayer
+        </button>
+      </div>
+    </div>
   );
 }
 

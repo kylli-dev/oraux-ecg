@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { CalendarClock, CheckCircle2, ChevronRight, Info, KeyRound, ListChecks, Star, AlertTriangle } from "lucide-react";
 import { RED, PageLoader } from "../_ui";
+import { ServeurIndisponible, lireMe } from "../../_espace/ui";
 import { nettoyerHtml } from "../../_espace/nettoyerHtml";
 
 const API_BASE = process.env.NEXT_PUBLIC_PORTAL_API_URL ?? "http://localhost:8000";
@@ -58,6 +59,7 @@ export default function AccueilCandidatPage() {
   // undefined = pas encore chargée (ou en erreur : le bandeau ne s'affiche pas), null = aucune
   const [inscription, setInscription] = useState<{ date: string } | null | undefined>(undefined);
   const [loading, setLoading] = useState(true);
+  const [erreur, setErreur] = useState(false);
 
   useEffect(() => {
     const token = sessionStorage.getItem("candidat_token");
@@ -65,18 +67,17 @@ export default function AccueilCandidatPage() {
       router.replace("/candidat");
       return;
     }
-    fetch(`${API_BASE}/portal/me`, {
-      headers: { Authorization: `Bearer ${token}` },
-    })
-      .then((r) => {
-        if (!r.ok) {
+    lireMe(`${API_BASE}/portal/me`, token)
+      .then(({ status, data }) => {
+        // Session expirée : retour à la connexion ; serveur saturé ou injoignable : message
+        if (status === 401 || status === 403 || status === 404) {
           sessionStorage.removeItem("candidat_token");
           router.replace("/candidat");
-          return null;
+          return;
         }
-        return r.json();
+        if (data) setMe(data);
+        else setErreur(true);
       })
-      .then((data) => data && setMe(data))
       .finally(() => setLoading(false));
 
     // Encadré "Consignes importantes" — éditable côté admin (Paramétrages > Messages-type,
@@ -100,7 +101,7 @@ export default function AccueilCandidatPage() {
   }, [router]);
 
   if (loading) return <PageLoader />;
-
+  if (erreur) return <ServeurIndisponible />;
   if (!me) return null;
 
   const initiales = `${me.prenom?.[0] ?? ""}${me.nom?.[0] ?? ""}`.toUpperCase();

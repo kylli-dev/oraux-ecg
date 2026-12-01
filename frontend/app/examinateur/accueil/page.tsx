@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { CalendarDays, CalendarRange, ChevronRight, KeyRound, Mail, PenLine } from "lucide-react";
 import { RED, PageLoader } from "../_ui";
+import { ServeurIndisponible, lireMe } from "../../_espace/ui";
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8002";
 
@@ -67,17 +68,19 @@ export default function ExaminateurAccueilPage() {
   const [me, setMe] = useState<ExaminateurMe | null>(null);
   const [epreuves, setEpreuves] = useState<EpreuveResume[] | null>(null);
   const [loading, setLoading] = useState(true);
+  // Serveur injoignable ou saturé (ex. 429) : message au lieu d'une page blanche
+  const [erreur, setErreur] = useState(false);
 
   useEffect(() => {
     const token = sessionStorage.getItem("examinateur_token");
     if (!token) { router.replace("/examinateur"); return; }
 
-    fetch(`${API}/examinateur/me`, { headers: authHeaders() })
-      .then((r) => {
-        if (r.status === 401) { sessionStorage.removeItem("examinateur_token"); router.replace("/examinateur"); return null; }
-        return r.json();
+    lireMe(`${API}/examinateur/me`, token)
+      .then(({ status, data }) => {
+        if (status === 401) { sessionStorage.removeItem("examinateur_token"); router.replace("/examinateur"); return; }
+        if (data) setMe(data);
+        else setErreur(true);
       })
-      .then((data) => { if (data) setMe(data); })
       .finally(() => setLoading(false));
 
     // Résumé (épreuves, notes à saisir, prochaine journée) — chargé indépendamment :
@@ -89,7 +92,7 @@ export default function ExaminateurAccueilPage() {
   }, [router]);
 
   if (loading) return <PageLoader />;
-
+  if (erreur) return <ServeurIndisponible />;
   if (!me) return null;
 
   const initiales = `${me.prenom?.[0] ?? ""}${me.nom?.[0] ?? ""}`.toUpperCase();

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Loader2, CheckCircle2, Eye, EyeOff, KeyRound } from "lucide-react";
 import { RED, AuthCard, Alert, inputClass, inputStyle, primaryButtonClass } from "../_ui";
-import { useMotDePasseProvisoire } from "../../_espace/ui";
+import { oublierMe, useMotDePasseProvisoire } from "../../_espace/ui";
 import { MESSAGE_REGLES, ReglesMotDePasse, motDePasseValide } from "../../_espace/securite";
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
@@ -52,6 +52,7 @@ export default function ExaminateurChangerMotDePassePage() {
         setError(data.detail ?? "Une erreur est survenue.");
         return;
       }
+      oublierMe(); // le compte n'est plus « provisoire » : relire …/me
       setSuccess(true);
     } catch {
       setError("Impossible de contacter le serveur.");
