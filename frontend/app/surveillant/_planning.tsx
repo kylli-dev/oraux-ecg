@@ -105,6 +105,8 @@ export function PlanningSurveillant({ vue }: { vue: "liste" | "edt" }) {
   const [error, setError] = useState("");
   const [filterDate, setFilterDate] = useState("");
   const [searchCandidat, setSearchCandidat] = useState("");
+  // Créneaux avec un candidat assigné, ou encore libres
+  const [filtreCandidat, setFiltreCandidat] = useState<"" | "avec" | "sans">("");
   const [toggling, setToggling] = useState<Set<number>>(new Set());
   const [exporting, setExporting] = useState(false);
   // Créneau mis en évidence à l'arrivée depuis l'emploi du temps (?creneau=ID)
@@ -215,8 +217,14 @@ export function PlanningSurveillant({ vue }: { vue: "liste" | "edt" }) {
 
   const dates = [...new Set(epreuves.map((e) => e.date))].sort();
 
+  // Compteurs du filtre « candidat » : sur la journée affichée
+  const duJourAffiche = epreuves.filter((e) => !filterDate || e.date === filterDate);
+  const nbAvecCandidat = duJourAffiche.filter((e) => e.candidat_id).length;
+
   const filtered = epreuves.filter((e) => {
     if (filterDate && e.date !== filterDate) return false;
+    if (filtreCandidat === "avec" && !e.candidat_id) return false;
+    if (filtreCandidat === "sans" && e.candidat_id) return false;
     if (searchCandidat.trim()) {
       const q = searchCandidat.trim().toLowerCase();
       const nom = `${e.candidat_prenom ?? ""} ${e.candidat_nom ?? ""}`.toLowerCase();
@@ -376,6 +384,27 @@ export function PlanningSurveillant({ vue }: { vue: "liste" | "edt" }) {
                 Tous les jours
               </button>
             )}
+
+            {/* Créneaux avec un candidat assigné, ou encore libres (journée affichée) */}
+            <div className="flex items-stretch h-10 rounded-xl border border-gray-300 bg-white overflow-hidden" role="group" aria-label="Filtrer par candidat">
+              {([
+                ["", `Tous (${duJourAffiche.length})`],
+                ["avec", `Avec candidat (${nbAvecCandidat})`],
+                ["sans", `Sans candidat (${duJourAffiche.length - nbAvecCandidat})`],
+              ] as const).map(([v, label], i) => (
+                <button
+                  key={v}
+                  onClick={() => setFiltreCandidat(v)}
+                  aria-pressed={filtreCandidat === v}
+                  className={`px-3 text-sm font-medium whitespace-nowrap transition ${i > 0 ? "border-l border-gray-300" : ""} ${
+                    filtreCandidat === v ? "text-white" : "text-gray-900 hover:bg-gray-50"
+                  }`}
+                  style={filtreCandidat === v ? { backgroundColor: RED } : undefined}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
           </div>
         )}
 
