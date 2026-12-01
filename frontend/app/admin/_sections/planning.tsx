@@ -15,7 +15,13 @@ import {
   Download,
   Edit2,
   FileText,
+  GraduationCap,
+  Eye,
 } from "lucide-react";
+
+// « DUPONT M. » : nom + initiale du prénom (Vue créneaux, cellules étroites)
+const nomCourt = (nom?: string | null, prenom?: string | null) =>
+  nom ? `${nom}${prenom ? " " + prenom[0] + "." : ""}` : "";
 import {
   ApplyForm,
   BandeauTripletsSansNumero,
@@ -1917,6 +1923,50 @@ function DemiJourneeCard({
                               <span className="text-[11px]">
                                 {ep.salle_intitule ? <>Salle {ep.salle_intitule}</> : <span className="italic">Salle non assignée</span>}
                               </span>
+                              {/* Examinateur(s) : ouvre Examinateurs > Affectation filtrée sur ce créneau */}
+                              {(() => {
+                                const noms = [nomCourt(ep.examinateur_nom, ep.examinateur_prenom), nomCourt(ep.examinateur2_nom, ep.examinateur2_prenom)].filter(Boolean).join(" / ");
+                                return (
+                                  <button
+                                    type="button"
+                                    onClick={() => allerAffecter({
+                                      manque: "examinateur", planningId, date, matiere: ep.matiere, heure: hm(ep.heure_debut),
+                                      affectee: !!ep.examinateur_id,
+                                    })}
+                                    title={noms
+                                      ? `Examinateur : ${noms} — ouvrir Examinateurs > Affectation sur ce créneau`
+                                      : "Aucun examinateur : ouvrir Examinateurs > Affectation pour en affecter un"}
+                                    className="inline-flex items-center gap-1 max-w-[130px] text-[11px] hover:opacity-80"
+                                  >
+                                    <GraduationCap className="h-3 w-3 shrink-0" />
+                                    <span className={`truncate underline decoration-dotted underline-offset-2 ${noms ? "font-medium" : "italic"}`}>
+                                      {noms || "Aucun examinateur"}
+                                    </span>
+                                  </button>
+                                );
+                              })()}
+                              {/* Surveillant(s) : ouvre Salles & surveillants filtré sur ce créneau */}
+                              {(() => {
+                                const noms = [nomCourt(ep.surveillant_nom, ep.surveillant_prenom), nomCourt(ep.surveillant2_nom, ep.surveillant2_prenom)].filter(Boolean).join(" / ");
+                                return (
+                                  <button
+                                    type="button"
+                                    onClick={() => allerAffecter({
+                                      manque: "surveillant", planningId, date, matiere: ep.matiere, heure: hm(ep.heure_debut),
+                                      affectee: !!ep.surveillant_id,
+                                    })}
+                                    title={noms
+                                      ? `Surveillant : ${noms} — ouvrir Salles & surveillants sur ce créneau`
+                                      : "Aucun surveillant : ouvrir Salles & surveillants pour en affecter un"}
+                                    className="inline-flex items-center gap-1 max-w-[130px] text-[11px] hover:opacity-80"
+                                  >
+                                    <Eye className="h-3 w-3 shrink-0" />
+                                    <span className={`truncate underline decoration-dotted underline-offset-2 ${noms ? "font-medium" : "italic"}`}>
+                                      {noms || "Aucun surveillant"}
+                                    </span>
+                                  </button>
+                                );
+                              })()}
                               {/* Planche : ouvre Planches > Assignation filtrée sur ce créneau */}
                               <button
                                 type="button"

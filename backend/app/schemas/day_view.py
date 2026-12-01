@@ -15,6 +15,13 @@ class DayEpreuveOut(BaseModel):
     examinateur_id: Optional[int] = None
     examinateur_nom: Optional[str] = None
     examinateur_prenom: Optional[str] = None
+    examinateur2_nom: Optional[str] = None
+    examinateur2_prenom: Optional[str] = None
+    surveillant_id: Optional[int] = None
+    surveillant_nom: Optional[str] = None
+    surveillant_prenom: Optional[str] = None
+    surveillant2_nom: Optional[str] = None
+    surveillant2_prenom: Optional[str] = None
     preparation_minutes: Optional[int] = None
     salle_intitule: Optional[str] = None
     salle_preparation_intitule: Optional[str] = None

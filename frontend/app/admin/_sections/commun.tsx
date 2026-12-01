@@ -62,6 +62,16 @@ export type Epreuve = {
   candidat_prenom?: string | null;
   salle_intitule?: string | null;
   salle_preparation_intitule?: string | null;
+  examinateur_id?: number | null;
+  examinateur_nom?: string | null;
+  examinateur_prenom?: string | null;
+  examinateur2_nom?: string | null;
+  examinateur2_prenom?: string | null;
+  surveillant_id?: number | null;
+  surveillant_nom?: string | null;
+  surveillant_prenom?: string | null;
+  surveillant2_nom?: string | null;
+  surveillant2_prenom?: string | null;
   planche_id?: number | null;
   planche_nom?: string | null;
   planche_couleur?: string | null;
