@@ -4,6 +4,7 @@
 // réglages propres au surveillant (jeton, pages publiques, lien de retour).
 
 import { API_ESPACE } from "../_espace/api";
+import { IdCard, Mail } from "lucide-react";
 import { EspaceHeader, PageHeader as BasePageHeader } from "../_espace/ui";
 
 export { RED, PAGE_MIN_H, inputClass, inputStyle, primaryButtonClass, PageLoader, AuthCard, AuthEntete, Alert } from "../_espace/ui";
@@ -23,6 +24,10 @@ export function SurveillantHeader() {
         { href: "/surveillant/planning", label: "Liste & présences" },
         { href: "/surveillant/emploi-du-temps", label: "Emploi du temps" },
         { href: "/surveillant/changer-mot-de-passe", label: "Mot de passe" },
+      ]}
+      liensProfil={[
+        { href: "/surveillant/informations", label: "Informations personnelles", icon: <IdCard /> },
+        { href: "/surveillant/contact", label: "Contact", icon: <Mail /> },
       ]}
     />
   );

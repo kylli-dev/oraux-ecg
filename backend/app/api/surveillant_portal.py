@@ -215,6 +215,45 @@ def surveillant_changer_mot_de_passe(
     db.commit()
 
 
+class InformationsSurveillantOut(BaseModel):
+    nom: str
+    prenom: str
+    email: str
+    plannings: List[str] = []
+    nb_creneaux: int = 0
+    premiere_date: Optional[Date] = None
+    derniere_date: Optional[Date] = None
+
+
+@router.get("/me/informations", response_model=InformationsSurveillantOut)
+def mes_informations(s: Surveillant = Depends(get_current_surveillant), db: Session = Depends(get_db)):
+    """
+    Rubrique « Informations personnelles » (menu du profil) : identité, sessions d'oraux
+    auxquelles le surveillant est rattaché et récapitulatif de ses créneaux. Lecture seule.
+    """
+    from sqlalchemy import func as sa_func
+    from app.models.planning import Planning
+    from app.models.surveillant_planning import SurveillantPlanning
+
+    plannings = [
+        nom for (nom,) in db.query(Planning.nom)
+        .join(SurveillantPlanning, SurveillantPlanning.planning_id == Planning.id)
+        .filter(SurveillantPlanning.surveillant_id == s.id, SurveillantPlanning.actif.is_(True))
+        .order_by(Planning.nom)
+        .all()
+    ]
+    nb, premiere, derniere = (
+        db.query(sa_func.count(Epreuve.id), sa_func.min(DemiJournee.date), sa_func.max(DemiJournee.date))
+        .join(DemiJournee, Epreuve.demi_journee_id == DemiJournee.id)
+        .filter(or_(Epreuve.surveillant_id == s.id, Epreuve.surveillant2_id == s.id))
+        .one()
+    )
+    return InformationsSurveillantOut(
+        nom=s.nom, prenom=s.prenom, email=s.email, plannings=plannings,
+        nb_creneaux=nb or 0, premiere_date=premiere, derniere_date=derniere,
+    )
+
+
 @router.get("/me", response_model=SurveillantMe)
 def me(s: Surveillant = Depends(get_current_surveillant)):
     return SurveillantMe(id=s.id, nom=s.nom, prenom=s.prenom, email=s.email,

@@ -796,7 +796,7 @@ export function ParametragesSection() {
               {MESSAGE_NON_EMAIL_CODES.has(selected.code) ? (
                 <div className="rounded-lg bg-blue-50 border border-blue-100 px-4 py-3 text-xs text-blue-700">
                   {selected.code === "CONTACTS_SURVEILLANT"
-                    ? "Ce n'est pas un email : ce contenu s'affiche dans l'encadré « Contacts utiles » des pages Accueil et Aujourd'hui de l'espace surveillant. Les numéros de téléphone y deviennent cliquables (appel direct sur mobile). L'encadré apparaît dès le premier clic sur « Enregistrer » ; videz le message pour le masquer."
+                    ? "Ce n'est pas un email : ce contenu s'affiche dans l'encadré « Contacts utiles » des pages Accueil et Aujourd'hui de l'espace surveillant, et sur sa page « Contact » (menu du profil). Les numéros de téléphone et adresses e-mail y deviennent cliquables (appel direct sur mobile). L'encadré apparaît dès le premier clic sur « Enregistrer » ; videz le message pour le masquer."
                     : selected.code === "CONTACTS_CANDIDAT" || selected.code === "CONTACTS_EXAMINATEUR"
                     ? `Ce n'est pas un email : ce contenu s'affiche sur la page « Contact » de l'espace ${selected.code === "CONTACTS_CANDIDAT" ? "candidat" : "examinateur"} (menu du profil, en haut à droite). Les numéros de téléphone et adresses e-mail y deviennent cliquables. Remplacez les exemples puis cliquez sur « Enregistrer » : rien ne s'affiche avant.`
                     : "Ce n'est pas un email : ce contenu s'affiche tel quel dans un encadré du portail candidat — pas de sujet ni de variables ici."}
