@@ -1,5 +1,6 @@
 "use client";
 
+import { API_ESPACE } from "../../_espace/api";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -8,7 +9,7 @@ import { RED, AuthCard, Alert, inputClass, inputStyle, primaryButtonClass } from
 import { oublierMe, useMotDePasseProvisoire } from "../../_espace/ui";
 import { MESSAGE_REGLES, ReglesMotDePasse, motDePasseValide } from "../../_espace/securite";
 
-const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+const API = API_ESPACE;
 
 // Même fonctionnement que l'espace candidat : mot de passe actuel + nouveau (×2).
 export default function ExaminateurChangerMotDePassePage() {

@@ -5,11 +5,12 @@
 // (le candidat redevient « pas encore pointé ») ; Présent sur un absent le remet présent.
 // Et le signalement d'un incident sur le créneau (BlocIncident), transmis aux admins.
 
+import { API_ESPACE } from "../_espace/api";
 import { useState } from "react";
 import { AlertTriangle, Loader2, UserCheck, UserX } from "lucide-react";
 import { RED, inputClass, inputStyle } from "./_ui";
 
-const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8002";
+const API = API_ESPACE;
 
 export type EpreuvePointable = {
   id: number;

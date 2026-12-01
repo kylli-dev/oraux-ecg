@@ -1,5 +1,6 @@
 "use client";
 
+import { API_ESPACE } from "../../_espace/api";
 import { useState, useEffect, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -7,7 +8,7 @@ import { Loader2, CheckCircle2, AlertCircle, Eye, EyeOff, KeyRound } from "lucid
 import { RED, AuthCard, AuthEntete as Entete, Alert, inputClass, inputStyle, primaryButtonClass } from "../_ui";
 import { MESSAGE_REGLES, ReglesMotDePasse, motDePasseValide } from "../../_espace/securite";
 
-const API_BASE = process.env.NEXT_PUBLIC_PORTAL_API_URL ?? "http://localhost:8000";
+const API_BASE = API_ESPACE;
 
 function ResetForm() {
   const searchParams = useSearchParams();

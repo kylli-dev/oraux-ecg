@@ -1,5 +1,6 @@
 "use client";
 
+import { API_ESPACE } from "../../_espace/api";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -8,7 +9,7 @@ import { RED, PageLoader } from "../_ui";
 import { ContactsUtiles } from "../_contacts";
 import { ServeurIndisponible, lireMe } from "../../_espace/ui";
 
-const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8002";
+const API = API_ESPACE;
 
 // Champs utiles au résumé (le détail est sur la page planning)
 type EpreuveResume = {

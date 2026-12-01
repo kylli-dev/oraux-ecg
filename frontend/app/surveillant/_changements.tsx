@@ -4,12 +4,13 @@
 // horaire, candidat, créneau ajouté ou retiré) depuis la dernière visite du surveillant.
 // Elle s'ouvre sur chaque page jusqu'au clic sur « J'ai pris connaissance ».
 
+import { API_ESPACE } from "../_espace/api";
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { AlertTriangle, Loader2, X } from "lucide-react";
 import { RED } from "./_ui";
 
-const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8002";
+const API = API_ESPACE;
 const PAGES_PUBLIQUES = ["/surveillant", "/surveillant/mot-de-passe-oublie", "/surveillant/reinitialiser-mot-de-passe"];
 
 type Changement = {

@@ -3,6 +3,7 @@
 // Espace examinateur : réutilise les éléments partagés (app/_espace/ui.tsx) avec les
 // réglages propres à l'examinateur (jeton, pages publiques, lien de retour).
 
+import { API_ESPACE } from "../_espace/api";
 import { Mail } from "lucide-react";
 import { EspaceHeader, PageHeader as BasePageHeader } from "../_espace/ui";
 
@@ -14,7 +15,7 @@ export function ExaminateurHeader() {
       libelle="Espace examinateur"
       base="/examinateur"
       tokenKey="examinateur_token"
-      meUrl={`${process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8002"}/examinateur/me`}
+      meUrl={`${API_ESPACE}/examinateur/me`}
       pagesPubliques={[
         "/examinateur",
         "/examinateur/mot-de-passe-oublie",

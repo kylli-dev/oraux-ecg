@@ -3,13 +3,14 @@
 // Rubrique « Contact » du candidat (menu du profil, en haut à droite). Contenu éditable dans
 // l'admin : Paramétrages > Messages-type > « Contact (espace candidat) » (CONTACTS_CANDIDAT).
 
+import { API_ESPACE } from "../../_espace/api";
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Mail } from "lucide-react";
 import { PageLoader, PageHeader, Alert } from "../_ui";
 import { EncadreContacts, useContenuContacts } from "../../_espace/contacts";
 
-const API_BASE = process.env.NEXT_PUBLIC_PORTAL_API_URL ?? "http://localhost:8000";
+const API_BASE = API_ESPACE;
 
 export default function ContactCandidatPage() {
   const router = useRouter();

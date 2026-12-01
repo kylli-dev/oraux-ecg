@@ -5,9 +5,10 @@
 // Messages-type > « Contacts utiles ». Affichage partagé avec l'espace candidat
 // (app/_espace/contacts.tsx) : numéros et e-mails cliquables.
 
+import { API_ESPACE } from "../_espace/api";
 import { EncadreContacts, useContenuContacts } from "../_espace/contacts";
 
-const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8002";
+const API = API_ESPACE;
 
 export function ContactsUtiles({ className = "" }: { className?: string }) {
   // Chargé indépendamment du reste de la page : en cas d'échec, l'encadré ne s'affiche pas

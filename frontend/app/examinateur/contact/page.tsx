@@ -4,13 +4,14 @@
 // dans l'admin : Paramétrages > Messages-type > « Contact (espace examinateur) »
 // (CONTACTS_EXAMINATEUR).
 
+import { API_ESPACE } from "../../_espace/api";
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Mail } from "lucide-react";
 import { PageLoader, PageHeader, Alert } from "../_ui";
 import { EncadreContacts, useContenuContacts } from "../../_espace/contacts";
 
-const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8002";
+const API = API_ESPACE;
 
 export default function ContactExaminateurPage() {
   const router = useRouter();

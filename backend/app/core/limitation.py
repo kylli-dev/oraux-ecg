@@ -9,6 +9,8 @@ essais sortent de la fenêtre. Une connexion réussie efface les échecs de l'id
 Compteurs en mémoire : valables pour un seul processus (le service Render en a un) et remis
 à zéro au redémarrage, ce qui suffit à rendre une attaque en boucle impraticable.
 """
+import hmac
+import os
 import threading
 import time
 from collections import defaultdict, deque
@@ -27,7 +29,15 @@ _verrou = threading.Lock()
 
 def ip_de(request: Request) -> str:
     """Adresse du client. Derrière le proxy de Render, c'est la dernière de X-Forwarded-For
-    (celle que Render a vue) : les précédentes peuvent être inventées par le client."""
+    (celle que Render a vue) : les précédentes peuvent être inventées par le client.
+    Requête relayée par le site (relais /api/espace de Vercel, authentifié par la clé
+    partagée) : l'adresse réelle du visiteur est dans X-Client-IP — sans ça, tous les
+    visiteurs auraient l'adresse de Vercel et partageraient la même limite."""
+    cle = os.getenv("ADMIN_API_KEY") or ""
+    relais = request.headers.get("x-espace-proxy-key") or ""
+    client = (request.headers.get("x-client-ip") or "").strip()
+    if cle and client and hmac.compare_digest(relais.encode(), cle.encode()):
+        return client
     xff = request.headers.get("x-forwarded-for")
     if xff:
         return xff.split(",")[-1].strip()

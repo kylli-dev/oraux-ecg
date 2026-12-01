@@ -3,6 +3,7 @@
 // Espace candidat : réutilise les éléments partagés (app/_espace/ui.tsx) avec les
 // réglages propres au candidat (jeton, pages publiques, lien de retour).
 
+import { API_ESPACE } from "../_espace/api";
 import { IdCard, Mail } from "lucide-react";
 import { EspaceHeader, PageHeader as BasePageHeader } from "../_espace/ui";
 
@@ -14,7 +15,7 @@ export function CandidatHeader() {
       libelle="Espace candidat"
       base="/candidat"
       tokenKey="candidat_token"
-      meUrl={`${process.env.NEXT_PUBLIC_PORTAL_API_URL ?? "http://localhost:8000"}/portal/me`}
+      meUrl={`${API_ESPACE}/portal/me`}
       pagesPubliques={["/candidat", "/candidat/mot-de-passe-oublie", "/candidat/reinitialiser-mot-de-passe"]}
       logoEnsae
       onglets={[

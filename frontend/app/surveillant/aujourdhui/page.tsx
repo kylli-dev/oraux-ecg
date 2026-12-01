@@ -6,6 +6,7 @@
 // téléphone ou une tablette). L'heure avance toute seule ; les créneaux sont relus
 // régulièrement pour suivre les changements de l'admin.
 
+import { API_ESPACE } from "../../_espace/api";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -14,7 +15,7 @@ import { RED, PageHeader, Alert } from "../_ui";
 import { BlocIncident, BoutonsPointage, etatPointage, heureArrivee, pointer } from "../_pointage";
 import { ContactsUtiles } from "../_contacts";
 
-const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8002";
+const API = API_ESPACE;
 const RELECTURE_MS = 2 * 60_000;
 
 type Epreuve = {

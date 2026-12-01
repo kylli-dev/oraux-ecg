@@ -4,13 +4,14 @@
 // Lecture seule : les données viennent de l'import du concours ; une correction passe par
 // le service des admissions. Données : GET /portal/me/informations (backend/app/api/portal.py).
 
+import { API_ESPACE } from "../../_espace/api";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { IdCard, School, User } from "lucide-react";
 import { RED, PageLoader, PageHeader, Alert } from "../_ui";
 
-const API_BASE = process.env.NEXT_PUBLIC_PORTAL_API_URL ?? "http://localhost:8000";
+const API_BASE = API_ESPACE;
 
 type Informations = {
   civilite: string | null;

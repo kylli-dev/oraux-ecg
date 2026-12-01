@@ -1,11 +1,12 @@
 "use client";
 
+import { API_ESPACE } from "../../_espace/api";
 import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, CalendarDays, CalendarClock, CheckCircle2, Clock, AlertTriangle, MapPin } from "lucide-react";
 import { RED, PageLoader, PageHeader, Alert } from "../_ui";
 
-const API_BASE = process.env.NEXT_PUBLIC_PORTAL_API_URL ?? "http://localhost:8000";
+const API_BASE = API_ESPACE;
 
 // ── Types ───────────────────────────────────────────────────────────────────────
 type EpreuveOut = {

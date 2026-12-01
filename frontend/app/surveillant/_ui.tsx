@@ -3,6 +3,7 @@
 // Espace surveillant : réutilise les éléments partagés (app/_espace/ui.tsx) avec les
 // réglages propres au surveillant (jeton, pages publiques, lien de retour).
 
+import { API_ESPACE } from "../_espace/api";
 import { EspaceHeader, PageHeader as BasePageHeader } from "../_espace/ui";
 
 export { RED, PAGE_MIN_H, inputClass, inputStyle, primaryButtonClass, PageLoader, AuthCard, AuthEntete, Alert } from "../_espace/ui";
@@ -13,7 +14,7 @@ export function SurveillantHeader() {
       libelle="Espace surveillant"
       base="/surveillant"
       tokenKey="surveillant_token"
-      meUrl={`${process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8002"}/surveillant/me`}
+      meUrl={`${API_ESPACE}/surveillant/me`}
       pagesPubliques={["/surveillant", "/surveillant/mot-de-passe-oublie", "/surveillant/reinitialiser-mot-de-passe"]}
       logoEnsae
       onglets={[

@@ -1,5 +1,6 @@
 "use client";
 
+import { API_ESPACE } from "../../_espace/api";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -8,7 +9,7 @@ import { RED, PageLoader } from "../_ui";
 import { ServeurIndisponible, lireMe } from "../../_espace/ui";
 import { nettoyerHtml } from "../../_espace/nettoyerHtml";
 
-const API_BASE = process.env.NEXT_PUBLIC_PORTAL_API_URL ?? "http://localhost:8000";
+const API_BASE = API_ESPACE;
 
 interface CandidatMe {
   id: number;

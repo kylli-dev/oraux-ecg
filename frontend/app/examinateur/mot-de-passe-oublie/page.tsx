@@ -1,12 +1,13 @@
 "use client";
 
+import { API_ESPACE } from "../../_espace/api";
 import { useState } from "react";
 import Link from "next/link";
 import { Loader2, CheckCircle2, Mail } from "lucide-react";
 import { RED, AuthCard, Alert, inputClass, inputStyle, primaryButtonClass } from "../_ui";
 import { useCaptcha } from "../../_espace/securite";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+const API_BASE = API_ESPACE;
 
 export default function ExaminateurMotDePasseOubliePage() {
   const [login, setLogin] = useState("");

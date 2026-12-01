@@ -1,5 +1,6 @@
 "use client";
 
+import { API_ESPACE } from "../_espace/api";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -11,7 +12,7 @@ import { RED, PageHeader, Alert } from "./_ui";
 import { journeeLaPlusProche } from "../_espace/ui";
 import { EmploiDuTemps, type CreneauEdt, type LegendeEdt, type TeinteEdt } from "../_espace/EmploiDuTemps";
 
-const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8002";
+const API = API_ESPACE;
 
 type Epreuve = {
   id: number;
