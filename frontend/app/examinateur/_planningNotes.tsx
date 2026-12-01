@@ -562,34 +562,34 @@ export function PlanningNotes({ mode }: { mode: ModeExaminateur }) {
                           surligne === ep.id ? "bg-red-50" : ep.conflit_etablissement ? "bg-amber-50/40" : ""
                         }`}
                       >
-                        {/* Horaires */}
-                        <div className="w-[4.5rem] sm:w-20 shrink-0 self-start text-center rounded-xl bg-gray-50 border border-gray-100 py-2.5 tabular-nums">
-                          <p className="text-base sm:text-lg font-bold text-gray-900 leading-tight">{ep.heure_debut}</p>
-                          <p className="text-xs text-gray-700">→ {ep.heure_fin}</p>
-                          {ep.preparation_minutes ? (
-                            <p className="mt-1.5 pt-1.5 border-t border-gray-200 text-[11px] text-gray-700">
-                              Prépa<br /><span className="font-semibold text-gray-900">{heurePrepa(ep.heure_debut, ep.preparation_minutes)}</span>
-                            </p>
-                          ) : null}
+                        {/* Horaires, puis état de la note juste en dessous de l'heure de préparation */}
+                        <div className="w-[4.5rem] sm:w-20 shrink-0 self-start space-y-1.5">
+                          <div className="text-center rounded-xl bg-gray-50 border border-gray-100 py-2.5 tabular-nums">
+                            <p className="text-base sm:text-lg font-bold text-gray-900 leading-tight">{ep.heure_debut}</p>
+                            <p className="text-xs text-gray-700">→ {ep.heure_fin}</p>
+                            {ep.preparation_minutes ? (
+                              <p className="mt-1.5 pt-1.5 border-t border-gray-200 text-[11px] text-gray-700">
+                                Prépa<br /><span className="font-semibold text-gray-900">{heurePrepa(ep.heure_debut, ep.preparation_minutes)}</span>
+                              </p>
+                            ) : null}
+                          </div>
+                          {ep.candidat_id && (
+                            <span className={`flex items-center justify-center gap-1 text-center text-[11px] leading-tight font-semibold border rounded-lg px-1 py-1 ${statut.cls}`}>
+                              {locked && <Lock className="h-3 w-3 shrink-0" />}
+                              {statut.label}
+                            </span>
+                          )}
                         </div>
 
                         <div className="flex-1 min-w-0 space-y-3">
-                          {/* Candidat + état de la note */}
-                          <div className="flex flex-wrap items-start justify-between gap-2">
-                            {ep.candidat_id ? (
-                              <p className="text-base text-gray-900">
-                                {ep.candidat_prenom} <span className="font-bold uppercase">{ep.candidat_nom}</span>
-                              </p>
-                            ) : (
-                              <p className="text-sm text-gray-700 italic">Aucun candidat assigné</p>
-                            )}
-                            {ep.candidat_id && (
-                              <span className={`inline-flex items-center gap-1 text-xs font-semibold border rounded-full px-2.5 py-0.5 ${statut.cls}`}>
-                                {locked && <Lock className="h-3 w-3 shrink-0" />}
-                                {statut.label}
-                              </span>
-                            )}
-                          </div>
+                          {/* Candidat */}
+                          {ep.candidat_id ? (
+                            <p className="text-base text-gray-900">
+                              {ep.candidat_prenom} <span className="font-bold uppercase">{ep.candidat_nom}</span>
+                            </p>
+                          ) : (
+                            <p className="text-sm text-gray-700 italic">Aucun candidat assigné</p>
+                          )}
 
                           {/* Matière + salles */}
                           <div className="flex flex-wrap items-center gap-1.5">
