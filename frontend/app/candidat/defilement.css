@@ -1,0 +1,42 @@
+/* Barre de défilement de l'espace candidat : fine, curseur rouge ENSAE arrondi sur le fond
+   gris clair de la page, plus marqué au survol. Limitée à l'espace candidat (classe
+   .espace-candidat posée par app/candidat/layout.tsx) : la page entière (html) et les
+   zones qui défilent à l'intérieur. */
+
+/* Firefox, et Chrome / Edge récents (propriétés standard) */
+html:has(.espace-candidat),
+.espace-candidat * {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(198, 40, 40, 0.45) transparent;
+}
+html:has(.espace-candidat) {
+  scrollbar-color: rgba(198, 40, 40, 0.45) #F5F5F5;
+}
+
+/* Safari (et anciens Chrome) : pseudo-éléments WebKit */
+html:has(.espace-candidat)::-webkit-scrollbar,
+.espace-candidat *::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+html:has(.espace-candidat)::-webkit-scrollbar-track {
+  background: #F5F5F5;
+}
+.espace-candidat *::-webkit-scrollbar-track {
+  background: transparent;
+}
+html:has(.espace-candidat)::-webkit-scrollbar-thumb,
+.espace-candidat *::-webkit-scrollbar-thumb {
+  background-color: rgba(198, 40, 40, 0.45);
+  border-radius: 9999px;
+  border: 3px solid transparent;
+  background-clip: padding-box;
+}
+html:has(.espace-candidat)::-webkit-scrollbar-thumb:hover,
+.espace-candidat *::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(198, 40, 40, 0.75);
+}
+html:has(.espace-candidat)::-webkit-scrollbar-corner,
+.espace-candidat *::-webkit-scrollbar-corner {
+  background: transparent;
+}
