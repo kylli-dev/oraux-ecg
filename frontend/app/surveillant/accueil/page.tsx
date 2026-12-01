@@ -95,16 +95,13 @@ export default function SurveillantAccueilPage() {
     .filter((e) => enMin(e.heure_fin) > minutes)
     .sort((a, b) => a.heure_debut.localeCompare(b.heure_debut))[0];
 
-  // Résumé limité aux créneaux avec un candidat (les créneaux vides ne demandent rien
-  // au surveillant) ; « à venir » = pas encore terminé à l'heure qu'il est
+  // Prochain passage : créneaux avec un candidat (les créneaux vides ne demandent rien
+  // au surveillant) pas encore terminés à l'heure qu'il est
   let resume: { label: string; valeur: string }[] | null = null;
   if (epreuves) {
-    const avecCandidat = epreuves.filter((e) => e.candidat_id);
-    const aVenir = avecCandidat.filter((e) => e.date > today || (e.date === today && enMin(e.heure_fin) > minutes));
+    const aVenir = epreuves.filter((e) => e.candidat_id && (e.date > today || (e.date === today && enMin(e.heure_fin) > minutes)));
     const prochaine = aVenir.map((e) => e.date).sort()[0];
     resume = [
-      { label: "Candidats à venir", valeur: String(aVenir.length) },
-      { label: "Candidats déjà passés", valeur: String(avecCandidat.length - aVenir.length) },
       { label: "Prochain passage", valeur: prochaine ? (prochaine === today ? "aujourd'hui" : formatDate(prochaine)) : "aucun prévu" },
     ];
   }
@@ -141,7 +138,7 @@ export default function SurveillantAccueilPage() {
           </div>
 
           {resume && (
-            <div className="mt-5 grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="mt-5 grid grid-cols-1 gap-3">
               {resume.map((r) => (
                 <div key={r.label} className="rounded-xl bg-gray-50 border border-gray-100 px-4 py-3">
                   <p className="text-[11px] font-medium uppercase tracking-wide text-gray-700">{r.label}</p>
