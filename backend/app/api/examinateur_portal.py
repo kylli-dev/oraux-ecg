@@ -32,6 +32,7 @@ from app.models.candidat import Candidat
 from app.models.note import Note
 from app.models.salle import Salle
 from app.models.planche import Planche
+from app.core.telechargement import content_disposition
 
 router = APIRouter(prefix="/examinateur", tags=["examinateur-portal"])
 
@@ -365,7 +366,7 @@ def voir_planche(
     return StreamingResponse(
         io.BytesIO(planche.fichier_data),
         media_type="application/pdf",
-        headers={"Content-Disposition": f'inline; filename="{planche.nom}.pdf"'},
+        headers={"Content-Disposition": content_disposition(f"{planche.nom}.pdf", inline=True)},
     )
 
 
@@ -475,7 +476,7 @@ def exporter_planning_excel(
     return _Response(
         content=buf.getvalue(),
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        headers={"Content-Disposition": f'attachment; filename="{_nom_fichier_planning(ex, date, "xlsx")}"'},
+        headers={"Content-Disposition": content_disposition(_nom_fichier_planning(ex, date, "xlsx"))},
     )
 
 
@@ -585,7 +586,7 @@ def exporter_planning_pdf(
     return _Response(
         content=buf.getvalue(),
         media_type="application/pdf",
-        headers={"Content-Disposition": f'attachment; filename="{_nom_fichier_planning(ex, date, "pdf")}"'},
+        headers={"Content-Disposition": content_disposition(_nom_fichier_planning(ex, date, "pdf"))},
     )
 
 

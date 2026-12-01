@@ -24,6 +24,7 @@ from app.models.matiere import Matiere
 from app.models.planche import Planche
 from app.models.planche_historique import PlancheHistorique
 from app.services.planche_historique import journaliser_planche
+from app.core.telechargement import content_disposition
 
 def _nom_examinateur(db: Session, exam_id: Optional[int]) -> Optional[str]:
     if not exam_id:
@@ -229,7 +230,7 @@ def download_planche(planche_id: int, db: Session = Depends(get_db)):
     return StreamingResponse(
         io.BytesIO(data),
         media_type="application/pdf",
-        headers={"Content-Disposition": f'attachment; filename="{p.nom}.pdf"'},
+        headers={"Content-Disposition": content_disposition(f"{p.nom}.pdf")},
     )
 
 
@@ -328,7 +329,7 @@ def download_cartouche(epreuve_id: int, db: Session = Depends(get_db)):
     return StreamingResponse(
         io.BytesIO(pdf_bytes),
         media_type="application/pdf",
-        headers={"Content-Disposition": f'attachment; filename="{planche.nom}_{candidat.nom}.pdf"'},
+        headers={"Content-Disposition": content_disposition(f"{planche.nom}_{candidat.nom}.pdf")},
     )
 
 

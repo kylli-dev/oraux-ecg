@@ -37,6 +37,7 @@ from app.models.planche import Planche
 from app.models.examinateur import Examinateur
 from app.models.message_type import MessageType
 from app.services.notifications import notifier_admins
+from app.core.telechargement import content_disposition
 from zoneinfo import ZoneInfo
 
 PARIS = ZoneInfo("Europe/Paris")
@@ -588,5 +589,5 @@ def export_planning(
     return Response(
         content=buf.getvalue(),
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        headers={"Content-Disposition": f'attachment; filename="{nom}.xlsx"'},
+        headers={"Content-Disposition": content_disposition(f"{nom}.xlsx")},
     )

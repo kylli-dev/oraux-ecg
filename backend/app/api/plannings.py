@@ -24,6 +24,7 @@ from app.services.fermeture import appliquer_fermeture_auto, fermeture_auto_atte
 from app.services.generation import apply_journee_type, generate_for_demi_journee, numeroter_triplets
 from app.services.inscriptions import annuler_inscriptions_orphelines
 from app.services.monitoring import signaler_detail
+from app.core.telechargement import content_disposition
 
 
 class CreateSessionIn(BaseModel):
@@ -607,7 +608,7 @@ def export_excel(planning_id: int, db: Session = Depends(get_db)):
     return Response(
         content=xlsx_bytes,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        headers={"Content-Disposition": content_disposition(filename)},
     )
 
 
