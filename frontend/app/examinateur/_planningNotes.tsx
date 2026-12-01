@@ -756,8 +756,7 @@ export function PlanningNotes({ mode }: { mode: ModeExaminateur }) {
                                     <button
                                       onClick={() => saveNote(ep, true)}
                                       disabled={!!isSaving || !raw || !valid}
-                                      className="text-sm px-3 py-1.5 rounded-lg text-white font-semibold shadow-sm hover:opacity-90 transition disabled:opacity-40 flex items-center gap-1.5"
-                                      style={{ backgroundColor: RED }}
+                                      className="text-sm px-3 py-1.5 rounded-lg bg-gray-800 text-white font-semibold shadow-sm hover:bg-gray-900 transition disabled:opacity-40 flex items-center gap-1.5"
                                     >
                                       {isSaving === "validate" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Lock className="h-3.5 w-3.5" />}
                                       2. Valider définitivement
