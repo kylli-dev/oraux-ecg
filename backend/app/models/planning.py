@@ -1,4 +1,6 @@
-from sqlalchemy import Date, DateTime, Time, String, Boolean, CheckConstraint, func
+from typing import Optional
+
+from sqlalchemy import Date, DateTime, Time, String, Boolean, Integer, CheckConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column
 import datetime
 
@@ -28,6 +30,17 @@ class Planning(Base):
     envoyer_convocations: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     interdire_modification_candidat: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     interdire_changement_creneau: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+
+    # Fermeture automatique : le planning passe CLOS N jours après date_fin (vide = jamais).
+    # Voir services/fermeture.py.
+    delai_fermeture_jours: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+
+    @property
+    def date_fermeture_auto(self) -> Optional[datetime.date]:
+        """Jour où le planning se ferme automatiquement (date_fin + délai), ou None."""
+        if self.delai_fermeture_jours is None or self.date_fin is None:
+            return None
+        return self.date_fin + datetime.timedelta(days=self.delai_fermeture_jours)
 
     created_at: Mapped[DateTime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     updated_at: Mapped[DateTime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)

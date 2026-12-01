@@ -280,6 +280,8 @@ def _run_migrations():
         "ALTER TABLE notification_admin ADD COLUMN reservee_super_admin BOOLEAN NOT NULL DEFAULT FALSE",
         "ALTER TABLE notification_admin ADD COLUMN acteur_admin_id INTEGER",
         "ALTER TABLE notification_admin ADD COLUMN nombre INTEGER NOT NULL DEFAULT 1",
+        # Fermeture automatique du planning N jours après la date de fin (vide = jamais)
+        "ALTER TABLE planning ADD COLUMN delai_fermeture_jours INTEGER",
     ]
     with engine.connect() as conn:
         for sql in migrations:

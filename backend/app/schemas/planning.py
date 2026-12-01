@@ -52,6 +52,8 @@ class PlanningOut(BaseModel):
     envoyer_convocations: bool = True
     interdire_modification_candidat: bool = False
     interdire_changement_creneau: bool = False
+    delai_fermeture_jours: Optional[int] = None
+    date_fermeture_auto: Optional[date] = None  # date_fin + délai (calculée)
 
     class Config:
         from_attributes = True
@@ -68,6 +70,8 @@ class PlanningUpdate(BaseModel):
     envoyer_convocations: Optional[bool] = None
     interdire_modification_candidat: Optional[bool] = None
     interdire_changement_creneau: Optional[bool] = None
+    # null explicite = pas de fermeture automatique (voir update_planning)
+    delai_fermeture_jours: Optional[int] = Field(default=None, ge=1, le=365)
 
     @field_validator("statut")
     @classmethod

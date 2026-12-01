@@ -206,6 +206,11 @@ export function PlanningsSection({
                         </button>
                       ))}
                     </div>
+                    {p.statut !== "CLOS" && p.date_fermeture_auto && (
+                      <p className="text-[11px] text-gray-700 mt-1 whitespace-nowrap">
+                        Fermeture auto. le {formatDateCourte(p.date_fermeture_auto)}
+                      </p>
+                    )}
                   </td>
                   <td className="px-5 py-3.5">
                     {/* Aligné à gauche : le titre « Actions » est au-dessus du bouton « Voir » */}
@@ -302,17 +307,29 @@ function EditPlanningForm({
     envoyer_convocations: planning.envoyer_convocations ?? true,
     interdire_modification_candidat: planning.interdire_modification_candidat ?? false,
     interdire_changement_creneau: planning.interdire_changement_creneau ?? false,
+    // Saisie texte : "" = pas de fermeture automatique
+    delai_fermeture_jours: planning.delai_fermeture_jours != null ? String(planning.delai_fermeture_jours) : "",
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
   const setF = (k: string, v: string | boolean) => setForm((f) => ({ ...f, [k]: v }));
 
+  // Date de fermeture automatique = date de fin + délai (aperçu sous le champ)
+  const delai = form.delai_fermeture_jours.trim() === "" ? null : Number(form.delai_fermeture_jours);
+  const delaiValide = delai === null || (Number.isInteger(delai) && delai >= 1 && delai <= 365);
+  let dateFermeture: string | null = null;
+  if (delai !== null && delaiValide && form.date_fin) {
+    const d = new Date(form.date_fin + "T12:00:00");
+    d.setDate(d.getDate() + delai);
+    dateFermeture = d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  }
+
   const submit = async () => {
     setLoading(true);
     setError("");
     try {
-      await put(`plannings/${planning.id}`, form);
+      await put(`plannings/${planning.id}`, { ...form, delai_fermeture_jours: delai });
       onSuccess();
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : String(e));
@@ -354,6 +371,24 @@ function EditPlanningForm({
           <Input type="time" value={form.heure_previs} onChange={(e) => setF("heure_previs", e.target.value)} />
         </Field>
       </div>
+      <Field label="Délai de fermeture après la date de fin (jours)">
+        <Input
+          type="number"
+          min={1}
+          max={365}
+          step={1}
+          placeholder="Vide = pas de fermeture automatique"
+          value={form.delai_fermeture_jours}
+          onChange={(e) => setF("delai_fermeture_jours", e.target.value)}
+        />
+        <p className={`text-xs mt-1.5 ${delaiValide ? "text-gray-700" : "text-red-700 font-medium"}`}>
+          {!delaiValide
+            ? "Indiquez un nombre entier de jours entre 1 et 365, ou laissez vide."
+            : dateFermeture
+              ? <>Le planning passera automatiquement en <strong>CLOS</strong> le <strong className="capitalize">{dateFermeture}</strong>. Les candidats ne verront plus que leur créneau acquis et leurs notes.</>
+              : "Aucune fermeture automatique : le planning reste ouvert jusqu'à ce que vous le fermiez."}
+        </p>
+      </Field>
       <div className="space-y-2 rounded-xl border border-black/8 bg-gray-50/60 px-4 py-3">
         <p className="text-[11px] font-semibold text-gray-700 uppercase tracking-wide mb-1">Paramètres</p>
         {([
@@ -376,7 +411,7 @@ function EditPlanningForm({
       <Btn
         label={loading ? "Enregistrement…" : "Enregistrer"}
         onClick={submit}
-        disabled={loading || !form.nom}
+        disabled={loading || !form.nom || !delaiValide}
       />
     </div>
   );

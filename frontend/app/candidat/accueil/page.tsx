@@ -18,6 +18,7 @@ interface CandidatMe {
   email: string;
   profil: string | null;
   login: string | null;
+  planning_clos?: boolean;
 }
 
 const actions = [
@@ -106,6 +107,13 @@ export default function AccueilCandidatPage() {
   if (!me) return null;
 
   const initiales = `${me.prenom?.[0] ?? ""}${me.nom?.[0] ?? ""}`.toUpperCase();
+  // Planning fermé : plus de liste d'attente ; « Mes créneaux » ne sert plus qu'à consulter
+  const clos = !!me.planning_clos;
+  const accesRapides = clos
+    ? actions
+        .filter((a) => a.href !== "/candidat/liste-attente")
+        .map((a) => a.href === "/candidat/planning" ? { ...a, desc: "Consulter votre créneau d'oral." } : a)
+    : actions;
 
   return (
     <div className="max-w-3xl mx-auto px-4 py-10">
@@ -136,7 +144,14 @@ export default function AccueilCandidatPage() {
             )}
           </div>
 
-          {inscription !== undefined && (
+          {inscription === null && clos ? (
+            <div className="mt-5 flex items-center gap-3 rounded-xl border px-4 py-3 text-sm bg-gray-50 border-gray-200 text-gray-900">
+              <Info className="h-5 w-5 shrink-0 text-gray-700" />
+              <span className="flex-1">
+                Les inscriptions sont closes : vous n&apos;êtes inscrit à aucun créneau.
+              </span>
+            </div>
+          ) : inscription !== undefined && (
             <Link
               href="/candidat/planning"
               className={`mt-5 flex items-center gap-3 rounded-xl border px-4 py-3 text-sm transition hover:shadow-sm ${
@@ -191,7 +206,7 @@ export default function AccueilCandidatPage() {
 
       {/* ── Accès rapides ── */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        {actions.map((a) => (
+        {accesRapides.map((a) => (
           <Link
             key={a.href}
             href={a.href}

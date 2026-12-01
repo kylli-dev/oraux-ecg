@@ -5,6 +5,7 @@ import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Check, ListChecks, AlertTriangle, CalendarDays } from "lucide-react";
 import { RED, PageLoader, PageHeader, Alert, PAGE_MIN_H } from "../_ui";
+import { lireMe } from "../../_espace/ui";
 
 const API_BASE = API_ESPACE;
 
@@ -38,6 +39,7 @@ export default function ListeAttentePage() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
   const [dejaInscrit, setDejaInscrit] = useState(false);
+  const [clos, setClos] = useState(false);
 
   const loadData = useCallback(async (tok: string) => {
     setLoading(true);
@@ -53,6 +55,13 @@ export default function ListeAttentePage() {
         return;
       }
       const insc = await resInsc.json();
+      // Planning fermé : plus de liste d'attente
+      const moi = await lireMe(`${API_BASE}/portal/me`, tok);
+      if (moi.data?.planning_clos) {
+        setClos(true);
+        setLoading(false);
+        return;
+      }
       if (insc !== null) {
         setDejaInscrit(true);
         setLoading(false);
@@ -111,6 +120,30 @@ export default function ListeAttentePage() {
       setSaving(false);
     }
   };
+
+  // ── Cas : planning fermé ─────────────────────────────────────────────────────
+  if (clos) {
+    return (
+      <div className={`flex items-center justify-center ${PAGE_MIN_H} px-4 py-10`}>
+        <div className="w-full max-w-md bg-white rounded-2xl border border-black/5 shadow-sm p-8 text-center">
+          <div className="h-12 w-12 rounded-2xl bg-gray-100 flex items-center justify-center mx-auto mb-4">
+            <ListChecks className="h-6 w-6 text-gray-700" />
+          </div>
+          <h1 className="text-lg font-semibold text-gray-900 mb-2">Les inscriptions sont closes</h1>
+          <p className="text-sm text-gray-700 mb-6">
+            Le planning des oraux est fermé : la liste d&apos;attente n&apos;est plus disponible.
+          </p>
+          <button
+            onClick={() => router.push("/candidat/planning")}
+            className="text-sm font-semibold text-white px-5 py-2.5 rounded-lg shadow-sm hover:opacity-90 transition"
+            style={{ backgroundColor: RED }}
+          >
+            Voir mon créneau
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   // ── Cas : déjà inscrit ───────────────────────────────────────────────────────
   if (dejaInscrit) {

@@ -20,6 +20,7 @@ from app.schemas.epreuve import EpreuveUpdate
 from app.schemas.generation import GenerateEpreuvesIn, SkipRange
 from app.schemas.planning import PlanningCreate, PlanningOut, PlanningUpdate
 from app.services.excel import export_planning, export_template, import_epreuves
+from app.services.fermeture import appliquer_fermeture_auto, fermeture_auto_atteinte, message_reouverture_impossible
 from app.services.generation import apply_journee_type, generate_for_demi_journee, numeroter_triplets
 from app.services.inscriptions import annuler_inscriptions_orphelines
 from app.services.monitoring import signaler_detail
@@ -50,7 +51,9 @@ router = APIRouter(
 
 @router.get("/", response_model=List[PlanningOut])
 def list_plannings(db: Session = Depends(get_db)):
-    return db.query(Planning).order_by(Planning.id).all()
+    plannings = db.query(Planning).order_by(Planning.id).all()
+    appliquer_fermeture_auto(db, plannings)
+    return plannings
 
 
 @router.post("/", response_model=PlanningOut, status_code=201)
@@ -67,6 +70,7 @@ def get_planning(planning_id: int, db: Session = Depends(get_db)):
     p = db.get(Planning, planning_id)
     if not p:
         raise HTTPException(status_code=404, detail="Planning not found")
+    appliquer_fermeture_auto(db, [p])
     return p
 
 
@@ -75,8 +79,19 @@ def update_planning(planning_id: int, body: PlanningUpdate, db: Session = Depend
     p = db.get(Planning, planning_id)
     if not p:
         raise HTTPException(status_code=404, detail="Planning not found")
+    ancien_statut = p.statut
     for field, value in body.model_dump(exclude_none=True).items():
         setattr(p, field, value)
+    # Délai de fermeture : null envoyé explicitement = plus de fermeture automatique
+    if "delai_fermeture_jours" in body.model_fields_set:
+        p.delai_fermeture_jours = body.delai_fermeture_jours
+    if p.statut == "OUVERT" and fermeture_auto_atteinte(p):
+        if ancien_statut == "CLOS":
+            # Réouverture demandée alors que l'échéance est passée : refus explicite
+            detail = message_reouverture_impossible(p)  # avant rollback (qui recharge p)
+            db.rollback()
+            raise HTTPException(status_code=409, detail=detail)
+        p.statut = "CLOS"  # échéance déjà passée (délai réduit, date de fin avancée…)
     db.commit()
     db.refresh(p)
     return p
@@ -111,6 +126,8 @@ def changer_statut(planning_id: int, body: dict, db: Session = Depends(get_db)):
             status_code=422,
             detail=f"Transition {p.statut} → {nouveau} non autorisée",
         )
+    if nouveau == "OUVERT" and fermeture_auto_atteinte(p):
+        raise HTTPException(status_code=409, detail=message_reouverture_impossible(p))
     p.statut = nouveau
     db.commit()
     db.refresh(p)

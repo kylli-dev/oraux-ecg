@@ -5,6 +5,7 @@ import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, CalendarDays, CalendarClock, CheckCircle2, Clock, AlertTriangle, MapPin } from "lucide-react";
 import { RED, PageLoader, PageHeader, Alert } from "../_ui";
+import { lireMe } from "../../_espace/ui";
 
 const API_BASE = API_ESPACE;
 
@@ -137,6 +138,9 @@ export default function CandidatPlanningPage() {
   const [filterDate, setFilterDate] = useState("");
   // Triplet dont l'inscription est en cours — le spinner ne s'affiche que sur son bouton
   const [inscritKey, setInscritKey] = useState<string | null>(null);
+  // Planning fermé : plus d'inscription, de changement ni de désinscription ; seul le
+  // créneau acquis reste affiché (backend services/fermeture.py)
+  const [clos, setClos] = useState(false);
 
   const deconnecter = useCallback(() => {
     sessionStorage.removeItem("candidat_token");
@@ -156,14 +160,16 @@ export default function CandidatPlanningPage() {
     setLoading(true);
     setError("");
     try {
-      const [resInsc, resDates] = await Promise.all([
+      const [resInsc, resDates, moi] = await Promise.all([
         fetch(`${API_BASE}/portal/me/inscription`, { headers: authHeaders(tok) }),
         fetch(`${API_BASE}/portal/me/triplets/dates`, { headers: authHeaders(tok) }),
+        lireMe(`${API_BASE}/portal/me`, tok),
       ]);
       if (!resInsc.ok || !resDates.ok) {
         if (resInsc.status === 401 || resDates.status === 401) { deconnecter(); return; }
         throw new Error("Erreur lors du chargement");
       }
+      setClos(!!moi.data?.planning_clos);
       setInscription(await resInsc.json());
       const dates: string[] = await resDates.json();
       setAvailableDates(dates);
@@ -293,13 +299,15 @@ export default function CandidatPlanningPage() {
                   {formatDate(inscription.date)}
                 </p>
               </div>
-              <button
-                onClick={() => setConfirmDesinscription(true)}
-                disabled={actionLoading}
-                className="shrink-0 text-sm font-medium text-red-700 border border-red-200 rounded-lg px-3 py-1.5 hover:bg-red-50 transition disabled:opacity-50"
-              >
-                Je me désinscris
-              </button>
+              {!clos && (
+                <button
+                  onClick={() => setConfirmDesinscription(true)}
+                  disabled={actionLoading}
+                  className="shrink-0 text-sm font-medium text-red-700 border border-red-200 rounded-lg px-3 py-1.5 hover:bg-red-50 transition disabled:opacity-50"
+                >
+                  Je me désinscris
+                </button>
+              )}
             </div>
             <div className="divide-y divide-gray-100">
               {inscription.epreuves.map((ep) => (
@@ -308,6 +316,10 @@ export default function CandidatPlanningPage() {
             </div>
           </div>
         </div>
+      ) : clos ? (
+        <Alert tone="warning" className="mb-6">
+          Vous n&apos;êtes inscrit à aucun créneau.
+        </Alert>
       ) : (
         <Alert tone="warning" className="mb-10">
           Vous n&apos;êtes inscrit à aucun créneau pour l&apos;instant. Choisissez-en
@@ -315,6 +327,14 @@ export default function CandidatPlanningPage() {
         </Alert>
       )}
 
+      {/* ── Planning fermé : ni créneaux disponibles, ni changement ── */}
+      {clos ? (
+        <Alert tone="info">
+          Les inscriptions sont closes : le planning des oraux est fermé. Vous ne pouvez plus
+          vous inscrire ni changer de créneau. Vos notes restent consultables dans
+          « Mes notes » dès leur publication.
+        </Alert>
+      ) : (<>
       {/* ── Triplets disponibles ── */}
       <div className="flex items-baseline justify-between gap-3 mb-4">
         <h2 className="text-lg font-bold text-gray-900">
@@ -421,6 +441,7 @@ export default function CandidatPlanningPage() {
           ))}
         </div>
       )}
+      </>)}
 
       {/* ── Modale de confirmation changement ── */}
       {pendingTriplet && inscription && (

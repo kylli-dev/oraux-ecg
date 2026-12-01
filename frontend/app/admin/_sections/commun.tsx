@@ -36,6 +36,9 @@ export type Planning = {
   envoyer_convocations: boolean;
   interdire_modification_candidat: boolean;
   interdire_changement_creneau: boolean;
+  // Fermeture automatique N jours après date_fin (null = jamais) ; date calculée par l'API
+  delai_fermeture_jours: number | null;
+  date_fermeture_auto: string | null;
 };
 
 export type JourneeType = {

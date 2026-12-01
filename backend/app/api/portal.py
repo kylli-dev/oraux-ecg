@@ -50,6 +50,7 @@ from app.services.email import (
 )
 from app.services.inscriptions import annuler_inscriptions_orphelines, epreuves_valides
 from app.services.publication import condition_publiable, epreuve_publiable
+from app.services.fermeture import planning_clos
 from app.services.notifications import notifier_admins
 
 router = APIRouter(prefix="/portal", tags=["portal"])
@@ -91,6 +92,9 @@ class CandidatMeOut(BaseModel):
     profil: Optional[str]
     login: Optional[str]
     mot_de_passe_provisoire: bool = False
+    # Planning fermé (services/fermeture.py) : plus d'inscription ni de changement ;
+    # seuls le créneau acquis et les notes restent consultables.
+    planning_clos: bool = False
 
     class Config:
         from_attributes = True
@@ -208,7 +212,17 @@ def get_me(candidat_id: int = Depends(require_candidat), db: Session = Depends(g
     c = db.get(Candidat, candidat_id)
     if not c:
         raise HTTPException(status_code=404, detail="Candidat introuvable")
-    return c
+    out = CandidatMeOut.model_validate(c)
+    out.planning_clos = _clos(db, c)
+    return out
+
+
+def _clos(db: Session, c: Candidat) -> bool:
+    planning = db.get(Planning, c.planning_id)
+    return bool(planning) and planning_clos(planning)
+
+
+MESSAGE_CLOS = "Les inscriptions sont closes : le planning des oraux est fermé."
 
 
 class InformationsPersonnellesOut(BaseModel):
@@ -379,6 +393,7 @@ def _build_planning_out(c: Candidat, db: Session) -> PortalPlanningOut:
         .all()
     )
 
+    clos = planning_clos(planning)  # planning fermé : seulement les épreuves du candidat
     epreuves_out: List[PortalEpreuveOut] = []
     for dj in djs:
         epreuves = (
@@ -394,7 +409,7 @@ def _build_planning_out(c: Candidat, db: Session) -> PortalPlanningOut:
             est_le_mien = e.candidat_id == c.id
             if e.statut == "ATTRIBUEE" and not est_le_mien:
                 continue
-            if e.statut == "LIBRE" and not epreuve_publiable(e):
+            if e.statut == "LIBRE" and (clos or not epreuve_publiable(e)):
                 continue
             epreuves_out.append(
                 PortalEpreuveOut(
@@ -485,6 +500,8 @@ def get_dates_triplets(
     if not c:
         raise HTTPException(status_code=404, detail="Candidat introuvable")
     planning = db.get(Planning, c.planning_id)
+    if planning_clos(planning):
+        return []  # planning fermé : aucun créneau proposé
     q = (
         db.query(DemiJournee.date)
         .join(Epreuve, Epreuve.demi_journee_id == DemiJournee.id)
@@ -518,6 +535,8 @@ def get_triplets(
         raise HTTPException(status_code=404, detail="Candidat introuvable")
 
     planning = db.get(Planning, c.planning_id)
+    if planning_clos(planning):
+        return []  # planning fermé : aucun créneau proposé
     cutoff = _cutoff_date(planning)
 
     q_djs = db.query(DemiJournee).filter(
@@ -677,6 +696,8 @@ def s_inscrire_triplet(
     planning = db.get(Planning, c.planning_id)
 
     # Vérifier que le planning est ouvert aux inscriptions
+    if planning_clos(planning):
+        raise HTTPException(status_code=403, detail=MESSAGE_CLOS)
     if planning.statut != "OUVERT":
         raise HTTPException(
             status_code=403,
@@ -830,6 +851,8 @@ def annuler_inscription(
         raise HTTPException(status_code=404, detail="Inscription introuvable")
 
     planning = db.get(Planning, db.get(Candidat, candidat_id).planning_id)
+    if planning_clos(planning):
+        raise HTTPException(status_code=403, detail=MESSAGE_CLOS)
     if planning.statut != "OUVERT":
         raise HTTPException(status_code=403, detail="Les inscriptions ne sont pas ouvertes.")
     if planning.interdire_changement_creneau:
@@ -907,6 +930,10 @@ def get_liste_attente(
 
     planning = db.get(Planning, c.planning_id)
     cutoff = _cutoff_date(planning)
+    if planning_clos(planning):
+        # Planning fermé : plus aucune journée proposée
+        cochees = [la.date for la in db.query(ListeAttente).filter_by(candidat_id=candidat_id).all()]
+        return ListeAttenteOut(dates_cochees=cochees, journees_disponibles=[])
 
     # Profil effectif : champ profil en priorité, sinon dérivé de classe
     def _profil_effectif(cand) -> str:
@@ -988,6 +1015,8 @@ def update_liste_attente(
 
     c = db.get(Candidat, candidat_id)
     planning = db.get(Planning, c.planning_id)
+    if planning_clos(planning):
+        raise HTTPException(status_code=403, detail=MESSAGE_CLOS)
     cutoff = _cutoff_date(planning)
     profil_effectif = _profil_effectif(c)
 
