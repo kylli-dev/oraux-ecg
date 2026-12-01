@@ -37,28 +37,7 @@ def list_candidats(planning_id: Optional[int] = None, db: Session = Depends(get_
     q = db.query(Candidat)
     if planning_id:
         q = q.filter_by(planning_id=planning_id)
-    candidats = q.order_by(Candidat.nom, Candidat.prenom).all()
-
-    # Candidats ayant un créneau : inscription active liée à au moins une épreuve existante
-    # (une seule requête, plutôt qu'une par candidat)
-    avec_creneau_q = (
-        db.query(Inscription.candidat_id)
-        .join(InscriptionEpreuve, InscriptionEpreuve.inscription_id == Inscription.id)
-        .join(Epreuve, Epreuve.id == InscriptionEpreuve.epreuve_id)
-        .filter(Inscription.statut == "ACTIVE")
-    )
-    if planning_id:
-        avec_creneau_q = avec_creneau_q.join(Candidat, Candidat.id == Inscription.candidat_id).filter(
-            Candidat.planning_id == planning_id
-        )
-    avec_creneau = {cid for (cid,) in avec_creneau_q.distinct().all()}
-
-    sortie = []
-    for c in candidats:
-        o = CandidatOut.model_validate(c)
-        o.a_un_creneau = c.id in avec_creneau
-        sortie.append(o)
-    return sortie
+    return q.order_by(Candidat.nom, Candidat.prenom).all()
 
 
 def _infos_etablissement(code_uai: str, db: Session) -> dict:

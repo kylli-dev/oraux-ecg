@@ -89,9 +89,6 @@ class CandidatOut(BaseModel):
     created_at: datetime
     profil: Optional[str] = None
     classe: Optional[str] = None
-    # Inscription active avec au moins une épreuve (liste admin : filtre « avec / sans
-    # créneau ») — calculé par list_candidats, pas une colonne
-    a_un_creneau: bool = False
 
     class Config:
         from_attributes = True
