@@ -743,23 +743,24 @@ export function PlanningNotes({ mode }: { mode: ModeExaminateur }) {
                               {!locked && (
                                 <div className="space-y-2">
                                   <div className="flex flex-wrap gap-2">
-                                    {/* Étape 1 : vérification — la note est enregistrée et reste modifiable */}
+                                    {/* Deux actions possibles, sans ordre imposé — vérification :
+                                        la note est enregistrée et reste modifiable */}
                                     <button
                                       onClick={() => saveNote(ep, false)}
                                       disabled={!!isSaving || !isDirty || (!!raw && !valid)}
                                       className="text-sm px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-gray-900 font-medium hover:bg-gray-50 transition disabled:opacity-40 flex items-center gap-1.5"
                                     >
                                       {isSaving === "save" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <PenLine className="h-3.5 w-3.5" />}
-                                      1. Enregistrer pour vérification
+                                      Enregistrer pour vérification
                                     </button>
-                                    {/* Étape 2 : validation — la note devient définitive */}
+                                    {/* Validation : la note devient définitive (possible directement) */}
                                     <button
                                       onClick={() => saveNote(ep, true)}
                                       disabled={!!isSaving || !raw || !valid}
                                       className="text-sm px-3 py-1.5 rounded-lg bg-gray-800 text-white font-semibold shadow-sm hover:bg-gray-900 transition disabled:opacity-40 flex items-center gap-1.5"
                                     >
                                       {isSaving === "validate" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Lock className="h-3.5 w-3.5" />}
-                                      2. Valider définitivement
+                                      Valider définitivement
                                     </button>
                                   </div>
                                   <p className="text-xs text-gray-800">
