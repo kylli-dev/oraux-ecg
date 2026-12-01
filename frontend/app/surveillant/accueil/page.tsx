@@ -97,14 +97,10 @@ export default function SurveillantAccueilPage() {
 
   // Prochain passage : créneaux avec un candidat (les créneaux vides ne demandent rien
   // au surveillant) pas encore terminés à l'heure qu'il est
-  let resume: { label: string; valeur: string }[] | null = null;
-  if (epreuves) {
-    const aVenir = epreuves.filter((e) => e.candidat_id && (e.date > today || (e.date === today && enMin(e.heure_fin) > minutes)));
-    const prochaine = aVenir.map((e) => e.date).sort()[0];
-    resume = [
-      { label: "Prochain passage", valeur: prochaine ? (prochaine === today ? "aujourd'hui" : formatDate(prochaine)) : "aucun prévu" },
-    ];
-  }
+  const prochaine = epreuves
+    ?.filter((e) => e.candidat_id && (e.date > today || (e.date === today && enMin(e.heure_fin) > minutes)))
+    .map((e) => e.date)
+    .sort()[0];
 
   return (
     <div className="max-w-3xl mx-auto px-4 py-10">
@@ -137,16 +133,26 @@ export default function SurveillantAccueilPage() {
             </span>
           </div>
 
-          {resume && (
-            <div className="mt-5 grid grid-cols-1 gap-3">
-              {resume.map((r) => (
-                <div key={r.label} className="rounded-xl bg-gray-50 border border-gray-100 px-4 py-3">
-                  <p className="text-[11px] font-medium uppercase tracking-wide text-gray-700">{r.label}</p>
-                  <p className="text-lg font-bold text-gray-900 capitalize truncate">{r.valeur}</p>
-                </div>
-              ))}
+          {epreuves && (prochaine ? (
+            // Cliquable : mène à la page « Aujourd'hui » (prochain candidat et déroulé du jour)
+            <Link
+              href="/surveillant/aujourdhui"
+              className="group mt-5 flex items-center gap-3 rounded-xl bg-gray-50 border border-gray-100 px-4 py-3 hover:bg-white hover:border-gray-300 hover:shadow-sm transition"
+            >
+              <div className="min-w-0 flex-1">
+                <p className="text-[11px] font-medium uppercase tracking-wide text-gray-700">Prochain passage</p>
+                <p className="text-lg font-bold text-gray-900 capitalize truncate">
+                  {prochaine === today ? "aujourd'hui" : formatDate(prochaine)}
+                </p>
+              </div>
+              <ChevronRight className="h-5 w-5 shrink-0 text-gray-700 group-hover:translate-x-0.5 transition" />
+            </Link>
+          ) : (
+            <div className="mt-5 rounded-xl bg-gray-50 border border-gray-100 px-4 py-3">
+              <p className="text-[11px] font-medium uppercase tracking-wide text-gray-700">Prochain passage</p>
+              <p className="text-lg font-bold text-gray-900">Aucun prévu</p>
             </div>
-          )}
+          ))}
         </div>
       </div>
 
