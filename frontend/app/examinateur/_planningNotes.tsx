@@ -66,7 +66,7 @@ function statutNote(statut: string | null): { label: string; cls: string } {
     case "VALIDE": return { label: "Note validée", cls: "bg-green-50 border-green-200 text-green-800" };
     case "HARMONISE": return { label: "Note harmonisée", cls: "bg-green-50 border-green-200 text-green-800" };
     case "PUBLIE": return { label: "Note publiée", cls: "bg-green-50 border-green-200 text-green-800" };
-    case "BROUILLON": return { label: "Brouillon", cls: "bg-gray-100 border-gray-300 text-gray-800" };
+    case "BROUILLON": return { label: "À vérifier", cls: "bg-gray-100 border-gray-300 text-gray-800" };
     default: return { label: "À noter", cls: "bg-amber-50 border-amber-200 text-amber-900" };
   }
 }
@@ -107,7 +107,7 @@ function etatBloc(ep: Pick<Epreuve, "candidat_id" | "note_statut">): keyof typeo
 
 const LEGENDE_EDT: LegendeEdt[] = [
   { label: "À noter", teinte: TEINTES.anoter },
-  { label: "Brouillon", teinte: TEINTES.brouillon },
+  { label: "À vérifier", teinte: TEINTES.brouillon },
   { label: "Note validée", teinte: TEINTES.valide },
   { label: "Sans candidat", teinte: TEINTES.libre, libre: true },
 ];
@@ -126,7 +126,7 @@ function versCreneauEdt(ep: Epreuve): CreneauEdt {
     detail: ep.matiere,
     badge:
       etatBloc(ep) === "valide" ? { texte: "✓ Noté", couleur: "#166534", fond: "#DCFCE7" }
-      : etatBloc(ep) === "brouillon" ? { texte: "Brouillon", couleur: "#374151", fond: "#E5E7EB" }
+      : etatBloc(ep) === "brouillon" ? { texte: "À vérifier", couleur: "#374151", fond: "#E5E7EB" }
       : null,
     salle: ep.salle_intitule,
     libre: !ep.candidat_id,
@@ -436,7 +436,7 @@ export function PlanningNotes({ mode }: { mode: ModeExaminateur }) {
                 {([
                   ["", "Toutes"],
                   ["anoter", "À noter"],
-                  ["brouillon", "Brouillons"],
+                  ["brouillon", "À vérifier"],
                   ["valide", "Validées"],
                 ] as const).map(([v, label]) => {
                   const actif = filtreNote === v;
@@ -662,8 +662,8 @@ export function PlanningNotes({ mode }: { mode: ModeExaminateur }) {
                               },
                               brouillon: {
                                 panneau: "bg-gray-50 border-gray-200",
-                                texte: note ? `Brouillon enregistré : ${note}` : "Brouillon enregistré",
-                                bouton: "Reprendre la saisie",
+                                texte: note ? `Note enregistrée, à vérifier : ${note}` : "Note enregistrée, à vérifier",
+                                bouton: "Vérifier et valider",
                                 cls: "bg-white border border-gray-400 text-gray-900 hover:bg-gray-100",
                                 style: undefined,
                                 icone: <PenLine className="h-4 w-4" />,
@@ -741,24 +741,32 @@ export function PlanningNotes({ mode }: { mode: ModeExaminateur }) {
                               )}
 
                               {!locked && (
-                                <div className="flex flex-wrap gap-2">
-                                  <button
-                                    onClick={() => saveNote(ep, false)}
-                                    disabled={!!isSaving || !isDirty || (!!raw && !valid)}
-                                    className="text-sm px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-gray-900 font-medium hover:bg-gray-50 transition disabled:opacity-40 flex items-center gap-1.5"
-                                  >
-                                    {isSaving === "save" && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                                    Enregistrer brouillon
-                                  </button>
-                                  <button
-                                    onClick={() => saveNote(ep, true)}
-                                    disabled={!!isSaving || !raw || !valid}
-                                    className="text-sm px-3 py-1.5 rounded-lg text-white font-semibold shadow-sm hover:opacity-90 transition disabled:opacity-40 flex items-center gap-1.5"
-                                    style={{ backgroundColor: RED }}
-                                  >
-                                    {isSaving === "validate" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Lock className="h-3.5 w-3.5" />}
-                                    Valider la note
-                                  </button>
+                                <div className="space-y-2">
+                                  <div className="flex flex-wrap gap-2">
+                                    {/* Étape 1 : vérification — la note est enregistrée et reste modifiable */}
+                                    <button
+                                      onClick={() => saveNote(ep, false)}
+                                      disabled={!!isSaving || !isDirty || (!!raw && !valid)}
+                                      className="text-sm px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-gray-900 font-medium hover:bg-gray-50 transition disabled:opacity-40 flex items-center gap-1.5"
+                                    >
+                                      {isSaving === "save" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <PenLine className="h-3.5 w-3.5" />}
+                                      1. Enregistrer pour vérification
+                                    </button>
+                                    {/* Étape 2 : validation — la note devient définitive */}
+                                    <button
+                                      onClick={() => saveNote(ep, true)}
+                                      disabled={!!isSaving || !raw || !valid}
+                                      className="text-sm px-3 py-1.5 rounded-lg text-white font-semibold shadow-sm hover:opacity-90 transition disabled:opacity-40 flex items-center gap-1.5"
+                                      style={{ backgroundColor: RED }}
+                                    >
+                                      {isSaving === "validate" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Lock className="h-3.5 w-3.5" />}
+                                      2. Valider définitivement
+                                    </button>
+                                  </div>
+                                  <p className="text-xs text-gray-800">
+                                    <strong>Vérification :</strong> la note est enregistrée et reste modifiable.{" "}
+                                    <strong>Validation :</strong> la note est définitive et ne peut plus être modifiée.
+                                  </p>
                                 </div>
                               )}
                             </div>
