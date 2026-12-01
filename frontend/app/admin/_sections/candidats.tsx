@@ -57,6 +57,10 @@ type Candidat = {
   email: string;
   code_acces: string;
   statut: string;
+  profil?: string | null;
+  classe?: string | null;
+  // Inscription active avec au moins un créneau (calculé par le serveur)
+  a_un_creneau?: boolean;
 };
 
 type CandidatListeItem = {
@@ -178,6 +182,8 @@ export function CandidatsSection() {
   const [error, setError] = useState("");
   const [searchCand, setSearchCand] = useFiltre("candidats:recherche", intention?.recherche ?? "", undefined, !!intention);
   const [filterProfil, setFilterProfil] = useFiltre<"" | "HGG" | "ESH">("candidats:profil", "");
+  // Candidats ayant déjà un créneau, ou pas encore
+  const [filterCreneau, setFilterCreneau] = useFiltre<"" | "avec" | "sans">("candidats:creneau", "");
   const [selectedCandId, setSelectedCandId] = useState<number | null>(intention?.tab === "liste" ? intention.candidatId : null);
   const [editCandId, setEditCandId] = useState<number | null>(null);
 
@@ -237,8 +243,11 @@ export function CandidatsSection() {
          (c.classe || "").toUpperCase().includes("HGG") ? "HGG" : "");
       if (p !== filterProfil) return false;
     }
+    if (filterCreneau === "avec" && !c.a_un_creneau) return false;
+    if (filterCreneau === "sans" && c.a_un_creneau) return false;
     return true;
   });
+  const nbAvecCreneau = candidats.filter((c) => c.a_un_creneau).length;
 
   // Sélection multiple pour la suppression groupée
   const [selection, setSelection] = useState<Set<number>>(new Set());
@@ -372,6 +381,27 @@ export function CandidatsSection() {
                     </button>
                   ))}
                 </div>
+                <div className="flex gap-1" role="group" aria-label="Filtrer par créneau">
+                  {([
+                    ["", `Tous (${candidats.length})`],
+                    ["avec", `Avec créneau (${nbAvecCreneau})`],
+                    ["sans", `Sans créneau (${candidats.length - nbAvecCreneau})`],
+                  ] as const).map(([v, label]) => (
+                    <button
+                      key={v}
+                      onClick={() => setFilterCreneau(v)}
+                      className={`text-xs font-semibold px-3 py-1.5 rounded-lg border transition ${
+                        filterCreneau === v
+                          ? v === "avec" ? "bg-green-100 text-green-800 border-green-300"
+                            : v === "sans" ? "bg-amber-100 text-amber-900 border-amber-300"
+                            : "bg-black/10 text-gray-900 border-black/20"
+                          : "bg-white text-gray-700 border-black/10 hover:bg-black/[0.03]"
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
               </div>
               {loading ? (
                 <div className="flex justify-center py-16 text-gray-700"><Spinner /></div>
@@ -395,7 +425,7 @@ export function CandidatsSection() {
                         <th className="pl-5 pr-1 py-3.5 w-8">
                           <input type="checkbox" checked={toutSelectionne} onChange={basculerTout} aria-label="Tout sélectionner (liste filtrée)" className="accent-[#C62828] cursor-pointer" />
                         </th>
-                        {["Nom", "Prénom", "Email", "Profil", "Statut", ""].map((h) => (
+                        {["Nom", "Prénom", "Email", "Profil", "Créneau", "Statut", ""].map((h) => (
                           <th key={h} className="px-5 py-3.5 text-xs font-semibold text-gray-800 tracking-wide">{h}</th>
                         ))}
                       </tr>
@@ -424,6 +454,11 @@ export function CandidatsSection() {
                                 ? <span className="text-xs font-semibold px-2 py-0.5 rounded bg-emerald-100 text-emerald-700">ESH</span>
                                 : <span className="text-xs text-gray-700">—</span>;
                             })()}
+                          </td>
+                          <td className="px-5 py-3.5">
+                            {c.a_un_creneau
+                              ? <span className="text-xs font-semibold px-2 py-0.5 rounded bg-green-100 text-green-800">Oui</span>
+                              : <span className="text-xs font-semibold px-2 py-0.5 rounded bg-amber-100 text-amber-900">Non</span>}
                           </td>
                           <td className="px-5 py-3.5"><StatutBadge statut={c.statut} /></td>
                           <td className="px-5 py-3.5 text-right">
