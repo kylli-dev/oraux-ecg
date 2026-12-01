@@ -98,18 +98,10 @@ export default function ExaminateurAccueilPage() {
 
   const initiales = `${me.prenom?.[0] ?? ""}${me.nom?.[0] ?? ""}`.toUpperCase();
 
-  let resume: { label: string; valeur: string }[] | null = null;
-  if (epreuves) {
-    const avecCandidat = epreuves.filter((e) => e.candidat_id);
-    const validees = avecCandidat.filter((e) => ["VALIDE", "HARMONISE", "PUBLIE"].includes(e.note_statut ?? "")).length;
-    const today = new Date().toISOString().slice(0, 10);
-    const prochaine = [...new Set(epreuves.map((e) => e.date))].sort().find((d) => d >= today);
-    resume = [
-      { label: "Candidats", valeur: String(avecCandidat.length) },
-      { label: "Notes à valider", valeur: String(avecCandidat.length - validees) },
-      { label: "Prochaine journée", valeur: prochaine ? formatDate(prochaine) : "—" },
-    ];
-  }
+  // Date du jour en heure locale (toISOString passe en UTC et décale la date la nuit)
+  const n = new Date();
+  const today = `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, "0")}-${String(n.getDate()).padStart(2, "0")}`;
+  const prochaine = epreuves ? [...new Set(epreuves.map((e) => e.date))].sort().find((d) => d >= today) : undefined;
 
   return (
     <div className="max-w-3xl mx-auto px-4 py-10">
@@ -153,16 +145,26 @@ export default function ExaminateurAccueilPage() {
             </div>
           )}
 
-          {resume && (
-            <div className="mt-5 grid grid-cols-1 sm:grid-cols-3 gap-3">
-              {resume.map((r) => (
-                <div key={r.label} className="rounded-xl bg-gray-50 border border-gray-100 px-4 py-3">
-                  <p className="text-[11px] font-medium uppercase tracking-wide text-gray-700">{r.label}</p>
-                  <p className="text-lg font-bold text-gray-900 capitalize truncate">{r.valeur}</p>
-                </div>
-              ))}
+          {epreuves && (prochaine ? (
+            // Cliquable : « Mon planning » s'ouvre par défaut sur la journée la plus proche
+            <Link
+              href="/examinateur/planning"
+              className="group mt-5 flex items-center gap-3 rounded-xl bg-gray-50 border border-gray-100 px-4 py-3 hover:bg-white hover:border-gray-300 hover:shadow-sm transition"
+            >
+              <div className="min-w-0 flex-1">
+                <p className="text-[11px] font-medium uppercase tracking-wide text-gray-700">Prochaine journée</p>
+                <p className="text-lg font-bold text-gray-900 capitalize truncate">
+                  {prochaine === today ? "aujourd'hui" : formatDate(prochaine)}
+                </p>
+              </div>
+              <ChevronRight className="h-5 w-5 shrink-0 text-gray-700 group-hover:translate-x-0.5 transition" />
+            </Link>
+          ) : (
+            <div className="mt-5 rounded-xl bg-gray-50 border border-gray-100 px-4 py-3">
+              <p className="text-[11px] font-medium uppercase tracking-wide text-gray-700">Prochaine journée</p>
+              <p className="text-lg font-bold text-gray-900">Aucune prévue</p>
             </div>
-          )}
+          ))}
         </div>
       </div>
 
