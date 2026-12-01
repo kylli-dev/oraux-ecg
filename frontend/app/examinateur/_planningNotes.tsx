@@ -169,6 +169,11 @@ function StatsBloc({ label, data, accent }: { label: string; data: StatsMatiere;
 //  - « notes » (/examinateur/notes) : saisie et validation des notes, avancement, statistiques.
 export type ModeExaminateur = "planning" | "edt" | "notes";
 
+// Boutons « Enregistrer pour vérification » et « Valider définitivement » : même style
+// neutre, ce sont deux actions également valables (pas des étapes)
+const BOUTON_NOTE =
+  "text-sm px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-gray-900 font-semibold hover:bg-gray-50 transition disabled:opacity-40 flex items-center gap-1.5";
+
 export function PlanningNotes({ mode }: { mode: ModeExaminateur }) {
   const router = useRouter();
   const [epreuves, setEpreuves] = useState<Epreuve[]>([]);
@@ -748,7 +753,7 @@ export function PlanningNotes({ mode }: { mode: ModeExaminateur }) {
                                     <button
                                       onClick={() => saveNote(ep, false)}
                                       disabled={!!isSaving || !isDirty || (!!raw && !valid)}
-                                      className="text-sm px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-gray-900 font-medium hover:bg-gray-50 transition disabled:opacity-40 flex items-center gap-1.5"
+                                      className={BOUTON_NOTE}
                                     >
                                       {isSaving === "save" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <PenLine className="h-3.5 w-3.5" />}
                                       Enregistrer pour vérification
@@ -757,7 +762,7 @@ export function PlanningNotes({ mode }: { mode: ModeExaminateur }) {
                                     <button
                                       onClick={() => saveNote(ep, true)}
                                       disabled={!!isSaving || !raw || !valid}
-                                      className="text-sm px-3 py-1.5 rounded-lg bg-gray-800 text-white font-semibold shadow-sm hover:bg-gray-900 transition disabled:opacity-40 flex items-center gap-1.5"
+                                      className={BOUTON_NOTE}
                                     >
                                       {isSaving === "validate" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Lock className="h-3.5 w-3.5" />}
                                       Valider définitivement
