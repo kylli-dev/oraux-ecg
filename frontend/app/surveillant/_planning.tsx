@@ -11,6 +11,7 @@ import {
   CalendarRange, User, FileText, ChevronLeft, ChevronRight, X,
 } from "lucide-react";
 import { RED, PageHeader, Alert } from "./_ui";
+import { journeeLaPlusProche } from "../_espace/ui";
 import { EmploiDuTemps, type CreneauEdt, type LegendeEdt, type TeinteEdt } from "../_espace/EmploiDuTemps";
 import { BlocIncident, BoutonsPointage, etatPointage, heureArrivee, pointer } from "./_pointage";
 
@@ -127,6 +128,18 @@ export function PlanningSurveillant({ vue }: { vue: "liste" | "edt" }) {
     setTimeout(() => document.getElementById(`ep-${ep.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 300);
     setTimeout(() => setSurligne((s) => (s === ep.id ? null : s)), 3000);
   }, [creneauDemande, epreuves]);
+
+  // Au premier chargement : journée la plus proche (aujourd'hui, sinon la prochaine, sinon
+  // la dernière passée) plutôt que tous les jours, trop lourd à afficher avec beaucoup de
+  // créneaux. « Tous les jours » reste possible. Arrivée sur un créneau précis : c'est sa
+  // journée qui est retenue (effet ci-dessus).
+  const [dateInitialisee, setDateInitialisee] = useState(false);
+  useEffect(() => {
+    if (dateInitialisee || epreuves.length === 0) return;
+    setDateInitialisee(true);
+    if (creneauDemande) return;
+    setFilterDate(journeeLaPlusProche(epreuves.map((e) => e.date)));
+  }, [epreuves, dateInitialisee, creneauDemande]);
 
   // Clic sur un bloc de l'emploi du temps : ouvre Liste & présences sur ce créneau
   function allerAuCreneau(id: number) {

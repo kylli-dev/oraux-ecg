@@ -51,7 +51,15 @@ export function oublierMe() {
   cacheMe.clear();
 }
 
-export type LienProfil = { href: string; label: string; icon?: React.ReactNode };
+// Journée affichée par défaut dans les plannings (examinateur, surveillant) : aujourd'hui
+// s'il y a des créneaux, sinon la prochaine, sinon la dernière passée. "" si aucune date.
+export function journeeLaPlusProche(dates: string[]): string {
+  const triees = [...new Set(dates)].sort();
+  const aujourdhui = new Date().toLocaleDateString("sv-SE"); // AAAA-MM-JJ, heure locale
+  return triees.find((d) => d >= aujourdhui) ?? triees[triees.length - 1] ?? "";
+}
+
+export type LienProfil ={ href: string; label: string; icon?: React.ReactNode };
 
 function MenuProfil({ tokenKey, base, meUrl, liens = [] }: { tokenKey: string; base: string; meUrl: string; liens?: LienProfil[] }) {
   const router = useRouter();

@@ -8,6 +8,7 @@ import {
   CalendarDays, MapPin, Search, Users, BarChart3, CalendarRange, PenLine, ChevronRight,
 } from "lucide-react";
 import { RED, PageHeader, Alert } from "./_ui";
+import { journeeLaPlusProche } from "../_espace/ui";
 import { EmploiDuTemps, type CreneauEdt, type LegendeEdt, type TeinteEdt } from "../_espace/EmploiDuTemps";
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8002";
@@ -265,6 +266,19 @@ export function PlanningNotes({ mode }: { mode: ModeExaminateur }) {
     const id = Number(new URLSearchParams(window.location.search).get("ep"));
     const ep = epreuves.find((e) => e.id === id);
     if (ep) mettreEnEvidence(ep);
+  }, [mode, loading, epreuves]);
+
+  // Au premier chargement : journée la plus proche (aujourd'hui, sinon la prochaine, sinon la
+  // dernière passée) plutôt que toutes les dates, trop lourd à afficher avec beaucoup de
+  // créneaux. Une seule fois : les rechargements après une note gardent la journée choisie.
+  // Arrivée sur un créneau précis (?ep=) : c'est sa journée qui est retenue (effet ci-dessus).
+  const dateInitialisee = useRef(false);
+  useEffect(() => {
+    if (loading || dateInitialisee.current || epreuves.length === 0) return;
+    dateInitialisee.current = true;
+    const id = mode === "edt" ? 0 : Number(new URLSearchParams(window.location.search).get("ep"));
+    if (id && epreuves.some((e) => e.id === id)) return;
+    setFilterDate(journeeLaPlusProche(epreuves.map((e) => e.date)));
   }, [mode, loading, epreuves]);
 
   async function saveNote(ep: Epreuve, valider: boolean) {
