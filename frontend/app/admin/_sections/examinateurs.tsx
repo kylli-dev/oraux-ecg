@@ -1060,7 +1060,9 @@ function ExaminateurFiche({
         commentaire: commentaire.trim() || null,
       });
       toast.success("Examinateur modifié");
-      onUpdated(updated);
+      // La réponse du PUT ne contient pas le statut pour le planning affiché (actif_planning,
+      // calculé seulement par la liste) : sans ce report, la fiche passait à « Non associé »
+      onUpdated({ ...updated, actif_planning: ex.actif_planning });
     } catch (e: unknown) { setErr(e instanceof Error ? e.message : "Erreur"); }
     finally { setSaving(false); }
   }
