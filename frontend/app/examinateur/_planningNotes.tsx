@@ -84,6 +84,12 @@ function isValidNote(raw: string): boolean {
   return n !== null && n >= 0 && n <= 20;
 }
 
+// La note ne se saisit qu'à partir du début de l'épreuve (même règle côté serveur, route
+// /examinateur/me/epreuves/{id}/noter). Heure du navigateur, supposée être celle de Paris.
+function avantEpreuve(ep: { date: string; heure_debut: string }): boolean {
+  return new Date() < new Date(`${ep.date}T${ep.heure_debut.slice(0, 5)}:00`);
+}
+
 function heurePrepa(heure_debut: string, prep_min: number): string {
   const [h, m] = heure_debut.split(":").map(Number);
   const total = ((h * 60 + m - prep_min) % 1440 + 1440) % 1440;
@@ -682,6 +688,17 @@ export function PlanningNotes({ mode }: { mode: ModeExaminateur }) {
                                 icone: <Lock className="h-4 w-4" />,
                               },
                             }[etat === "libre" ? "anoter" : etat];
+                            // Épreuve pas encore commencée : pas d'accès à la saisie
+                            if (avantEpreuve(ep) && !isLocked(ep.note_statut)) {
+                              return (
+                                <div className="flex items-center gap-2 rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5">
+                                  <Clock className="h-4 w-4 shrink-0 text-gray-700" />
+                                  <p className="text-sm text-gray-900">
+                                    Note à saisir à partir de <strong className="tabular-nums">{ep.heure_debut}</strong>, au début de l&apos;épreuve.
+                                  </p>
+                                </div>
+                              );
+                            }
                             return (
                               <div className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2.5 ${v.panneau}`}>
                                 <p className="text-sm font-semibold text-gray-900 tabular-nums">{v.texte}</p>
@@ -698,8 +715,19 @@ export function PlanningNotes({ mode }: { mode: ModeExaminateur }) {
                             );
                           })()}
 
+                          {/* Épreuve pas encore commencée : la saisie s'ouvrira à son heure de début */}
+                          {mode === "notes" && ep.candidat_id && !locked && avantEpreuve(ep) && (
+                            <div className="flex items-center gap-2 rounded-xl bg-gray-50 border border-gray-200 px-3 py-2.5">
+                              <Clock className="h-4 w-4 shrink-0 text-gray-700" />
+                              <p className="text-sm text-gray-900">
+                                La note pourra être saisie à partir de <strong className="tabular-nums">{ep.heure_debut}</strong>
+                                {" "}le <span className="capitalize">{formatDate(ep.date)}</span>, au début de l&apos;épreuve.
+                              </p>
+                            </div>
+                          )}
+
                           {/* Zone notation */}
-                          {mode === "notes" && ep.candidat_id && (
+                          {mode === "notes" && ep.candidat_id && (locked || !avantEpreuve(ep)) && (
                             <div className="rounded-xl bg-gray-50 border border-gray-100 p-3 space-y-2.5">
                               <div className="flex flex-wrap items-center gap-2">
                                 <label className="text-xs font-semibold uppercase tracking-wide text-gray-800">Note</label>

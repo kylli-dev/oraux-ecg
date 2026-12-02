@@ -2,7 +2,10 @@
 Portail examinateur : accès via code_acces unique, saisie de notes.
 """
 from typing import List, Optional
-from datetime import date as Date
+from datetime import date as Date, datetime
+from zoneinfo import ZoneInfo
+
+_PARIS = ZoneInfo("Europe/Paris")
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Security, Request
 from app.core import limitation
@@ -642,6 +645,16 @@ def noter(
         raise HTTPException(status_code=404, detail="Épreuve introuvable")
     if not epreuve.candidat_id:
         raise HTTPException(status_code=400, detail="Aucun candidat assigné à cette épreuve")
+    # Pas de note avant le début de l'épreuve (heure de Paris)
+    dj = db.get(DemiJournee, epreuve.demi_journee_id)
+    if dj is not None:
+        debut = datetime.combine(dj.date, epreuve.heure_debut, tzinfo=_PARIS)
+        if datetime.now(tz=_PARIS) < debut:
+            raise HTTPException(
+                status_code=403,
+                detail=f"La note pourra être saisie à partir du début de l'épreuve, "
+                       f"le {dj.date.strftime('%d/%m/%Y')} à {epreuve.heure_debut.strftime('%H:%M')}.",
+            )
     from app.services.notes import verifier_note
     verifier_note(body.valeur)
 
