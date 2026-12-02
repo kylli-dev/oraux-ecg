@@ -58,6 +58,7 @@ from app.api.admin_auth import router as admin_auth_router
 from app.api.admins import router as admins_router
 from app.api.monitoring import router as monitoring_router
 from app.api.notifications import router as notifications_router
+from app.api.recherche import router as recherche_router
 from app.services.monitoring import JournalActiviteMiddleware
 
 @asynccontextmanager
@@ -139,6 +140,7 @@ app.include_router(admin_auth_router)
 app.include_router(admins_router)
 app.include_router(monitoring_router)
 app.include_router(notifications_router)
+app.include_router(recherche_router)
 
 
 @app.api_route("/", methods=["GET", "HEAD"])

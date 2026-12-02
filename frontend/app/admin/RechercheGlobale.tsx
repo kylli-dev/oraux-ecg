@@ -1,7 +1,9 @@
 "use client";
 
 // Recherche globale de l'espace admin (Ctrl+K) : candidats, examinateurs, surveillants,
-// plannings et sections, par nom, prénom, e-mail ou code d'accès. Les listes sont chargées
+// plannings et sections, par nom, prénom, e-mail ou code d'accès — et, pour les candidats et
+// examinateurs, par date d'oral (le candidat aussi par le nom de ses examinateurs). Chaque
+// résultat affiche ce contexte en 2e ligne (jour d'oral, examinateurs). Les listes sont chargées
 // à l'ouverture ; un choix ouvre l'écran concerné (voir allerRecherche dans page.tsx).
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { CalendarDays, GraduationCap, LayoutList, Search, Shield, Users } from "lucide-react";
@@ -17,7 +19,31 @@ export type ResultatRecherche =
   | { type: "examinateur"; id: number; nom: string; prenom: string }
   | { type: "surveillant"; id: number; nom: string; prenom: string };
 
-type Ligne = { r: ResultatRecherche; titre: string; detail: string; texte: string };
+// `contexte` : 2e ligne du résultat (jour d'oral et examinateurs du candidat ; prochain et
+// dernier oral de l'examinateur) — GET /admin/recherche/contexte (backend api/recherche.py)
+type Ligne = { r: ResultatRecherche; titre: string; detail: string; contexte?: string; texte: string };
+
+type ContexteRecherche = {
+  candidats: Record<string, { date: string; examinateurs: { matiere: string; heure: string; nom: string; prenom: string }[] }>;
+  examinateurs: Record<string, {
+    prochain: { date: string; nb_candidats: number } | null;
+    dernier: { date: string; nb_candidats: number } | null;
+  }>;
+};
+
+// « lun. 7 déc. » et les formes tapées le plus souvent pour retrouver une date
+const jourCourt = (d: string) =>
+  new Date(d + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" });
+const formesDate = (d: string) => {
+  const x = new Date(d + "T12:00:00");
+  const [a, m, j] = d.split("-");
+  return [
+    `${j}/${m}`, `${j}/${m}/${a}`, d,
+    x.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }),
+  ].join(" ");
+};
+const nomCourt = (nom: string, prenom: string) => `${nom}${prenom ? " " + prenom[0] + "." : ""}`;
+const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? "s" : ""}`;
 
 const GROUPES: { type: ResultatRecherche["type"]; titre: string; icon: React.ElementType }[] = [
   { type: "candidat", titre: "Candidats", icon: Users },
@@ -50,19 +76,41 @@ export default function RechercheGlobale({ get, sections, onChoisir, onFermer }:
       get<CandidatBrut[]>("candidats/").catch(() => []),
       get<Personne[]>("examinateurs/").catch(() => []),
       get<Personne[]>("surveillants/").catch(() => []),
-    ]).then(([ps, cands, exs, survs]) => {
+      // Contexte facultatif : si la route échoue, la recherche marche comme avant
+      get<ContexteRecherche>("recherche/contexte").catch(() => ({ candidats: {}, examinateurs: {} }) as ContexteRecherche),
+    ]).then(([ps, cands, exs, survs, ctx]) => {
       ps.forEach((p) => { nomsPlannings[p.id] = p.nom; });
       const personne = (p: Personne) => [p.prenom, p.nom, p.nom, p.email ?? "", p.code_acces ?? ""].join(" ");
       setLignes([
-        ...cands.map((c) => ({
-          r: { type: "candidat" as const, id: c.id, planningId: c.planning_id, nom: c.nom, prenom: c.prenom },
-          titre: `${c.nom} ${c.prenom}`, detail: [nomsPlannings[c.planning_id], c.email].filter(Boolean).join(" · "),
-          texte: normaliser(personne(c)),
-        })),
-        ...exs.map((e) => ({
-          r: { type: "examinateur" as const, id: e.id, nom: e.nom, prenom: e.prenom },
-          titre: `${e.nom} ${e.prenom}`, detail: e.email ?? "", texte: normaliser(personne(e)),
-        })),
+        ...cands.map((c) => {
+          // Jour d'oral + examinateurs : on retrouve aussi le candidat en tapant la date
+          // (« 07/12 », « lundi 7 décembre ») ou le nom d'un de ses examinateurs
+          const oral = ctx.candidats[c.id];
+          const exam = oral?.examinateurs ?? [];
+          return {
+            r: { type: "candidat" as const, id: c.id, planningId: c.planning_id, nom: c.nom, prenom: c.prenom },
+            titre: `${c.nom} ${c.prenom}`, detail: [nomsPlannings[c.planning_id], c.email].filter(Boolean).join(" · "),
+            contexte: oral
+              ? `Oral le ${jourCourt(oral.date)}` + (exam.length
+                  ? " · " + exam.map((x) => `${x.matiere} ${x.heure} : ${nomCourt(x.nom, x.prenom)}`).join(" · ")
+                  : " · examinateurs non affectés")
+              : undefined,
+            texte: normaliser([personne(c), oral ? formesDate(oral.date) : "", ...exam.map((x) => `${x.nom} ${x.prenom}`)].join(" ")),
+          };
+        }),
+        ...exs.map((e) => {
+          const ox = ctx.examinateurs[e.id];
+          const morceaux = [
+            ox?.prochain && `Prochain oral le ${jourCourt(ox.prochain.date)} (${pluriel(ox.prochain.nb_candidats, "candidat")})`,
+            ox?.dernier && `dernier le ${jourCourt(ox.dernier.date)} (${pluriel(ox.dernier.nb_candidats, "candidat")})`,
+          ].filter(Boolean) as string[];
+          return {
+            r: { type: "examinateur" as const, id: e.id, nom: e.nom, prenom: e.prenom },
+            titre: `${e.nom} ${e.prenom}`, detail: e.email ?? "",
+            contexte: morceaux.length ? morceaux.join(" · ").replace(/^dernier/, "Dernier") : undefined,
+            texte: normaliser([personne(e), ox?.prochain ? formesDate(ox.prochain.date) : "", ox?.dernier ? formesDate(ox.dernier.date) : ""].join(" ")),
+          };
+        }),
         ...survs.map((s) => ({
           r: { type: "surveillant" as const, id: s.id, nom: s.nom, prenom: s.prenom },
           titre: `${s.nom} ${s.prenom}`, detail: s.email ?? "", texte: normaliser(personne(s)),
@@ -103,7 +151,7 @@ export default function RechercheGlobale({ get, sections, onChoisir, onFermer }:
   return (
     <div className="fixed inset-0 z-[100] bg-black/40 flex items-start justify-center px-4 pt-[12vh]" onMouseDown={onFermer}>
       <div
-        className="w-full max-w-xl rounded-2xl bg-white text-gray-900 shadow-2xl overflow-hidden"
+        className="w-full max-w-2xl rounded-2xl bg-white text-gray-900 shadow-2xl overflow-hidden"
         onMouseDown={(e) => e.stopPropagation()}
         role="dialog"
         aria-label="Recherche"
@@ -115,7 +163,7 @@ export default function RechercheGlobale({ get, sections, onChoisir, onFermer }:
             value={texte}
             onChange={(e) => { setTexte(e.target.value); setActif(0); }}
             onKeyDown={clavier}
-            placeholder="Rechercher un candidat, un examinateur, un surveillant, une section…"
+            placeholder="Candidat, examinateur, date d'oral (07/12), section…"
             className="flex-1 py-3.5 text-sm bg-transparent outline-none placeholder:text-gray-700"
           />
           <kbd className="text-[10px] font-semibold text-gray-700 border border-black/15 rounded px-1.5 py-0.5">Échap</kbd>
@@ -142,11 +190,18 @@ export default function RechercheGlobale({ get, sections, onChoisir, onFermer }:
                         type="button"
                         onMouseEnter={() => setActif(i)}
                         onClick={() => choisir(l)}
-                        className={`w-full flex items-center gap-3 px-4 py-2 text-left ${actif === i ? "bg-[#C62828]/[0.08]" : ""}`}
+                        className={`w-full flex items-start gap-3 px-4 py-2 text-left ${actif === i ? "bg-[#C62828]/[0.08]" : ""}`}
                       >
-                        <Icon className="h-4 w-4 shrink-0 text-[#C62828]" />
-                        <span className="text-sm font-medium truncate">{l.titre}</span>
-                        <span className="ml-auto text-xs text-gray-700 truncate">{l.detail}</span>
+                        <Icon className="h-4 w-4 shrink-0 text-[#C62828] mt-0.5" />
+                        <span className="min-w-0 flex-1">
+                          <span className="flex items-center gap-3">
+                            <span className="text-sm font-medium truncate">{l.titre}</span>
+                            <span className="ml-auto text-xs text-gray-700 truncate">{l.detail}</span>
+                          </span>
+                          {l.contexte && (
+                            <span className="block text-xs text-gray-800 truncate mt-0.5" title={l.contexte}>{l.contexte}</span>
+                          )}
+                        </span>
                       </button>
                     );
                   })}
