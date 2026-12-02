@@ -22,8 +22,32 @@ import {
 // « DUPONT M. » : nom + initiale du prénom (Vue créneaux, cellules étroites)
 const nomCourt = (nom?: string | null, prenom?: string | null) =>
   nom ? `${nom}${prenom ? " " + prenom[0] + "." : ""}` : "";
+
+// Nom du candidat cliquable : ouvre sa fiche (Candidats > Liste), comme les liens
+// examinateur / surveillant / planche ouvrent leur écran d'affectation
+function LienCandidat({ planningId, candidatId, nomComplet, className = "", children }: {
+  planningId: number;
+  candidatId: number | null | undefined;
+  nomComplet: string;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  const ouvrirFiche = React.useContext(NavFicheCandidatContext);
+  if (candidatId == null) return <span className={className}>{children}</span>;
+  return (
+    <button
+      type="button"
+      onClick={(ev) => { ev.stopPropagation(); ouvrirFiche(planningId, candidatId); }}
+      title={`${nomComplet} : ouvrir la fiche du candidat`}
+      className={`underline decoration-dotted underline-offset-2 hover:opacity-80 text-left ${className}`}
+    >
+      {children}
+    </button>
+  );
+}
 import {
   ApplyForm,
+  NavFicheCandidatContext,
   BandeauTripletsSansNumero,
   Btn,
   DayViewData,
@@ -967,7 +991,9 @@ function PlanningTableauView({ planningId, planning }: { planningId: number; pla
                                 <div key={e.id} className={ligne}>
                                   {e.candidat_nom ? (
                                     <span className="font-semibold text-sm text-gray-900">
-                                      {e.candidat_nom} {e.candidat_prenom}
+                                      <LienCandidat planningId={planningId} candidatId={e.candidat_id} nomComplet={`${e.candidat_nom} ${e.candidat_prenom ?? ""}`.trim()}>
+                                        {e.candidat_nom} {e.candidat_prenom}
+                                      </LienCandidat>
                                       {/* Pointage du surveillant le jour J */}
                                       {e.statut !== "ABSENT" && e.presence_le && (
                                         <span
@@ -1391,7 +1417,11 @@ function TripletAssociationView({ dayData }: { dayData: DayViewData }) {
                 return (
                   <tr key={t.id} className="border-b border-black/5 last:border-0 align-top">
                     <td className="px-3 py-2.5 whitespace-nowrap">
-                      <div className="font-semibold text-gray-900">{t.nom} {t.prenom}</div>
+                      <div className="font-semibold text-gray-900">
+                        <LienCandidat planningId={dayData.planning_id} candidatId={t.id} nomComplet={`${t.nom} ${t.prenom}`.trim()}>
+                          {t.nom} {t.prenom}
+                        </LienCandidat>
+                      </div>
                       {incomplet && (
                         <div className="mt-1 text-xs font-medium text-red-700">
                           Triplet incomplet : {t.epreuves.length}/{nbAttendu} épreuves
@@ -1646,9 +1676,14 @@ function TripletsAdminView({ planningId, planningNom }: { planningId: number; pl
                           ))}
                         </div>
                         {showCandidat && (
-                          <span className="text-xs text-gray-800 font-medium w-40 truncate" title={`${t.candidat_nom} ${t.candidat_prenom ?? ""}`}>
+                          <LienCandidat
+                            planningId={planningId}
+                            candidatId={t.candidat_id}
+                            nomComplet={`${t.candidat_nom} ${t.candidat_prenom ?? ""}`.trim()}
+                            className="text-xs text-gray-800 font-medium w-40 truncate"
+                          >
                             {t.candidat_nom} {t.candidat_prenom}
-                          </span>
+                          </LienCandidat>
                         )}
                         <span className={`text-[11px] px-2 py-0.5 rounded-full font-semibold border ${etat.cls}`}>
                           {etat.label}
@@ -1887,9 +1922,14 @@ function DemiJourneeCard({
                           {eps.map(ep => (
                             <div key={ep.id} className={`rounded-lg border px-2 py-1.5 text-center min-h-[38px] flex flex-col items-center justify-center gap-0.5 ${statutEpreuveCls(ep.statut)}`}>
                               {ep.candidat_nom ? (
-                                <span className="font-semibold leading-tight truncate max-w-[130px] block" title={`${ep.candidat_nom} ${ep.candidat_prenom ?? ""}`}>
+                                <LienCandidat
+                                  planningId={planningId}
+                                  candidatId={ep.candidat_id}
+                                  nomComplet={`${ep.candidat_nom} ${ep.candidat_prenom ?? ""}`.trim()}
+                                  className="font-semibold leading-tight truncate max-w-[130px] block"
+                                >
                                   {ep.candidat_nom} {ep.candidat_prenom?.charAt(0)}.
-                                </span>
+                                </LienCandidat>
                               ) : null}
                               <span className="text-[11px] font-semibold">{EPREUVE_STATUT_LABEL[ep.statut] ?? ep.statut}</span>
                               <span className="text-[11px]">
