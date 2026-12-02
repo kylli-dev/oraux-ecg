@@ -39,6 +39,24 @@ export type Planning = {
   // Fermeture automatique N jours après date_fin (null = jamais) ; date calculée par l'API
   delai_fermeture_jours: number | null;
   date_fermeture_auto: string | null;
+  // Affectations exigées avant de proposer un créneau aux candidats (voir manquesPublication)
+  exigence_publication?: ExigencePublication;
+};
+
+export type ExigencePublication = "COMPLETE" | "SALLE" | "AUCUNE";
+export const EXIGENCES_PUBLICATION: Record<ExigencePublication, { label: string; aide: string }> = {
+  COMPLETE: {
+    label: "Après affectation complète (recommandé)",
+    aide: "Un créneau n'est proposé aux candidats qu'avec salle, examinateur, surveillant et planche (si obligatoire).",
+  },
+  SALLE: {
+    label: "Dès que la salle est affectée",
+    aide: "Examinateur, surveillant et planche pourront être affectés après les inscriptions.",
+  },
+  AUCUNE: {
+    label: "Dès la création des créneaux, avant toute affectation",
+    aide: "Les candidats s'inscrivent avant l'affectation des salles et des examinateurs : la convocation indiquera « salle communiquée ultérieurement ».",
+  },
 };
 
 export type JourneeType = {
@@ -207,16 +225,19 @@ export type TripletDisponible = {
 
 // Ce qui manque à une épreuve LIBRE pour être proposée aux candidats — même règle que
 // backend/app/services/publication.py (salle, examinateur 1 ou 2, surveillant 1 ou 2, planche
-// — la planche seulement si elle est obligatoire pour la matière : planche_requise)
+// — la planche seulement si elle est obligatoire pour la matière : planche_requise).
+// `exigence` : réglage du planning (par défaut COMPLETE = les quatre affectations).
 export function manquesPublication(e: {
   statut?: string; salle_id?: number | null;
   examinateur_id?: number | null; examinateur2_id?: number | null;
   surveillant_id?: number | null; surveillant2_id?: number | null;
   planche_id?: number | null; planche_requise?: boolean;
-}): string[] {
+}, exigence: ExigencePublication = "COMPLETE"): string[] {
   if (e.statut !== "LIBRE") return [];
   const manques: string[] = [];
+  if (exigence === "AUCUNE") return manques;
   if (!e.salle_id) manques.push("salle");
+  if (exigence === "SALLE") return manques;
   if (!e.examinateur_id && !e.examinateur2_id) manques.push("examinateur");
   if (!e.surveillant_id && !e.surveillant2_id) manques.push("surveillant");
   if (!e.planche_id && e.planche_requise !== false) manques.push("planche");

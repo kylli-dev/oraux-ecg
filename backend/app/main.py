@@ -282,6 +282,8 @@ def _run_migrations():
         "ALTER TABLE notification_admin ADD COLUMN nombre INTEGER NOT NULL DEFAULT 1",
         # Fermeture automatique du planning N jours après la date de fin (vide = jamais)
         "ALTER TABLE planning ADD COLUMN delai_fermeture_jours INTEGER",
+        # Ouverture des créneaux aux candidats avant affectation complète (option de test)
+        "ALTER TABLE planning ADD COLUMN exigence_publication VARCHAR(20) NOT NULL DEFAULT 'COMPLETE'",
     ]
     with engine.connect() as conn:
         for sql in migrations:

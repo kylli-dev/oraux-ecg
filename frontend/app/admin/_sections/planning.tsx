@@ -47,6 +47,8 @@ function LienCandidat({ planningId, candidatId, nomComplet, className = "", chil
 }
 import {
   ApplyForm,
+  EXIGENCES_PUBLICATION,
+  ExigencePublication,
   NavFicheCandidatContext,
   BandeauTripletsSansNumero,
   Btn,
@@ -241,6 +243,14 @@ export function PlanningsSection({
                         Fermeture auto. le {formatDateCourte(p.date_fermeture_auto)}
                       </p>
                     )}
+                    {p.exigence_publication && p.exigence_publication !== "COMPLETE" && (
+                      <p
+                        className="text-[11px] font-semibold text-amber-800 mt-1 whitespace-nowrap"
+                        title={EXIGENCES_PUBLICATION[p.exigence_publication].aide}
+                      >
+                        Ouverture anticipée : {p.exigence_publication === "SALLE" ? "salle seule exigée" : "aucune affectation exigée"}
+                      </p>
+                    )}
                   </td>
                   <td className="px-5 py-3.5">
                     {/* Aligné à gauche : le titre « Actions » est au-dessus du bouton « Voir » */}
@@ -339,6 +349,7 @@ function EditPlanningForm({
     interdire_changement_creneau: planning.interdire_changement_creneau ?? false,
     // Saisie texte : "" = pas de fermeture automatique
     delai_fermeture_jours: planning.delai_fermeture_jours != null ? String(planning.delai_fermeture_jours) : "",
+    exigence_publication: (planning.exigence_publication ?? "COMPLETE") as ExigencePublication,
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -417,6 +428,20 @@ function EditPlanningForm({
             : dateFermeture
               ? <>Le planning passera automatiquement en <strong>CLOS</strong> le <strong className="capitalize">{dateFermeture}</strong>. Les candidats ne verront plus que leur créneau acquis et leurs notes.</>
               : "Aucune fermeture automatique : le planning reste ouvert jusqu'à ce que vous le fermiez."}
+        </p>
+      </Field>
+      <Field label="Ouverture des créneaux aux candidats">
+        <Select
+          value={form.exigence_publication}
+          onChange={(e) => setF("exigence_publication", e.target.value)}
+        >
+          {(Object.keys(EXIGENCES_PUBLICATION) as ExigencePublication[]).map((k) => (
+            <option key={k} value={k}>{EXIGENCES_PUBLICATION[k].label}</option>
+          ))}
+        </Select>
+        <p className={`text-xs mt-1.5 ${form.exigence_publication === "COMPLETE" ? "text-gray-700" : "text-amber-800 font-medium"}`}>
+          {EXIGENCES_PUBLICATION[form.exigence_publication].aide}
+          {form.exigence_publication !== "COMPLETE" && " Option de test : revenez à « Après affectation complète » à tout moment (les inscriptions déjà faites restent en place)."}
         </p>
       </Field>
       <div className="space-y-2 rounded-xl border border-black/8 bg-gray-50/60 px-4 py-3">
@@ -578,6 +603,8 @@ function rowStatut(byMat: Record<string, EpreuveFlat[]>): string {
 }
 
 function PlanningTableauView({ planningId, planning }: { planningId: number; planning: Planning }) {
+  // Réglage « Ouverture des créneaux aux candidats » : ce qui rend un créneau libre invisible
+  const exigence = planning.exigence_publication ?? "COMPLETE";
   const toast = useToast();
   const confirm = useConfirm();
   const [epreuves, setEpreuves] = useState<EpreuveFlat[]>([]);
@@ -745,7 +772,7 @@ function PlanningTableauView({ planningId, planning }: { planningId: number; pla
   const nbLibres = actives.filter((e) => e.candidat_id == null && e.statut === "LIBRE").length;
   const nbPrereservees = actives.filter((e) => e.candidat_id == null && e.statut === "PRERESERVEE").length;
   const nbAutres = actives.length - nbAttribuees - nbLibres - nbPrereservees;
-  const nbNonVisibles = actives.filter((e) => e.candidat_id == null && manquesPublication(e).length > 0).length;
+  const nbNonVisibles = actives.filter((e) => e.candidat_id == null && manquesPublication(e, exigence).length > 0).length;
   const horsInscription = actives.filter((e) => e.hors_inscription);
   const libererHorsInscription = async (e: EpreuveFlat) => {
     const ok = await confirm(
@@ -1012,13 +1039,13 @@ function PlanningTableauView({ planningId, planning }: { planningId: number; pla
                                         </span>
                                       )}
                                     </span>
-                                  ) : manquesPublication(e).length > 0 ? (
+                                  ) : manquesPublication(e, exigence).length > 0 ? (
                                     <span
                                       className="text-[11px] font-semibold text-orange-800"
-                                      title="Créneau libre invisible des candidats tant que salle, examinateur, surveillant et planche ne sont pas affectés"
+                                      title={exigence === "SALLE" ? "Créneau libre invisible des candidats tant que la salle n'est pas affectée" : "Créneau libre invisible des candidats tant que salle, examinateur, surveillant et planche ne sont pas affectés"}
                                     >
                                       Non visible · manque{" "}
-                                      <LiensManques manques={manquesPublication(e)} planningId={planningId} date={e.date} matiere={e.matiere} heure={e.heure_debut} />
+                                      <LiensManques manques={manquesPublication(e, exigence)} planningId={planningId} date={e.date} matiere={e.matiere} heure={e.heure_debut} />
                                     </span>
                                   ) : (
                                     <span className="text-gray-700 text-[13px]">—</span>

@@ -509,7 +509,7 @@ def get_dates_triplets(
             DemiJournee.planning_id == c.planning_id,
             DemiJournee.date >= _cutoff_date(planning),
             Epreuve.statut == "LIBRE",
-            condition_publiable(),
+            condition_publiable(planning.exigence_publication),
         )
     )
     matiere_exclue = _PROFIL_EXCLUSION.get(_profil_effectif(c))
@@ -963,7 +963,7 @@ def get_liste_attente(
         q = db.query(Epreuve).filter(
             Epreuve.demi_journee_id.in_(dj_ids_map.keys()),
             Epreuve.statut == "LIBRE",
-            condition_publiable(),
+            condition_publiable(planning.exigence_publication),
         )
         if profil_effectif:
             q = q.filter(Epreuve.matiere == profil_effectif)
@@ -1033,7 +1033,7 @@ def update_liste_attente(
             has_epreuve = dj_ids_d and db.query(Epreuve).filter(
                 Epreuve.demi_journee_id.in_(dj_ids_d),
                 Epreuve.statut == "LIBRE",
-                condition_publiable(),
+                condition_publiable(planning.exigence_publication),
                 Epreuve.matiere == profil_effectif,
             ).first()
             if not has_epreuve:

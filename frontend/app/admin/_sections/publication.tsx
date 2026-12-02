@@ -103,6 +103,7 @@ export function PretAPublierSection() {
     weekday: "long", day: "numeric", month: "long",
   });
   const pid = typeof planningId === "number" ? planningId : null;
+  const exigence = plannings.find((p) => p.id === pid)?.exigence_publication ?? "COMPLETE";
 
   return (
     <div className="space-y-6">
@@ -113,6 +114,13 @@ export function PretAPublierSection() {
           et une planche — la planche seulement pour les matières où elle est obligatoire (Paramétrages &gt;
           Matières). Cliquez sur une pastille orange pour compléter l&apos;affectation manquante.
         </p>
+        {exigence !== "COMPLETE" && (
+          <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-900">
+            <strong>Ouverture anticipée active sur ce planning</strong> : les créneaux sont déjà proposés aux
+            candidats {exigence === "SALLE" ? "dès que leur salle est affectée" : "avant toute affectation"}.
+            Cette liste reste à compléter avant les oraux (réglage dans Plannings &gt; Modifier).
+          </p>
+        )}
       </div>
 
       <div className="flex flex-wrap items-end gap-3">

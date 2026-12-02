@@ -54,6 +54,7 @@ class PlanningOut(BaseModel):
     interdire_changement_creneau: bool = False
     delai_fermeture_jours: Optional[int] = None
     date_fermeture_auto: Optional[date] = None  # date_fin + délai (calculée)
+    exigence_publication: str = "COMPLETE"
 
     class Config:
         from_attributes = True
@@ -72,6 +73,8 @@ class PlanningUpdate(BaseModel):
     interdire_changement_creneau: Optional[bool] = None
     # null explicite = pas de fermeture automatique (voir update_planning)
     delai_fermeture_jours: Optional[int] = Field(default=None, ge=1, le=365)
+    # Affectations exigées avant de proposer un créneau aux candidats (services/publication.py)
+    exigence_publication: Optional[str] = Field(default=None, pattern="^(COMPLETE|SALLE|AUCUNE)$")
 
     @field_validator("statut")
     @classmethod

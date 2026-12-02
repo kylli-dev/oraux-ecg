@@ -35,6 +35,11 @@ class Planning(Base):
     # Voir services/fermeture.py.
     delai_fermeture_jours: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
 
+    # Affectations exigées avant qu'un créneau libre soit proposé aux candidats :
+    # COMPLETE (salle, examinateur, surveillant, planche), SALLE, AUCUNE.
+    # Voir services/publication.py.
+    exigence_publication: Mapped[str] = mapped_column(String(20), nullable=False, default="COMPLETE")
+
     @property
     def date_fermeture_auto(self) -> Optional[datetime.date]:
         """Jour où le planning se ferme automatiquement (date_fin + délai), ou None."""
