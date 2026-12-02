@@ -1061,7 +1061,7 @@ export function PlanningDaySection({
   journeeTypes: JourneeType[];
   onBack: () => void;
 }) {
-  const [viewMode, setViewMode] = useFiltre<"journee" | "tableau" | "triplets">("planning:vue", "tableau");
+  const [viewMode, setViewMode] = useFiltre<"journee" | "tableau" | "triplets">("planning:vue", "journee");
   const [daySubView, setDaySubView] = useState<"triplets" | "creneaux">("creneaux");
   const [date, setDate] = useState(planning.date_debut);
   const [dayData, setDayData] = useState<DayViewData | null>(null);
@@ -1147,7 +1147,7 @@ export function PlanningDaySection({
 
       {/* Onglets Vue journée / Vue tableau / Vue triplets */}
       <div className="flex gap-1 mb-5 border-b border-black/10">
-        {(["tableau", "journee", "triplets"] as const).map((m) => (
+        {(["journee", "tableau", "triplets"] as const).map((m) => (
           <button
             key={m}
             onClick={() => setViewMode(m)}
