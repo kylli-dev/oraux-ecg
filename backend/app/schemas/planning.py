@@ -16,6 +16,15 @@ class PlanningCreate(BaseModel):
 
     statut: str = "BROUILLON"
 
+    # Mêmes réglages que la fenêtre « Modifier le planning » (valeurs par défaut identiques
+    # à celles du modèle Planning)
+    heure_previs: time = time(16, 0)
+    envoyer_convocations: bool = True
+    interdire_modification_candidat: bool = False
+    interdire_changement_creneau: bool = False
+    delai_fermeture_jours: Optional[int] = Field(default=None, ge=1, le=365)
+    exigence_publication: str = Field(default="COMPLETE", pattern="^(COMPLETE|SALLE|AUCUNE)$")
+
     @field_validator("statut")
     @classmethod
     def validate_statut(cls, v: str) -> str:

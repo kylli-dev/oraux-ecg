@@ -355,16 +355,7 @@ function EditPlanningForm({
   const [error, setError] = useState("");
 
   const setF = (k: string, v: string | boolean) => setForm((f) => ({ ...f, [k]: v }));
-
-  // Date de fermeture automatique = date de fin + délai (aperçu sous le champ)
-  const delai = form.delai_fermeture_jours.trim() === "" ? null : Number(form.delai_fermeture_jours);
-  const delaiValide = delai === null || (Number.isInteger(delai) && delai >= 1 && delai <= 365);
-  let dateFermeture: string | null = null;
-  if (delai !== null && delaiValide && form.date_fin) {
-    const d = new Date(form.date_fin + "T12:00:00");
-    d.setDate(d.getDate() + delai);
-    dateFermeture = d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
-  }
+  const { delai, delaiValide } = lireDelai(form.delai_fermeture_jours);
 
   const submit = async () => {
     setLoading(true);
@@ -412,6 +403,58 @@ function EditPlanningForm({
           <Input type="time" value={form.heure_previs} onChange={(e) => setF("heure_previs", e.target.value)} />
         </Field>
       </div>
+      <ChampsReglagesPlanning valeurs={form} dateFin={form.date_fin} onChange={setF} />
+      <ErrorMsg msg={error} />
+      <Btn
+        label={loading ? "Enregistrement…" : "Enregistrer"}
+        onClick={submit}
+        disabled={loading || !form.nom || !delaiValide}
+      />
+    </div>
+  );
+}
+
+// ── Réglages communs aux fenêtres « Créer » et « Modifier le planning » ──
+// (délai de fermeture, ouverture des créneaux aux candidats, paramètres) : un seul
+// composant pour que les deux fenêtres proposent toujours les mêmes options.
+type ReglagesPlanning = {
+  delai_fermeture_jours: string; // saisie texte : "" = pas de fermeture automatique
+  exigence_publication: ExigencePublication;
+  envoyer_convocations: boolean;
+  interdire_modification_candidat: boolean;
+  interdire_changement_creneau: boolean;
+};
+
+const REGLAGES_PAR_DEFAUT: ReglagesPlanning & { heure_previs: string } = {
+  heure_previs: "16:00",
+  delai_fermeture_jours: "",
+  exigence_publication: "COMPLETE",
+  envoyer_convocations: true,
+  interdire_modification_candidat: false,
+  interdire_changement_creneau: false,
+};
+
+function lireDelai(saisie: string) {
+  const delai = saisie.trim() === "" ? null : Number(saisie);
+  const delaiValide = delai === null || (Number.isInteger(delai) && delai >= 1 && delai <= 365);
+  return { delai, delaiValide };
+}
+
+function ChampsReglagesPlanning({ valeurs, dateFin, onChange }: {
+  valeurs: ReglagesPlanning;
+  dateFin: string;
+  onChange: (k: string, v: string | boolean) => void;
+}) {
+  // Date de fermeture automatique = date de fin + délai (aperçu sous le champ)
+  const { delai, delaiValide } = lireDelai(valeurs.delai_fermeture_jours);
+  let dateFermeture: string | null = null;
+  if (delai !== null && delaiValide && dateFin) {
+    const d = new Date(dateFin + "T12:00:00");
+    d.setDate(d.getDate() + delai);
+    dateFermeture = d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  }
+  return (
+    <>
       <Field label="Délai de fermeture après la date de fin (jours)">
         <Input
           type="number"
@@ -419,29 +462,31 @@ function EditPlanningForm({
           max={365}
           step={1}
           placeholder="Vide = pas de fermeture automatique"
-          value={form.delai_fermeture_jours}
-          onChange={(e) => setF("delai_fermeture_jours", e.target.value)}
+          value={valeurs.delai_fermeture_jours}
+          onChange={(e) => onChange("delai_fermeture_jours", e.target.value)}
         />
         <p className={`text-xs mt-1.5 ${delaiValide ? "text-gray-700" : "text-red-700 font-medium"}`}>
           {!delaiValide
             ? "Indiquez un nombre entier de jours entre 1 et 365, ou laissez vide."
             : dateFermeture
               ? <>Le planning passera automatiquement en <strong>CLOS</strong> le <strong className="capitalize">{dateFermeture}</strong>. Les candidats ne verront plus que leur créneau acquis et leurs notes.</>
-              : "Aucune fermeture automatique : le planning reste ouvert jusqu'à ce que vous le fermiez."}
+              : delai !== null
+                ? "Indiquez la date de fin pour voir la date de fermeture."
+                : "Aucune fermeture automatique : le planning reste ouvert jusqu'à ce que vous le fermiez."}
         </p>
       </Field>
       <Field label="Ouverture des créneaux aux candidats">
         <Select
-          value={form.exigence_publication}
-          onChange={(e) => setF("exigence_publication", e.target.value)}
+          value={valeurs.exigence_publication}
+          onChange={(e) => onChange("exigence_publication", e.target.value)}
         >
           {(Object.keys(EXIGENCES_PUBLICATION) as ExigencePublication[]).map((k) => (
             <option key={k} value={k}>{EXIGENCES_PUBLICATION[k].label}</option>
           ))}
         </Select>
-        <p className={`text-xs mt-1.5 ${form.exigence_publication === "COMPLETE" ? "text-gray-700" : "text-amber-800 font-medium"}`}>
-          {EXIGENCES_PUBLICATION[form.exigence_publication].aide}
-          {form.exigence_publication !== "COMPLETE" && " Option de test : revenez à « Après affectation complète » à tout moment (les inscriptions déjà faites restent en place)."}
+        <p className={`text-xs mt-1.5 ${valeurs.exigence_publication === "COMPLETE" ? "text-gray-700" : "text-amber-800 font-medium"}`}>
+          {EXIGENCES_PUBLICATION[valeurs.exigence_publication].aide}
+          {valeurs.exigence_publication !== "COMPLETE" && " Option de test : revenez à « Après affectation complète » à tout moment (les inscriptions déjà faites restent en place)."}
         </p>
       </Field>
       <div className="space-y-2 rounded-xl border border-black/8 bg-gray-50/60 px-4 py-3">
@@ -450,25 +495,19 @@ function EditPlanningForm({
           { key: "envoyer_convocations", label: "Envoyer les convocations aux candidats" },
           { key: "interdire_modification_candidat", label: "Interdire la modification par le candidat" },
           { key: "interdire_changement_creneau", label: "Interdire le changement de créneau" },
-        ] as { key: keyof typeof form; label: string }[]).map(({ key, label }) => (
+        ] as { key: keyof ReglagesPlanning; label: string }[]).map(({ key, label }) => (
           <label key={key} className="flex items-center gap-2.5 cursor-pointer select-none">
             <input
               type="checkbox"
-              checked={form[key] as boolean}
-              onChange={(e) => setF(key, e.target.checked)}
+              checked={valeurs[key] as boolean}
+              onChange={(e) => onChange(key, e.target.checked)}
               className="w-4 h-4 rounded border-black/20 accent-black"
             />
             <span className="text-sm text-gray-900">{label}</span>
           </label>
         ))}
       </div>
-      <ErrorMsg msg={error} />
-      <Btn
-        label={loading ? "Enregistrement…" : "Enregistrer"}
-        onClick={submit}
-        disabled={loading || !form.nom || !delaiValide}
-      />
-    </div>
+    </>
   );
 }
 
@@ -481,22 +520,26 @@ function CreatePlanningForm({ onSuccess }: { onSuccess: () => void }) {
     date_ouverture_inscriptions: "",
     date_fermeture_inscriptions: "",
     statut: "BROUILLON",
+    ...REGLAGES_PAR_DEFAUT,
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  const set = (k: string, v: string) => setForm((f) => ({ ...f, [k]: v }));
+  const set = (k: string, v: string | boolean) => setForm((f) => ({ ...f, [k]: v }));
+  const { delai, delaiValide } = lireDelai(form.delai_fermeture_jours);
 
   const submit = async () => {
+    // Inscriptions laissées vides : du début à la fin du planning
     const payload = {
       ...form,
       date_ouverture_inscriptions: form.date_ouverture_inscriptions || `${form.date_debut}T00:00`,
       date_fermeture_inscriptions: form.date_fermeture_inscriptions || `${form.date_fin}T23:59`,
+      delai_fermeture_jours: delai,
     };
     setLoading(true);
     setError("");
     try {
-      await post("plannings/", form);
+      await post("plannings/", payload);
       onSuccess();
     } catch (e: any) {
       setError(e.message);
@@ -548,20 +591,29 @@ function CreatePlanningForm({ onSuccess }: { onSuccess: () => void }) {
           />
         </Field>
       </div>
-      <Field label="Statut initial">
-        <Select
-          value={form.statut}
-          onChange={(e) => set("statut", e.target.value)}
-        >
-          <option value="BROUILLON">BROUILLON</option>
-          <option value="OUVERT">OUVERT</option>
-        </Select>
-      </Field>
+      <p className="-mt-2 text-xs text-gray-700">
+        Laissées vides, les inscriptions vont du début à la fin du planning.
+      </p>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Statut initial">
+          <Select
+            value={form.statut}
+            onChange={(e) => set("statut", e.target.value)}
+          >
+            <option value="BROUILLON">BROUILLON</option>
+            <option value="OUVERT">OUVERT</option>
+          </Select>
+        </Field>
+        <Field label="Heure de préavis">
+          <Input type="time" value={form.heure_previs} onChange={(e) => set("heure_previs", e.target.value)} />
+        </Field>
+      </div>
+      <ChampsReglagesPlanning valeurs={form} dateFin={form.date_fin} onChange={set} />
       <ErrorMsg msg={error} />
       <Btn
         label={loading ? "Création…" : "Créer le planning"}
         onClick={submit}
-        disabled={loading || !form.nom || !form.date_debut || !form.date_fin}
+        disabled={loading || !form.nom || !form.date_debut || !form.date_fin || !delaiValide}
       />
     </div>
   );
