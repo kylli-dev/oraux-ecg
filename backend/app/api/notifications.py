@@ -11,6 +11,7 @@ from app.core.admin_guard import require_admin
 from app.db.deps import get_db
 from app.models.notification_admin import NotificationAdmin
 from app.services.alertes_conflits import signaler_nouveaux_conflits
+from app.services.alertes_creneaux import signaler_creneaux_incomplets
 
 router = APIRouter(
     prefix="/admin/notifications",
@@ -80,6 +81,12 @@ def lister(
     except Exception as exc:  # noqa: BLE001
         db.rollback()
         print(f"[notifications] vérification des conflits impossible : {exc}", flush=True)
+    # Rappel quotidien « Créneaux à compléter » par planning ouvert (cloche seulement)
+    try:
+        signaler_creneaux_incomplets(db, background_tasks)
+    except Exception as exc:  # noqa: BLE001
+        db.rollback()
+        print(f"[notifications] vérification des créneaux à compléter impossible : {exc}", flush=True)
     visibles = lambda: _visibles(db, x_admin_role, x_admin_id)
     lignes = _categorie(visibles(), categorie).order_by(NotificationAdmin.created_at.desc(), NotificationAdmin.id.desc()).limit(limite).all()
     non_lues_q = lambda c: _categorie(visibles(), c).filter(NotificationAdmin.lue_le.is_(None)).count()

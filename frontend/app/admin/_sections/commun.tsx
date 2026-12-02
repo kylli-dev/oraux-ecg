@@ -311,7 +311,9 @@ export const intentions: {
   examinateur: { id: number; nom: string } | null;
   surveillant: { nom: string } | null;
   affectation: IntentionAffectation | null;
-} = { candidats: null, examinateur: null, surveillant: null, affectation: null };
+  // Notification « Créneaux à compléter » : n'afficher que les créneaux urgents
+  publication: { urgents: boolean } | null;
+} = { candidats: null, examinateur: null, surveillant: null, affectation: null, publication: null };
 
 // ── Liens vers l'affectation manquante ──
 // Un clic sur « salle », « examinateur » ou « surveillant » ouvre l'écran d'affectation

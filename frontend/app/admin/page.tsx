@@ -190,6 +190,17 @@ export default function AdminPage() {
       get<{ count: number }>("conflits/count").then((d) => setNbConflits(d.count)).catch(() => {});
       return;
     }
+    // Rappel « Créneaux à compléter » : l'écran, sur ce planning, filtré sur les créneaux urgents
+    if (n.type === "CRENEAUX_INCOMPLETS" && n.planning_id) {
+      memoriserPlanning(n.planning_id);
+      intentions.publication = { urgents: true };
+      setSection("publication");
+      localStorage.setItem("admin_section", "publication");
+      setSelectedPlanning(null);
+      setMobileSidebar(false);
+      setCleNavigation((c) => c + 1);
+      return;
+    }
     // Incident signalé par un surveillant : fiche du candidat (où l'incident est affiché)
     if (n.type === "INCIDENT" && n.planning_id && n.candidat_id) {
       memoriserPlanning(n.planning_id);

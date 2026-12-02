@@ -11,6 +11,7 @@ import {
   Planning,
   Spinner,
   get,
+  intentions,
   manquesPublication,
   memoriserPlanning,
   planningMemorise,
@@ -42,6 +43,9 @@ export function PretAPublierSection() {
   const [planningId, setPlanningId] = useState<number | "">("");
   const [filtreDate, setFiltreDate] = useFiltre("publication:date", "", planningId);
   const [seulementIncomplets, setSeulementIncomplets] = useFiltre("publication:incomplets", true);
+  // Arrivée depuis la notification « Créneaux à compléter » : créneaux urgents seulement
+  const [seulementUrgents, setSeulementUrgents] = useState(() => !!intentions.publication?.urgents);
+  useEffect(() => { intentions.publication = null; }, []);
 
   useEffect(() => {
     get<Planning[]>("plannings/").then((ps) => {
@@ -92,9 +96,22 @@ export function PretAPublierSection() {
   const nbComplets = tous.filter(estComplet).length;
   const totalManques = (m: AffectationManquante) => tous.reduce((n, c) => n + (c.manques[m] > 0 ? 1 : 0), 0);
 
+  // Urgent = incomplet, à venir, et soit un candidat déjà inscrit, soit dans les 7 jours
+  // (même règle que le rappel de la cloche, backend services/alertes_creneaux.py)
+  const aujourdhui = new Date().toLocaleDateString("sv-SE");
+  const limite = (() => { const d = new Date(aujourdhui + "T12:00:00"); d.setDate(d.getDate() + 7); return d.toLocaleDateString("sv-SE"); })();
+  const avecInscrit = (c: Creneau) => c.epreuves.some((e) => e.candidat_id != null);
+  const estProche = (c: Creneau) => c.date >= aujourdhui && c.date <= limite;
+  const estUrgent = (c: Creneau) => !estComplet(c) && c.date >= aujourdhui && (avecInscrit(c) || estProche(c));
+  const urgents = tous.filter(estUrgent);
+  const nbUrgentsInscrits = urgents.filter(avecInscrit).length;
+  const nbUrgentsProches = urgents.filter(estProche).length;
+  const premierUrgent = urgents[0]?.date;
+
   const affiches = tous
     .filter((c) => !filtreDate || c.date === filtreDate)
-    .filter((c) => !seulementIncomplets || !estComplet(c));
+    .filter((c) => !seulementIncomplets || !estComplet(c))
+    .filter((c) => !seulementUrgents || estUrgent(c));
   const parDate = dates
     .map((d) => ({ date: d, lignes: affiches.filter((c) => c.date === d), tousDuJour: tous.filter((c) => c.date === d) }))
     .filter((g) => g.lignes.length > 0);
@@ -162,6 +179,39 @@ export function PretAPublierSection() {
         </button>
       </div>
 
+      {/* Alerte : créneaux incomplets urgents du planning sélectionné */}
+      {!loading && pid && urgents.length > 0 && (
+        <div className="flex flex-wrap items-start gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3">
+          <AlertTriangle className="h-5 w-5 shrink-0 text-red-700 mt-0.5" />
+          <div className="flex-1 min-w-[220px] text-sm text-red-900 space-y-0.5">
+            <p className="font-semibold">
+              {urgents.length} créneau{urgents.length > 1 ? "x" : ""} à compléter en priorité
+              {premierUrgent && <> — dès le <span className="capitalize">{fmtJour(premierUrgent)}</span></>}
+            </p>
+            {nbUrgentsInscrits > 0 && (
+              <p>{nbUrgentsInscrits} avec un candidat déjà inscrit (sa convocation peut être incomplète).</p>
+            )}
+            {nbUrgentsProches > 0 && <p>{nbUrgentsProches} dans les 7 prochains jours.</p>}
+          </div>
+          <button
+            type="button"
+            onClick={() => { setSeulementUrgents((v) => !v); setFiltreDate(""); }}
+            className="text-xs font-semibold px-3 py-1.5 rounded-lg border border-red-300 bg-white text-red-800 hover:bg-red-100 transition"
+          >
+            {seulementUrgents ? "Afficher tous les créneaux" : "N'afficher que ces créneaux"}
+          </button>
+        </div>
+      )}
+      {!loading && pid && seulementUrgents && urgents.length === 0 && (
+        <div className="flex items-center gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
+          <CheckCircle2 className="h-5 w-5 shrink-0" />
+          <span className="flex-1">Plus aucun créneau urgent à compléter sur ce planning.</span>
+          <button type="button" onClick={() => setSeulementUrgents(false)} className="text-xs font-semibold underline">
+            Afficher tous les créneaux
+          </button>
+        </div>
+      )}
+
       {/* Résumé : avancement global et manques par type (clic = écran d'affectation, tout le planning) */}
       {tous.length > 0 && pid && (
         <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
@@ -195,7 +245,7 @@ export function PretAPublierSection() {
         <Empty message="Sélectionnez un planning" />
       ) : tous.length === 0 ? (
         <Empty message="Aucun créneau" sub="Appliquez un gabarit pour générer les créneaux." />
-      ) : parDate.length === 0 ? (
+      ) : parDate.length === 0 ? (seulementUrgents ? null :
         <div className="bg-white rounded-2xl border border-black/5 shadow-sm p-8 text-center">
           <CheckCircle2 className="h-8 w-8 text-emerald-600 mx-auto" />
           <p className="text-sm font-semibold text-gray-900 mt-2">Tous les créneaux sont complets{filtreDate ? " ce jour-là" : ""}.</p>
@@ -226,7 +276,17 @@ export function PretAPublierSection() {
                     <tbody>
                       {lignes.map((c) => (
                         <tr key={c.cle} className="border-b border-black/[0.04] last:border-0">
-                          <td className="px-4 py-2.5 font-mono text-gray-800 whitespace-nowrap">{c.heure.slice(0, 5)} – {c.heureFin.slice(0, 5)}</td>
+                          <td className="px-4 py-2.5 font-mono text-gray-800 whitespace-nowrap">
+                            {c.heure.slice(0, 5)} – {c.heureFin.slice(0, 5)}
+                            {estUrgent(c) && (
+                              <span
+                                className="block mt-0.5 font-sans text-[10px] font-semibold text-red-700"
+                                title={avecInscrit(c) ? "Un candidat est déjà inscrit sur ce créneau incomplet" : "Créneau incomplet dans les 7 prochains jours"}
+                              >
+                                ⚠ {avecInscrit(c) ? "Candidat inscrit" : "Sous 7 jours"}
+                              </span>
+                            )}
+                          </td>
                           <td className="px-4 py-2.5 font-medium text-gray-900">
                             {c.matiere}
                             {c.epreuves.length > 1 && <span className="ml-2 text-xs font-normal text-gray-700">({c.epreuves.length} salles en parallèle)</span>}

@@ -24,8 +24,10 @@ def notifier_admins(
     message: str,
     planning_id: Optional[int] = None,
     candidat_id: Optional[int] = None,
+    envoyer_email: bool = True,
 ) -> NotificationAdmin:
-    """Ajoute la notification (l'appelant fait le commit) et programme les emails."""
+    """Ajoute la notification (l'appelant fait le commit) et programme les emails
+    (sauf envoyer_email=False : cloche seulement, ex. rappels quotidiens)."""
     notif = NotificationAdmin(
         created_at=datetime.now(timezone.utc).replace(tzinfo=None),
         type=type_,
@@ -35,6 +37,8 @@ def notifier_admins(
         message=message[:1000],
     )
     db.add(notif)
+    if not envoyer_email:
+        return notif
 
     corps = (
         f"<p>{escape(message)}</p>"
