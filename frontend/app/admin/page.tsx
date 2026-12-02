@@ -142,6 +142,9 @@ export default function AdminPage() {
   const [journeeTypes, setJourneeTypes] = useState<JourneeType[]>([]);
   const [mobileSidebar, setMobileSidebar] = useState(false);
   const [nbConflits, setNbConflits] = useState(0);
+  // Pastille « Créneaux à compléter » : recalculée à chaque changement d'écran, elle reste
+  // tant qu'il existe des créneaux urgents incomplets (backend services/alertes_creneaux.py)
+  const [nbCreneauxUrgents, setNbCreneauxUrgents] = useState(0);
 
   useEffect(() => {
     get<JourneeType[]>("journee-types/").then(setJourneeTypes).catch(() => {});
@@ -163,6 +166,13 @@ export default function AdminPage() {
 
   // Lien « manque … » : ouvre l'écran d'affectation (remonté pour qu'il lise ses filtres)
   const [cleNavigation, setCleNavigation] = useState(0);
+
+  // Pastille « Créneaux à compléter » : recalculée à chaque changement d'écran
+  useEffect(() => {
+    get<{ count: number }>("notifications/creneaux-urgents")
+      .then((d) => setNbCreneauxUrgents(d.count))
+      .catch(() => {});
+  }, [section, cleNavigation]);
 
   // Zone qui défile (<main>) : revient en haut à chaque changement d'écran
   const zoneDefilement = useRef<HTMLElement>(null);
@@ -291,7 +301,7 @@ export default function AdminPage() {
       {/* z-40 : le menu (et la fenêtre de la cloche qui en déborde) passe au-dessus des
           en-têtes et colonnes figées des tableaux (z-20/z-30), mais sous les fenêtres modales (z-50) */}
       <div className="hidden md:block h-screen sticky top-0 z-40">
-        <Sidebar active={section} onSelect={switchSection} nbConflits={nbConflits} onNotification={ouvrirNotification} onRecherche={() => setRechercheOuverte(true)} />
+        <Sidebar active={section} onSelect={switchSection} nbConflits={nbConflits} nbCreneauxUrgents={nbCreneauxUrgents} onNotification={ouvrirNotification} onRecherche={() => setRechercheOuverte(true)} />
       </div>
 
       {/* Sidebar mobile overlay */}
@@ -314,7 +324,7 @@ export default function AdminPage() {
               transition={{ type: "spring", stiffness: 280, damping: 26 }}
               className="absolute left-0 top-0 h-full"
             >
-              <Sidebar active={section} onSelect={switchSection} nbConflits={nbConflits} onNotification={ouvrirNotification} onRecherche={() => { setMobileSidebar(false); setRechercheOuverte(true); }} />
+              <Sidebar active={section} onSelect={switchSection} nbConflits={nbConflits} nbCreneauxUrgents={nbCreneauxUrgents} onNotification={ouvrirNotification} onRecherche={() => { setMobileSidebar(false); setRechercheOuverte(true); }} />
             </motion.div>
           </motion.div>
         )}

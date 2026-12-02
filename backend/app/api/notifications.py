@@ -11,7 +11,7 @@ from app.core.admin_guard import require_admin
 from app.db.deps import get_db
 from app.models.notification_admin import NotificationAdmin
 from app.services.alertes_conflits import signaler_nouveaux_conflits
-from app.services.alertes_creneaux import signaler_creneaux_incomplets
+from app.services.alertes_creneaux import compter_creneaux_urgents, signaler_creneaux_incomplets
 
 router = APIRouter(
     prefix="/admin/notifications",
@@ -63,6 +63,12 @@ def _categorie(q: RequeteSQL, categorie: Optional[str]) -> RequeteSQL:
     if categorie == "metier":
         return q.filter(NotificationAdmin.type != "ACTIVITE")
     return q
+
+
+@router.get("/creneaux-urgents")
+def creneaux_urgents(db: Session = Depends(get_db)):
+    """Nombre de créneaux urgents à compléter (pastille du menu, permanente tant qu'il y en a)."""
+    return compter_creneaux_urgents(db)
 
 
 @router.get("/", response_model=NotificationsOut)

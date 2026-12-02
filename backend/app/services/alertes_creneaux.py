@@ -63,6 +63,7 @@ def bilan_planning(db: Session, planning: Planning, aujourdhui: date) -> dict:
     )
     limite = aujourdhui + timedelta(days=HORIZON_JOURS)
     avec_inscrit, proches, manques = [], [], Counter()
+    creneaux_urgents: set = set()  # (jour, matière, heure) — comme les lignes de l'écran
     for e, jour in rows:
         # Liste complète à faire (indépendante de l'ouverture anticipée)
         m = manques_publication(e, sans_planche, exigence="COMPLETE")
@@ -77,7 +78,21 @@ def bilan_planning(db: Session, planning: Planning, aujourdhui: date) -> dict:
             urgent = True
         if urgent:
             manques.update(m)
-    return {"avec_inscrit": avec_inscrit, "proches": proches, "manques": manques}
+            creneaux_urgents.add((jour, e.matiere, e.heure_debut))
+    return {"avec_inscrit": avec_inscrit, "proches": proches, "manques": manques,
+            "creneaux_urgents": creneaux_urgents}
+
+
+def compter_creneaux_urgents(db: Session) -> dict:
+    """Pastille du menu « Créneaux à compléter » : créneaux urgents par planning ouvert.
+    Recalculé à chaque appel (pas de « lu ») : la pastille reste tant qu'ils existent."""
+    aujourdhui = datetime.now(tz=_PARIS).date()
+    par_planning = {}
+    for p in db.query(Planning).filter(Planning.statut == "OUVERT").all():
+        n = len(bilan_planning(db, p, aujourdhui)["creneaux_urgents"])
+        if n:
+            par_planning[p.id] = n
+    return {"count": sum(par_planning.values()), "par_planning": par_planning}
 
 
 def signaler_creneaux_incomplets(db: Session, background_tasks: BackgroundTasks) -> int:

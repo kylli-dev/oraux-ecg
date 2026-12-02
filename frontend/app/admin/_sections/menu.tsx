@@ -50,12 +50,15 @@ export function Sidebar({
   active,
   onSelect,
   nbConflits = 0,
+  nbCreneauxUrgents = 0,
   onNotification,
   onRecherche,
 }: {
   active: SectionKey;
   onSelect: (k: SectionKey) => void;
   nbConflits?: number;
+  // Créneaux urgents incomplets : pastille orange permanente tant qu'il y en a
+  nbCreneauxUrgents?: number;
   onNotification: (n: NotificationAdmin) => void;
   onRecherche: () => void;
 }) {
@@ -70,7 +73,7 @@ export function Sidebar({
   // Menu rangé dans l'ordre de travail d'une session d'oraux : on prépare (planning, puis
   // ses journées types), on affecte, on suit. Paramétrages et Monitoring, peu fréquents,
   // sont en bas, séparés par un trait.
-  type ItemMenu = { key: SectionKey; label: string; icon: React.ElementType; badge?: number };
+  type ItemMenu = { key: SectionKey; label: string; icon: React.ElementType; badge?: number; badgeTitre?: string };
   const groupes: { titre: string | null; items: ItemMenu[] }[] = [
     { titre: null, items: [
       { key: "dashboard", label: "Tableau de bord", icon: BarChart3 },
@@ -83,7 +86,10 @@ export function Sidebar({
       { key: "salles", label: "Salles & surveillants", icon: Building2 },
       { key: "examinateurs", label: "Examinateurs", icon: GraduationCap },
       { key: "planches", label: "Planches", icon: FileText },
-      { key: "publication", label: "Créneaux à compléter", icon: CheckCircle2 },
+      {
+        key: "publication", label: "Créneaux à compléter", icon: CheckCircle2, badge: nbCreneauxUrgents,
+        badgeTitre: `${nbCreneauxUrgents} créneau${nbCreneauxUrgents > 1 ? "x" : ""} urgent${nbCreneauxUrgents > 1 ? "s" : ""} à compléter (candidat inscrit ou sous 7 jours)`,
+      },
     ] },
     { titre: "Suivre", items: [
       { key: "candidats", label: "Candidats", icon: Users },
@@ -217,8 +223,8 @@ function NavDefilante({ active, children }: { active: SectionKey; children: Reac
   );
 }
 
-function BoutonMenu({ item: { key, label, icon: Icon, badge }, active, onSelect }: {
-  item: { key: SectionKey; label: string; icon: React.ElementType; badge?: number };
+function BoutonMenu({ item: { key, label, icon: Icon, badge, badgeTitre }, active, onSelect }: {
+  item: { key: SectionKey; label: string; icon: React.ElementType; badge?: number; badgeTitre?: string };
   active: SectionKey;
   onSelect: (k: SectionKey) => void;
 }) {
@@ -235,7 +241,7 @@ function BoutonMenu({ item: { key, label, icon: Icon, badge }, active, onSelect 
       <Icon className="h-4 w-4 shrink-0" />
       <span className="flex-1">{label}</span>
       {badge !== undefined && badge > 0 && (
-        <span className="h-2 w-2 rounded-full bg-amber-400 shrink-0" />
+        <span className="h-2 w-2 rounded-full bg-amber-400 shrink-0" title={badgeTitre} />
       )}
     </button>
   );
