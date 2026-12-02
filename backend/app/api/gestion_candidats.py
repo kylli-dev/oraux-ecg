@@ -54,6 +54,19 @@ class TripletEpreuveOut(BaseModel):
     heure_fin: str
     statut: str = "ATTRIBUEE"
     preparation_minutes: Optional[int] = None  # la préparation précède heure_debut
+    # Affectations de l'épreuve — renseignées pour l'inscription de la fiche candidat
+    # (_build_inscription_out), vides ailleurs
+    salle_intitule: Optional[str] = None
+    examinateur_id: Optional[int] = None
+    examinateur_nom: Optional[str] = None
+    examinateur_prenom: Optional[str] = None
+    examinateur2_nom: Optional[str] = None
+    examinateur2_prenom: Optional[str] = None
+    surveillant_id: Optional[int] = None
+    surveillant_nom: Optional[str] = None
+    surveillant_prenom: Optional[str] = None
+    surveillant2_nom: Optional[str] = None
+    surveillant2_prenom: Optional[str] = None
 
 
 class TripletOut(BaseModel):
@@ -211,6 +224,17 @@ def _build_inscription_out(insc: Inscription, db: Session) -> InscriptionOut:
             matiere=e.matiere,
             heure_debut=str(e.heure_debut)[:5],
             heure_fin=str(e.heure_fin)[:5], preparation_minutes=e.preparation_minutes,
+            salle_intitule=e.salle.intitule if e.salle else None,
+            examinateur_id=e.examinateur_id,
+            examinateur_nom=e.examinateur.nom if e.examinateur else None,
+            examinateur_prenom=e.examinateur.prenom if e.examinateur else None,
+            examinateur2_nom=e.examinateur2.nom if e.examinateur2 else None,
+            examinateur2_prenom=e.examinateur2.prenom if e.examinateur2 else None,
+            surveillant_id=e.surveillant_id,
+            surveillant_nom=e.surveillant.nom if e.surveillant else None,
+            surveillant_prenom=e.surveillant.prenom if e.surveillant else None,
+            surveillant2_nom=e.surveillant2.nom if e.surveillant2 else None,
+            surveillant2_prenom=e.surveillant2.prenom if e.surveillant2 else None,
         ))
     epreuves_out.sort(key=lambda x: x.heure_debut)
     return InscriptionOut(id=insc.id, date=date_val, epreuves=epreuves_out)

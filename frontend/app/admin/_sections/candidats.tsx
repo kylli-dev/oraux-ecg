@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useContext } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useToast, useConfirm } from "../Toast";
 import {
@@ -14,6 +14,9 @@ import {
   Copy,
   Mail,
   Save,
+  GraduationCap,
+  Eye,
+  MapPin,
 } from "lucide-react";
 import {
   Btn,
@@ -27,6 +30,8 @@ import {
   Input,
   LigneManque,
   Modal,
+  NavAffectationContext,
+  AffectationManquante,
   Planning,
   RED,
   Select,
@@ -76,6 +81,41 @@ type CandidatListeItem = {
 
 // Badge « Non visible candidats » d'un triplet libre auquel il manque une affectation,
 // avec la raison affichée en dessous
+// Fiche candidat : salle, examinateur(s) et surveillant(s) d'une épreuve du triplet. Chaque
+// élément ouvre l'écran d'affectation filtré sur ce créneau (comme Planning > Vue créneaux) ;
+// s'il est déjà affecté, sans le filtre « sans … » pour pouvoir le changer.
+const nomCourtPers = (nom?: string | null, prenom?: string | null) =>
+  nom ? `${nom}${prenom ? " " + prenom[0] + "." : ""}` : "";
+
+function AffectationsEpreuve({ e, planningId, date }: { e: TripletEpreuveGestion; planningId: number; date: string }) {
+  const allerAffecter = useContext(NavAffectationContext);
+  const examinateurs = [nomCourtPers(e.examinateur_nom, e.examinateur_prenom), nomCourtPers(e.examinateur2_nom, e.examinateur2_prenom)].filter(Boolean).join(" / ");
+  const surveillants = [nomCourtPers(e.surveillant_nom, e.surveillant_prenom), nomCourtPers(e.surveillant2_nom, e.surveillant2_prenom)].filter(Boolean).join(" / ");
+  const elements: { manque: AffectationManquante; icone: React.ReactNode; libelle: string; valeur: string; vide: string; affectee: boolean }[] = [
+    { manque: "salle", icone: <MapPin className="h-3 w-3 shrink-0" />, libelle: "Salle", valeur: e.salle_intitule ?? "", vide: "Salle non assignée", affectee: !!e.salle_intitule },
+    { manque: "examinateur", icone: <GraduationCap className="h-3 w-3 shrink-0" />, libelle: "Examinateur", valeur: examinateurs, vide: "Aucun examinateur", affectee: !!e.examinateur_id },
+    { manque: "surveillant", icone: <Eye className="h-3 w-3 shrink-0" />, libelle: "Surveillant", valeur: surveillants, vide: "Aucun surveillant", affectee: !!e.surveillant_id },
+  ];
+  return (
+    <div className="w-full flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+      {elements.map((x) => (
+        <button
+          key={x.manque}
+          type="button"
+          onClick={() => allerAffecter({ manque: x.manque, planningId, date, matiere: e.matiere, heure: e.heure_debut, affectee: x.affectee })}
+          title={`${x.libelle} : ${x.valeur || "non affecté"} — ouvrir l'écran d'affectation sur ce créneau`}
+          className={`inline-flex items-center gap-1 hover:opacity-80 ${x.valeur ? "text-gray-900" : "text-amber-800"}`}
+        >
+          {x.icone}
+          <span className={`underline decoration-dotted underline-offset-2 ${x.valeur ? "font-medium" : "italic"}`}>
+            {x.valeur ? (x.manque === "salle" ? `Salle ${x.valeur}` : x.valeur) : x.vide}
+          </span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function BadgeNonPublie({ manques, planningId, date }: { manques?: string[]; planningId: number; date: string }) {
   if (!manques || manques.length === 0) return null;
   return (
@@ -1216,6 +1256,7 @@ function CandidatGestionDrawer({
                           Retirer + préréserver
                         </button>
                       </div>
+                      <AffectationsEpreuve e={e} planningId={planningId} date={fiche.inscription!.date} />
                     </div>
                   ))}
                 </div>

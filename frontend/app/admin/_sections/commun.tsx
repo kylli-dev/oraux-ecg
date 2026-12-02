@@ -186,6 +186,18 @@ export type TripletEpreuveGestion = {
   heure_fin: string;
   statut?: string;
   preparation_minutes?: number | null;
+  // Affectations (renseignées dans l'inscription de la fiche candidat)
+  salle_intitule?: string | null;
+  examinateur_id?: number | null;
+  examinateur_nom?: string | null;
+  examinateur_prenom?: string | null;
+  examinateur2_nom?: string | null;
+  examinateur2_prenom?: string | null;
+  surveillant_id?: number | null;
+  surveillant_nom?: string | null;
+  surveillant_prenom?: string | null;
+  surveillant2_nom?: string | null;
+  surveillant2_prenom?: string | null;
 };
 
 // Début de la préparation (heure de l'oral moins la préparation), « HH:MM »

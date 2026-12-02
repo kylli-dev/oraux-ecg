@@ -127,7 +127,7 @@ export function SallesSection() {
   const [filterDate, setFilterDate] = useFiltre("salles:date", intention?.date ?? "", planningId, !!intention);
   const [filterHeure, setFilterHeure] = useFiltre("salles:heure", intention?.heure ?? "", planningId, !!intention);
   // "" = toutes, "none" = non affectée, sinon l'id de la salle (en string)
-  const [filterSalle, setFilterSalle] = useFiltre("salles:salle", intentionSalle ? "none" : "", planningId, !!intention);
+  const [filterSalle, setFilterSalle] = useFiltre("salles:salle", intentionSalle && !intentionSalle.affectee ? "none" : "", planningId, !!intention);
   // "" = tous, "none" = sans surveillant (ni 1er ni 2ᵉ), sinon l'id du surveillant
   const [filterSurvSalle, setFilterSurvSalle] = useFiltre("salles:surveillant", intentionSurv && !intentionSurv.affectee ? "none" : "", planningId, !!intention);
   // Ne montrer que les doublons (créneau avec plusieurs épreuves en parallèle) dont les
