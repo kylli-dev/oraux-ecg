@@ -46,7 +46,7 @@ const SECTIONS_RECHERCHE: { key: SectionKey; label: string }[] = [
   { key: "salles", label: "Salles & surveillants" },
   { key: "examinateurs", label: "Examinateurs" },
   { key: "planches", label: "Planches" },
-  { key: "publication", label: "Prêt à publier ?" },
+  { key: "publication", label: "Créneaux à compléter" },
   { key: "candidats", label: "Candidats" },
   { key: "notes", label: "Notes" },
   { key: "surveillants", label: "Surveillants" },

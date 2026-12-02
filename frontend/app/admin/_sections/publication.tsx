@@ -18,7 +18,7 @@ import {
 } from "./commun";
 
 // ── Gestion des salles ─────────────────────────────────────────────────────────
-// ── Prêt à publier ? ──────────────────────────────────────────────────────────
+// ── Créneaux à compléter ───────────────────────────────────────────────────────
 // Vue d'ensemble des 4 affectations exigées pour qu'un créneau soit proposé aux
 // candidats (salle, examinateur, surveillant, planche — voir manquesPublication).
 // Une ligne par créneau (jour, matière, heure) ; chaque pastille manquante ouvre
@@ -107,7 +107,7 @@ export function PretAPublierSection() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-xl font-bold text-gray-900">Prêt à publier ?</h2>
+        <h2 className="text-xl font-bold text-gray-900">Créneaux à compléter</h2>
         <p className="text-sm text-gray-700 mt-1">
           Un créneau n&apos;est proposé aux candidats que s&apos;il a une salle, un examinateur, un surveillant
           et une planche — la planche seulement pour les matières où elle est obligatoire (Paramétrages &gt;

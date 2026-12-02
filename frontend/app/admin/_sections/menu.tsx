@@ -83,7 +83,7 @@ export function Sidebar({
       { key: "salles", label: "Salles & surveillants", icon: Building2 },
       { key: "examinateurs", label: "Examinateurs", icon: GraduationCap },
       { key: "planches", label: "Planches", icon: FileText },
-      { key: "publication", label: "Prêt à publier ?", icon: CheckCircle2 },
+      { key: "publication", label: "Créneaux à compléter", icon: CheckCircle2 },
     ] },
     { titre: "Suivre", items: [
       { key: "candidats", label: "Candidats", icon: Users },
