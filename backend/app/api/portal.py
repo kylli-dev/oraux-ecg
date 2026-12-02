@@ -1048,16 +1048,36 @@ def update_liste_attente(
     dates = sorted(set(body.dates))
     for d in dates:
         db.add(ListeAttente(candidat_id=candidat_id, date=d))
-    # Admins prévenus (cloche + email) quand le candidat coche de nouvelles journées
+    # Admins prévenus (cloche + email) quand le candidat coche de nouvelles journées ou en
+    # retire — une seule notification par enregistrement, qui résume les deux
     nouvelles = sorted(set(dates) - anciennes)
-    if nouvelles:
-        notifier_admins(
-            db, background_tasks, "LISTE_ATTENTE",
-            titre=f"Liste d'attente : {c.prenom} {c.nom}",
-            message=(
+    retirees = sorted(anciennes - set(dates))
+    if nouvelles or retirees:
+        phrases = []
+        if nouvelles:
+            phrases.append(
                 f"Nouvelle demande de liste d'attente de {c.prenom} {c.nom} ({planning.nom}) pour : "
                 f"{', '.join(date_fr(d) for d in nouvelles)}."
-            ),
+            )
+        if retirees:
+            if not dates:
+                phrases.append(
+                    f"{c.prenom} {c.nom} ({planning.nom}) s'est retiré(e) de la liste d'attente "
+                    f"(journées retirées : {', '.join(date_fr(d) for d in retirees)})."
+                )
+            else:
+                phrases.append(
+                    f"{c.prenom} {c.nom} ({planning.nom}) a retiré de sa liste d'attente : "
+                    f"{', '.join(date_fr(d) for d in retirees)}."
+                )
+        titre = (
+            f"Liste d'attente : {c.prenom} {c.nom}" if nouvelles
+            else f"Liste d'attente : retrait de {c.prenom} {c.nom}"
+        )
+        notifier_admins(
+            db, background_tasks, "LISTE_ATTENTE",
+            titre=titre,
+            message=" ".join(phrases),
             planning_id=c.planning_id,
             candidat_id=c.id,
         )
