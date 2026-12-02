@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useRef, useContext } from "react";
 import { useToast, useConfirm } from "../Toast";
 import {
   Plus,
@@ -26,6 +26,7 @@ import {
   IntentionAffectation,
   MatiereItem,
   Modal,
+  NavFicheCandidatContext,
   Planning,
   Select,
   Spinner,
@@ -60,13 +61,18 @@ type Indisponibilite = {
 
 type IndispoItem = { id: number; debut: string; fin: string };
 
-function AffectationTab({ planningId, examinateurs, filtresInitiaux }: {
+function AffectationTab({ planningId, examinateurs, filtresInitiaux, onOuvrirExaminateur }: {
   planningId: number;
   examinateurs: Examinateur[];
   // Arrivée depuis un lien « manque examinateur » : créneau visé, sans examinateur
   filtresInitiaux?: IntentionAffectation | null;
+  // Clic sur le nom d'un examinateur : ouvre sa fiche (onglet Fiche)
+  onOuvrirExaminateur?: (id: number) => void;
 }) {
   const toast = useToast();
+  // Clic sur le nom d'un candidat : Candidats > Liste, fenêtre latérale du candidat
+  const ouvrirFicheCandidat = useContext(NavFicheCandidatContext);
+  const lienNom = "underline decoration-dotted underline-offset-2 hover:opacity-80 text-left";
   const [epreuves, setEpreuves] = useState<EpreuveFlat[]>([]);
   const [loading, setLoading] = useState(false);
   const [selectedExId, setSelectedExId] = useState<number | "">("");
@@ -554,15 +560,29 @@ function AffectationTab({ planningId, examinateurs, filtresInitiaux }: {
                               </span>
                             )}
                           </td>
-                          <td className="px-4 py-3 text-xs text-gray-800">
-                            {ep.candidat_id
-                              ? `${ep.candidat_prenom ?? ""} ${ep.candidat_nom ?? ""}`.trim()
-                              : <span className="text-gray-700 italic">—</span>}
+                          <td className="px-4 py-3 text-xs text-gray-800" onClick={(e) => e.stopPropagation()}>
+                            {ep.candidat_id ? (
+                              <button
+                                type="button"
+                                onClick={() => ouvrirFicheCandidat(planningId, ep.candidat_id!)}
+                                title="Ouvrir la fiche du candidat (Candidats > Liste)"
+                                className={lienNom}
+                              >
+                                {`${ep.candidat_prenom ?? ""} ${ep.candidat_nom ?? ""}`.trim()}
+                              </button>
+                            ) : <span className="text-gray-700 italic">—</span>}
                           </td>
                           <td className="px-4 py-3 text-xs" onClick={(e) => e.stopPropagation()}>
                             {ep.examinateur_id ? (
                               <span className={`flex items-center gap-1 ${isMine1 ? "text-[#C62828] font-semibold" : "text-gray-800"}`}>
-                                {ep.examinateur_nom} {ep.examinateur_prenom?.charAt(0)}.
+                                <button
+                                  type="button"
+                                  onClick={() => onOuvrirExaminateur?.(ep.examinateur_id!)}
+                                  title="Ouvrir la fiche de l'examinateur"
+                                  className={lienNom}
+                                >
+                                  {ep.examinateur_nom} {ep.examinateur_prenom?.charAt(0)}.
+                                </button>
                                 {isMine1 && (
                                   <button
                                     onClick={() => handleDeassign(ep.id, 1)}
@@ -579,7 +599,14 @@ function AffectationTab({ planningId, examinateurs, filtresInitiaux }: {
                           <td className="px-4 py-3 text-xs" onClick={(e) => e.stopPropagation()}>
                             {ep.examinateur2_id ? (
                               <span className={`flex items-center gap-1 ${isMine2 ? "text-[#C62828] font-semibold" : "text-gray-800"}`}>
-                                {ep.examinateur2_nom} {ep.examinateur2_prenom?.charAt(0)}.
+                                <button
+                                  type="button"
+                                  onClick={() => onOuvrirExaminateur?.(ep.examinateur2_id!)}
+                                  title="Ouvrir la fiche de l'examinateur"
+                                  className={lienNom}
+                                >
+                                  {ep.examinateur2_nom} {ep.examinateur2_prenom?.charAt(0)}.
+                                </button>
                                 {isMine2 && (
                                   <button
                                     onClick={() => handleDeassign(ep.id, 2)}
@@ -1481,7 +1508,19 @@ export function ExaminateursSection() {
       )}
 
       {selectedPlanningId && tab === "affectation" && (
-        <AffectationTab planningId={selectedPlanningId} examinateurs={examinateurs} filtresInitiaux={intention} />
+        <AffectationTab
+          planningId={selectedPlanningId}
+          examinateurs={examinateurs}
+          filtresInitiaux={intention}
+          onOuvrirExaminateur={(id) => {
+            const ex = examinateurs.find((x) => x.id === id);
+            if (!ex) return;
+            // Filtres de la liste vidés : sinon la fiche pourrait être masquée
+            setSearchEx(""); setFilterMatiereEx(""); setFilterEtabEx(""); setFilterActif("tous");
+            setSelectedEx(ex);
+            setTab("fiche");
+          }}
+        />
       )}
 
       {selectedPlanningId && tab === "fiche" && (
