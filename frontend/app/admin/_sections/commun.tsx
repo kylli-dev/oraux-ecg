@@ -93,6 +93,10 @@ export type Epreuve = {
   planche_id?: number | null;
   planche_nom?: string | null;
   planche_couleur?: string | null;
+  // Pointage du surveillant le jour J (Vue créneaux)
+  presence_le?: string | null;
+  incident?: string | null;
+  incident_par?: string | null;
 };
 
 export type DemiJournee = {

@@ -2011,6 +2011,20 @@ function DemiJourneeCard({
                                 </LienCandidat>
                               ) : null}
                               <span className="text-[11px] font-semibold">{EPREUVE_STATUT_LABEL[ep.statut] ?? ep.statut}</span>
+                              {/* Pointage du surveillant le jour J (l'absence est déjà le statut) */}
+                              {ep.candidat_id && ep.statut !== "ABSENT" && ep.presence_le && (
+                                <span className="text-[11px] font-semibold text-green-800" title="Pointé présent par le surveillant">
+                                  ✓ Présent {new Date(ep.presence_le).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" })}
+                                </span>
+                              )}
+                              {ep.incident && (
+                                <span
+                                  className="text-[11px] font-semibold text-amber-800 cursor-help"
+                                  title={`Incident signalé${ep.incident_par ? ` par ${ep.incident_par}` : ""} : ${ep.incident}`}
+                                >
+                                  ⚠ Incident
+                                </span>
+                              )}
                               <span className="text-[11px]">
                                 {ep.salle_intitule ? <>Salle {ep.salle_intitule}</> : <span className="italic">Salle non assignée</span>}
                               </span>

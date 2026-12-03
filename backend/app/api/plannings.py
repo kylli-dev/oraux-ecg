@@ -698,6 +698,9 @@ def day_view(planning_id: int, date: Date = Query(...), db: Session = Depends(ge
                         planche_id=e.planche_id,
                         planche_nom=e.planche.nom if e.planche else None,
                         planche_couleur=e.planche.couleur if e.planche else None,
+                        presence_le=e.presence_le.replace(tzinfo=timezone.utc).isoformat() if e.presence_le else None,
+                        incident=e.incident,
+                        incident_par=e.incident_par,
                     )
                     for e in epreuves
                 ],

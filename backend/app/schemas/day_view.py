@@ -28,6 +28,10 @@ class DayEpreuveOut(BaseModel):
     planche_id: Optional[int] = None
     planche_nom: Optional[str] = None
     planche_couleur: Optional[str] = None  # choisie par l'admin ; None = couleur automatique
+    # Pointage du surveillant le jour J : heure d'arrivée (ISO UTC) et incident signalé
+    presence_le: Optional[str] = None
+    incident: Optional[str] = None
+    incident_par: Optional[str] = None
 
     class Config:
         from_attributes = True
