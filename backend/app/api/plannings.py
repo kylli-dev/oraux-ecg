@@ -390,6 +390,10 @@ def patch_epreuve(
     if not e:
         raise HTTPException(status_code=404, detail="Epreuve not found")
     data = body.model_dump(exclude_none=True)
+    # « — Aucune — » : une salle ou un surveillant envoyé à null est retiré (champ absent = inchangé)
+    for champ in ("salle_id", "salle_preparation_id", "surveillant_id", "surveillant2_id"):
+        if champ in body.model_fields_set and getattr(body, champ) is None:
+            data[champ] = None
     # Un examinateur ne peut pas être dans deux salles au même moment
     from app.api.examinateurs import verifier_examinateurs_libres
     verifier_examinateurs_libres(db, e, [data.get("examinateur_id"), data.get("examinateur2_id")])

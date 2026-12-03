@@ -722,6 +722,18 @@ def s_inscrire_triplet(
             detail=f"Les inscriptions pour cette date sont closes (préavis : {planning.heure_previs}).",
         )
 
+    # Changer de créneau, c'est aussi quitter l'ancien : même préavis que pour se désinscrire,
+    # sinon un candidat attendu demain (ou déjà passé) libérait sa place à la dernière minute
+    actuelle = db.query(Inscription).filter_by(candidat_id=candidat_id, statut="ACTIVE").first()
+    if actuelle:
+        dates_actuelles = [db.get(DemiJournee, e.demi_journee_id).date for e in epreuves_valides(actuelle)]
+        if dates_actuelles and min(dates_actuelles) < cutoff:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Vous êtes inscrit le {min(dates_actuelles).strftime('%d/%m/%Y')} : la date de préavis est "
+                       "dépassée, vous ne pouvez plus changer de créneau. Contactez le service des admissions.",
+            )
+
     # Vérifier l'interdiction de changement de créneau (si déjà inscrit)
     if planning.interdire_changement_creneau:
         inscription_active = (

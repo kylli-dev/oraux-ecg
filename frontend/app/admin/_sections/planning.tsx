@@ -1608,6 +1608,7 @@ const EPREUVE_STATUT_CLS: Record<string, string> = {
 
 function TripletsAdminView({ planningId, planningNom }: { planningId: number; planningNom: string }) {
   const toast = useToast();
+  const confirm = useConfirm();
   const [triplets, setTriplets] = useState<TripletDisponible[]>([]);
   const [loading, setLoading] = useState(true);
   const [filterDate, setFilterDate] = useState("");
@@ -1636,6 +1637,30 @@ function TripletsAdminView({ planningId, planningNom }: { planningId: number; pl
       const action = t.type_slot === "LIBRE" ? "prereserver" : "liberer";
       await post(`gestion-candidats/${planningId}/triplets/${action}`, { epreuve_ids: t.epreuves.map((e) => e.id) });
       toast.success(t.type_slot === "LIBRE" ? "Triplet préréservé" : "Triplet libéré");
+      load();
+    } catch (e: unknown) {
+      toast.error(e instanceof Error ? e.message : "Erreur");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  // Ouvre d'un coup toutes les épreuves préréservées d'une journée (tous filtres confondus)
+  const aDesPrereservees = (date: string) =>
+    triplets.some((t) => t.date === date && t.epreuves.some((e) => e.statut === "PRERESERVEE"));
+  const ouvrirJournee = async (date: string) => {
+    if (!await confirm(
+      `Ouvrir aux inscriptions la journée du ${formatDate(date)} ? Toutes ses épreuves préréservées redeviennent libres, y compris celles mises de côté pour un candidat précis.`,
+      { confirmLabel: "Ouvrir la journée" },
+    )) return;
+    setBusy(`jour|${date}`);
+    try {
+      const r = await post<{ ouvertes: number; non_visibles: number }>(`gestion-candidats/${planningId}/journee/ouvrir`, { date });
+      if (r.non_visibles > 0) {
+        toast.warning(`${r.ouvertes} épreuve(s) ouverte(s), dont ${r.non_visibles} encore invisible(s) des candidats : affectations manquantes`);
+      } else {
+        toast.success(`Journée ouverte : ${r.ouvertes} épreuve(s) libérée(s)`);
+      }
       load();
     } catch (e: unknown) {
       toast.error(e instanceof Error ? e.message : "Erreur");
@@ -1722,9 +1747,18 @@ function TripletsAdminView({ planningId, planningNom }: { planningId: number; pl
       ) : (
         [...byDate.entries()].map(([date, trips]) => (
           <div key={date} className="bg-white rounded-2xl border border-black/5 shadow-sm overflow-hidden">
-            <div className="px-4 py-2.5 bg-black/[0.02] border-b border-black/5">
+            <div className="px-4 py-2.5 bg-black/[0.02] border-b border-black/5 flex flex-wrap items-center gap-2">
               <span className="text-xs font-semibold text-gray-800">{formatDate(date)}</span>
-              <span className="text-xs text-gray-700 ml-2">{trips.length} triplet(s)</span>
+              <span className="text-xs text-gray-700">{trips.length} triplet(s)</span>
+              {aDesPrereservees(date) && (
+                <button
+                  onClick={() => ouvrirJournee(date)}
+                  disabled={busy !== null}
+                  className="ml-auto text-xs px-3 py-1.5 rounded-lg font-medium border border-black/15 bg-white text-gray-900 hover:bg-black/[0.03] transition disabled:opacity-50"
+                >
+                  {busy === `jour|${date}` ? "…" : "Ouvrir la journée aux inscriptions"}
+                </button>
+              )}
             </div>
             <div className="divide-y divide-black/5">
               {[...trips]

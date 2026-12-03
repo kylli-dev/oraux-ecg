@@ -860,6 +860,34 @@ def liberer_triplet(planning_id: int, body: TripletEpreuveIdsIn, db: Session = D
     return {"updated": len(eps), "statut": "LIBRE"}
 
 
+class OuvrirJourneeIn(BaseModel):
+    date: Date
+
+
+@router.post("/{planning_id}/journee/ouvrir")
+def ouvrir_journee(planning_id: int, body: OuvrirJourneeIn, db: Session = Depends(get_db)):
+    """
+    Ouvre aux inscriptions une journée préréservée : toutes ses épreuves PRERESERVEE sans
+    candidat repassent LIBRE d'un coup. Triplet par triplet, une journée mixte ESH/HGG ne
+    s'ouvrait pas entièrement : libérer un triplet rendait son jumeau INDISPONIBLE.
+    `non_visibles` : épreuves ouvertes auxquelles il manque une affectation pour être proposées.
+    """
+    eps = (
+        db.query(Epreuve)
+        .join(DemiJournee, Epreuve.demi_journee_id == DemiJournee.id)
+        .filter(
+            DemiJournee.planning_id == planning_id, DemiJournee.date == body.date,
+            Epreuve.statut == "PRERESERVEE", Epreuve.candidat_id.is_(None),
+        )
+        .all()
+    )
+    for e in eps:
+        e.statut = "LIBRE"
+    non_visibles = sum(1 for e in eps if not epreuve_publiable(e))
+    db.commit()
+    return {"ouvertes": len(eps), "non_visibles": non_visibles}
+
+
 @router.get("/{planning_id}/journee", response_model=List[JourneeInscritItem])
 def get_inscrits_journee(
     planning_id: int,
