@@ -18,6 +18,7 @@ from datetime import date, datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from fastapi import BackgroundTasks
+from sqlalchemy import not_, or_
 from sqlalchemy.orm import Session
 
 from app.models.demi_journee import DemiJournee
@@ -25,7 +26,7 @@ from app.models.epreuve import Epreuve
 from app.models.notification_admin import NotificationAdmin
 from app.models.planning import Planning
 from app.services.notifications import notifier_admins
-from app.services.publication import manques_publication, matieres_sans_planche
+from app.services.publication import condition_publiable, manques_publication, matieres_sans_planche
 
 TYPE = "CRENEAUX_INCOMPLETS"
 HORIZON_JOURS = 7
@@ -51,20 +52,32 @@ def _date_fr(d: date) -> str:
 def bilan_planning(db: Session, planning: Planning, aujourdhui: date) -> dict:
     """Épreuves à venir incomplètes du planning : avec candidat inscrit, et dans l'horizon."""
     sans_planche = matieres_sans_planche(db)
+    limite = aujourdhui + timedelta(days=HORIZON_JOURS)
+    # Colonnes seules (pas d'objets Epreuve) et épreuves incomplètes seules (filtre SQL),
+    # urgentes (candidat inscrit ou dans l'horizon) : sur un gros planning, charger toutes
+    # les épreuves à venir en objets complets coûtait des dizaines de Mo à chaque appel
+    # (pastille du menu, cloche) et contribuait aux arrêts « mémoire dépassée » de Render.
     rows = (
-        db.query(Epreuve, DemiJournee.date)
+        db.query(
+            Epreuve.candidat_id, Epreuve.matiere, Epreuve.heure_debut,
+            Epreuve.salle_id, Epreuve.examinateur_id, Epreuve.examinateur2_id,
+            Epreuve.surveillant_id, Epreuve.surveillant2_id, Epreuve.planche_id,
+            DemiJournee.date.label("jour"),
+        )
         .join(DemiJournee, Epreuve.demi_journee_id == DemiJournee.id)
         .filter(
             DemiJournee.planning_id == planning.id,
             DemiJournee.date >= aujourdhui,
             Epreuve.statut != "ANNULEE",
+            not_(condition_publiable("COMPLETE")),
+            or_(Epreuve.candidat_id.isnot(None), DemiJournee.date <= limite),
         )
         .all()
     )
-    limite = aujourdhui + timedelta(days=HORIZON_JOURS)
     avec_inscrit, proches, manques = [], [], Counter()
     creneaux_urgents: set = set()  # (jour, matière, heure) — comme les lignes de l'écran
-    for e, jour in rows:
+    for e in rows:
+        jour = e.jour
         # Liste complète à faire (indépendante de l'ouverture anticipée)
         m = manques_publication(e, sans_planche, exigence="COMPLETE")
         if not m:
