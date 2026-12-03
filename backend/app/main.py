@@ -4,6 +4,7 @@ load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
 import os
 from contextlib import asynccontextmanager
+from typing import Optional
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
@@ -105,6 +106,61 @@ class EntetesSecuriteMiddleware:
 
 
 app.add_middleware(EntetesSecuriteMiddleware)
+
+
+def _memoire_mo() -> Optional[float]:
+    """Mémoire réellement occupée par le processus (RSS), en Mo — Linux (Render) seulement."""
+    try:
+        with open("/proc/self/statm") as f:
+            return int(f.read().split()[1]) * os.sysconf("SC_PAGE_SIZE") / 1_048_576
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
+class SuiviMemoireMiddleware:
+    """Repère la requête qui fait exploser la mémoire (Render coupe le serveur au-delà de
+    512 Mo : « Ran out of memory »). Écrit dans les journaux Render chaque requête qui fait
+    grossir la mémoire de plus de SEUIL_HAUSSE Mo, ou après laquelle elle dépasse
+    SEUIL_ALERTE Mo. Plusieurs requêtes simultanées peuvent se partager une hausse : la
+    ligne donne aussi le nombre de requêtes en cours."""
+    SEUIL_HAUSSE = 20
+    SEUIL_ALERTE = 350
+
+    def __init__(self, app):
+        self.app = app
+        self.en_cours = 0
+        self.actif = _memoire_mo() is not None
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or not self.actif:
+            return await self.app(scope, receive, send)
+        avant = _memoire_mo() or 0.0
+        self.en_cours += 1
+        statut = {"code": 0}
+
+        async def envoyer(message):
+            if message["type"] == "http.response.start":
+                statut["code"] = message.get("status", 0)
+            await send(message)
+
+        try:
+            await self.app(scope, receive, envoyer)
+        finally:
+            simultanees = self.en_cours
+            self.en_cours -= 1
+            apres = _memoire_mo() or 0.0
+            if apres - avant >= self.SEUIL_HAUSSE or apres >= self.SEUIL_ALERTE:
+                chemin = scope.get("path", "")
+                qs = scope.get("query_string", b"").decode(errors="replace")
+                print(
+                    f"[mémoire] {scope.get('method')} {chemin}{'?' + qs if qs else ''} -> {statut['code']} : "
+                    f"{avant:.0f} Mo -> {apres:.0f} Mo ({apres - avant:+.0f} Mo), "
+                    f"{simultanees} requête(s) en cours",
+                    flush=True,
+                )
+
+
+app.add_middleware(SuiviMemoireMiddleware)
 
 _extra_origins = [o.strip() for o in os.getenv("CORS_ORIGINS", "").split(",") if o.strip()]
 app.add_middleware(
