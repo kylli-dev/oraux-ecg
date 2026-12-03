@@ -1,0 +1,31 @@
+/* Barres de défilement de toute l'application : fines, curseur gris ardoise arrondi sur
+   fond transparent, plus marqué au survol.
+   Dans @layer base : les réglages propres à une zone l'emportent (classes Tailwind du menu
+   admin sur fond sombre, app/candidat/defilement.css en rouge ENSAE). */
+@layer base {
+  /* Firefox, et Chrome / Edge récents (propriétés standard) */
+  html,
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(100, 116, 139, 0.45) transparent;
+  }
+
+  /* Safari (et anciens Chrome) : pseudo-éléments WebKit */
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track,
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background-color: rgba(100, 116, 139, 0.45);
+    border-radius: 9999px;
+    border: 3px solid transparent;
+    background-clip: padding-box;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(100, 116, 139, 0.75);
+  }
+}
