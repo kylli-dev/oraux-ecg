@@ -1,7 +1,8 @@
 // Appel de l'API Render depuis les relais Vercel (/api/backend, /api/espace), en passant
 // le cap des réveils ratés de Render (offre gratuite, mise en veille après 15 min) :
-// - 503 renvoyé par Render lui-même (en-tête x-render-routing, ex. « hibernate-wake-error ») :
-//   la requête n'a pas atteint l'API — on la renvoie, quelle que soit la méthode ;
+// - 503 renvoyé par Render lui-même (en-tête x-render-routing, ex. « hibernate-wake-error »)
+//   ou 429 hors API (estReveilRender) : la requête n'a pas atteint l'API — on la renvoie,
+//   quelle que soit la méthode ;
 // - connexion coupée (« fetch failed ») : renvoyée seulement pour une lecture (GET/HEAD),
 //   car une écriture a pu être traitée avant la coupure.
 // Au-delà du budget, on rend la dernière réponse (ou l'erreur) au relais, qui la traduit
@@ -10,8 +11,14 @@
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const PAUSE_MS = 3000;
 
+// 429 pendant un réveil : Render/Cloudflare, jamais l'API — chez nous seul le login répond
+// 429, et toujours en JSON ({ detail: "Trop de tentatives…" }), qu'il faut laisser passer.
 export function estReveilRender(r: Response): boolean {
-  return r.status === 503 && r.headers.has("x-render-routing");
+  if (r.status === 503) return r.headers.has("x-render-routing");
+  if (r.status === 429) {
+    return r.headers.has("x-render-routing") || !(r.headers.get("content-type") ?? "").includes("application/json");
+  }
+  return false;
 }
 
 export async function fetchRender(
