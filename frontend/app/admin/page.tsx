@@ -167,8 +167,12 @@ export default function AdminPage() {
   // Lien « manque … » : ouvre l'écran d'affectation (remonté pour qu'il lise ses filtres)
   const [cleNavigation, setCleNavigation] = useState(0);
 
-  // Pastille « Créneaux à compléter » : recalculée à chaque changement d'écran
+  // Pastille « Créneaux à compléter » : recalculée au changement d'écran — au plus toutes les
+  // 30 s (moins de requêtes vers Render), sauf sur l'écran « Créneaux à compléter » lui-même
+  const dernierCalculUrgents = useRef(0);
   useEffect(() => {
+    if (section !== "publication" && Date.now() - dernierCalculUrgents.current < 30_000) return;
+    dernierCalculUrgents.current = Date.now();
     get<{ count: number }>("notifications/creneaux-urgents")
       .then((d) => setNbCreneauxUrgents(d.count))
       .catch(() => {});

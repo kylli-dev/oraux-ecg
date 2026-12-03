@@ -437,6 +437,11 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const FAST_ATTEMPTS = 3;
 const WAKE_WINDOW_MS = 2 * 60 * 1000;
 const LONG_RETRY_DELAY_MS = 5 * 60 * 1000;
+// 429 (Too Many Requests) : le pare-feu Cloudflare devant Render freine par moments les
+// requêtes relayées par Vercel (adresses partagées). La requête n'a pas atteint l'API :
+// on réessaie, en espaçant (2 s, 4 s, 8 s, 15 s + aléa pour ne pas repartir toutes ensemble).
+const ESSAIS_429 = 4;
+const delai429 = (n: number) => Math.min(2000 * 2 ** (n - 1), 15000) + Math.random() * 1000;
 
 function notifyBackendWaking() {
   if (typeof window !== "undefined") window.dispatchEvent(new Event("backend-waking"));
@@ -458,6 +463,7 @@ async function apiCall<T = unknown>(
   const isProd = process.env.NEXT_PUBLIC_ENV === "production";
   const debut = Date.now();
   let longRetryFait = false;
+  let essais429 = 0;
 
   for (let attempt = 1; ; attempt++) {
     const res = await fetch(`/api/backend/${path}`, {
@@ -466,6 +472,11 @@ async function apiCall<T = unknown>(
       body: body ? JSON.stringify(body) : undefined,
       cache: "no-store",
     });
+    if (res.status === 429 && essais429 < ESSAIS_429) {
+      essais429++;
+      await sleep(delai429(essais429));
+      continue;
+    }
     if (res.status === 204) { notifyBackendAwake(); return null as T; }
     const text = await res.text();
     let data: any;
@@ -490,6 +501,9 @@ async function apiCall<T = unknown>(
 
     if (!res.ok) {
       notifyBackendAwake();
+      if (res.status === 429) {
+        throw new Error("Le serveur reçoit trop de demandes en ce moment. Patientez une minute puis réessayez.");
+      }
       const detail = data.detail;
       const msg = Array.isArray(detail)
         ? detail.map((e: any) => `${e.loc?.slice(-1)[0] ?? ""}: ${e.msg}`).join(" | ")
