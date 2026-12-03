@@ -93,6 +93,8 @@ class EpreuveExaminateur(BaseModel):
     heure_debut: str
     heure_fin: str
     preparation_minutes: Optional[int]
+    # « ABSENT » : absence pointée par le surveillant ou saisie par le service des admissions
+    statut: str
     candidat_id: Optional[int]
     candidat_nom: Optional[str]
     candidat_prenom: Optional[str]
@@ -330,6 +332,7 @@ def _epreuves_examinateur(
             heure_debut=str(epreuve.heure_debut)[:5],
             heure_fin=str(epreuve.heure_fin)[:5],
             preparation_minutes=epreuve.preparation_minutes,
+            statut=epreuve.statut,
             candidat_id=candidat.id if candidat else None,
             candidat_nom=candidat.nom if candidat else None,
             candidat_prenom=candidat.prenom if candidat else None,
@@ -446,7 +449,7 @@ def exporter_planning_excel(
 
     headers = [
         "Date", "Matière", "Heure prépa", "Début passage", "Fin passage", "Candidat",
-        "Salle prépa", "Salle", "Sujet", "Rôle", "Note /20", "Statut note", "Commentaire", "⚠ Conflit établ.",
+        "Salle prépa", "Salle", "Sujet", "Rôle", "Présence", "Note /20", "Statut note", "Commentaire", "⚠ Conflit établ.",
     ]
     ws.append(headers)
     for cell in ws[1]:
@@ -464,6 +467,7 @@ def exporter_planning_excel(
             ep.salle_intitule or "",
             ep.planche_nom or "",
             l["role"],
+            "Absent" if ep.candidat_id and ep.statut == "ABSENT" else "",
             ep.note_valeur if ep.note_valeur is not None else "",
             ep.note_statut or "",
             ep.note_commentaire or "",
@@ -536,7 +540,7 @@ def exporter_planning_pdf(
         Paragraph(
             ("Journée du " + lignes[0]["date_longue"] if date and lignes else "Toutes les journées")
             + f" · {len(lignes)} épreuve{'s' if len(lignes) > 1 else ''}"
-            + f" · généré le {_dt.now().strftime('%d-%m-%Y à %H:%M')}",
+            + f" · généré le {_dt.now(tz=_PARIS).strftime('%d-%m-%Y à %H:%M')}",
             sous_st,
         ),
         Spacer(1, 6 * mm),
@@ -562,7 +566,10 @@ def exporter_planning_pdf(
                 l["heure_prep"] or "—",
                 f"{ep.heure_debut} – {ep.heure_fin}",
                 Paragraph(_xml_escape(ep.matiere), cell_st),
-                Paragraph(_xml_escape(l["candidat"]) if l["candidat"] else "<i>Aucun candidat</i>", cell_st),
+                Paragraph(
+                    (_xml_escape(l["candidat"]) + (" <b>(ABSENT)</b>" if ep.statut == "ABSENT" else ""))
+                    if l["candidat"] else "<i>Aucun candidat</i>", cell_st,
+                ),
                 ep.salle_preparation_intitule or "—",
                 ep.salle_intitule or "—",
                 Paragraph(_xml_escape(ep.planche_nom) if ep.planche_nom else "<i>Non affecté</i>", cell_st),
@@ -645,6 +652,12 @@ def noter(
         raise HTTPException(status_code=404, detail="Épreuve introuvable")
     if not epreuve.candidat_id:
         raise HTTPException(status_code=400, detail="Aucun candidat assigné à cette épreuve")
+    if epreuve.statut == "ABSENT":
+        raise HTTPException(
+            status_code=409,
+            detail="Ce candidat est marqué absent : il ne peut pas être noté. S'il s'est présenté, "
+                   "demandez au surveillant ou au service des admissions de corriger l'absence.",
+        )
     # Pas de note avant le début de l'épreuve (heure de Paris)
     dj = db.get(DemiJournee, epreuve.demi_journee_id)
     if dj is not None:
@@ -666,6 +679,13 @@ def noter(
     # Bloquer la modification si note déjà harmonisée ou publiée
     if note and note.statut in ("HARMONISE", "PUBLIE"):
         raise HTTPException(status_code=403, detail="Cette note est verrouillée (harmonisée ou publiée)")
+    # Note validée = définitive (comme à l'écran). Sans ce contrôle, une page pas à jour (autre
+    # membre du jury) changeait la note sans changer l'harmonisée, qui est celle publiée.
+    if note and note.statut == "VALIDE":
+        # Même note renvoyée (clic répété, réponse perdue) : déjà enregistrée, pas d'erreur
+        if note.valeur == body.valeur and (body.commentaire is None or body.commentaire == (note.commentaire or "")):
+            return NoterOut(note_id=note.id, valeur=note.valeur, statut=note.statut, commentaire=note.commentaire)
+        raise HTTPException(status_code=403, detail="Cette note a été validée : elle est définitive et ne peut plus être modifiée.")
 
     if note:
         note.valeur = body.valeur

@@ -21,6 +21,7 @@ type Epreuve = {
   heure_debut: string;
   heure_fin: string;
   preparation_minutes: number | null;
+  statut?: string; // « ABSENT » : absence pointée par le surveillant ou les admissions
   candidat_id: number | null;
   candidat_nom: string | null;
   candidat_prenom: string | null;
@@ -97,15 +98,17 @@ function heurePrepa(heure_debut: string, prep_min: number): string {
 }
 
 // ── Vue « Emploi du temps » (composant partagé : app/_espace/EmploiDuTemps.tsx) ──
-const TEINTES: Record<"anoter" | "brouillon" | "valide" | "libre", TeinteEdt> = {
+const TEINTES: Record<"anoter" | "brouillon" | "valide" | "absent" | "libre", TeinteEdt> = {
   anoter: { fond: "#FDF2F2", barre: RED },
   brouillon: { fond: "#F3F4F6", barre: "#4B5563" },
   valide: { fond: "#F0FDF4", barre: "#16A34A" },
+  absent: { fond: "#FFFBEB", barre: "#D97706" },
   libre: { fond: "#FFFFFF", barre: "#9CA3AF" },
 };
 
-function etatBloc(ep: Pick<Epreuve, "candidat_id" | "note_statut">): keyof typeof TEINTES {
+function etatBloc(ep: Pick<Epreuve, "candidat_id" | "note_statut" | "statut">): keyof typeof TEINTES {
   if (!ep.candidat_id) return "libre";
+  if (ep.statut === "ABSENT") return "absent";
   if (isLocked(ep.note_statut)) return "valide";
   if (ep.note_statut === "BROUILLON") return "brouillon";
   return "anoter";
@@ -115,6 +118,7 @@ const LEGENDE_EDT: LegendeEdt[] = [
   { label: "À noter", teinte: TEINTES.anoter },
   { label: "À vérifier", teinte: TEINTES.brouillon },
   { label: "Note validée", teinte: TEINTES.valide },
+  { label: "Absent", teinte: TEINTES.absent },
   { label: "Sans candidat", teinte: TEINTES.libre, libre: true },
 ];
 
@@ -132,6 +136,7 @@ function versCreneauEdt(ep: Epreuve): CreneauEdt {
     detail: ep.matiere,
     badge:
       etatBloc(ep) === "valide" ? { texte: "✓ Noté", couleur: "#166534", fond: "#DCFCE7" }
+      : etatBloc(ep) === "absent" ? { texte: "Absent", couleur: "#92400E", fond: "#FEF3C7" }
       : etatBloc(ep) === "brouillon" ? { texte: "À vérifier", couleur: "#374151", fond: "#E5E7EB" }
       : null,
     salle: ep.salle_intitule,
@@ -194,7 +199,7 @@ export function PlanningNotes({ mode }: { mode: ModeExaminateur }) {
   const [filterDate, setFilterDate] = useState("");
   const [searchCandidat, setSearchCandidat] = useState("");
   // Filtre par état de la note (page « notes » uniquement)
-  const [filtreNote, setFiltreNote] = useState<"" | "anoter" | "brouillon" | "valide">("");
+  const [filtreNote, setFiltreNote] = useState<"" | "anoter" | "brouillon" | "valide" | "absent">("");
   const vue = mode === "edt" ? "edt" : "liste";
   // Créneau mis en évidence après un clic dans l'emploi du temps
   const [surligne, setSurligne] = useState<number | null>(null);
@@ -364,8 +369,8 @@ export function PlanningNotes({ mode }: { mode: ModeExaminateur }) {
 
   const matieres = Object.keys(stats);
 
-  // Avancement de la saisie : notes validées (ou au-delà) parmi les créneaux ayant un candidat
-  const avecCandidat = epreuves.filter((e) => e.candidat_id);
+  // Avancement de la saisie : notes validées (ou au-delà) parmi les candidats à noter (hors absents)
+  const avecCandidat = epreuves.filter((e) => e.candidat_id && e.statut !== "ABSENT");
   const nbValidees = avecCandidat.filter((e) => isLocked(e.note_statut)).length;
   const pctValidees = avecCandidat.length ? Math.round((nbValidees / avecCandidat.length) * 100) : 0;
 
@@ -449,6 +454,7 @@ export function PlanningNotes({ mode }: { mode: ModeExaminateur }) {
                   ["anoter", "À noter"],
                   ["brouillon", "À vérifier"],
                   ["valide", "Validées"],
+                  ["absent", "Absents"],
                 ] as const).map(([v, label]) => {
                   const actif = filtreNote === v;
                   const n = v ? base.filter((e) => etatBloc(e) === v).length : base.length;
@@ -558,7 +564,10 @@ export function PlanningNotes({ mode }: { mode: ModeExaminateur }) {
                     const valid = raw === "" || isValidNote(raw);
                     const isDirty = raw !== "" || (comments[ep.id] ?? "") !== (ep.note_commentaire ?? "");
                     const isSaving = saving[ep.id];
-                    const statut = statutNote(ep.note_statut);
+                    const absent = etatBloc(ep) === "absent";
+                    const statut = absent
+                      ? { label: "Absent", cls: "bg-amber-50 border-amber-300 text-amber-900" }
+                      : statutNote(ep.note_statut);
 
                     return (
                       <div
@@ -581,7 +590,7 @@ export function PlanningNotes({ mode }: { mode: ModeExaminateur }) {
                           </div>
                           {ep.candidat_id && (
                             <span className={`flex items-center justify-center gap-1 text-center text-[11px] leading-tight font-semibold border rounded-lg px-1 py-1 ${statut.cls}`}>
-                              {locked && <Lock className="h-3 w-3 shrink-0" />}
+                              {locked && !absent && <Lock className="h-3 w-3 shrink-0" />}
                               {statut.label}
                             </span>
                           )}
@@ -658,8 +667,19 @@ export function PlanningNotes({ mode }: { mode: ModeExaminateur }) {
                             </div>
                           )}
 
+                          {/* Candidat absent : pas de note à saisir (même règle côté serveur) */}
+                          {absent && (
+                            <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5">
+                              <AlertTriangle className="h-4 w-4 shrink-0 text-amber-900" />
+                              <p className="text-sm text-gray-900">
+                                <strong>Candidat absent</strong> : aucune note à saisir. S&apos;il s&apos;est présenté, prévenez le
+                                surveillant ou le service des admissions.
+                              </p>
+                            </div>
+                          )}
+
                           {/* Page planning : état de la note et accès à la saisie */}
-                          {mode === "planning" && ep.candidat_id && (() => {
+                          {mode === "planning" && ep.candidat_id && !absent && (() => {
                             const etat = etatBloc(ep);
                             const note = ep.note_valeur !== null ? `${String(ep.note_valeur).replace(".", ",")} / 20` : null;
                             const v = {
@@ -687,7 +707,7 @@ export function PlanningNotes({ mode }: { mode: ModeExaminateur }) {
                                 style: undefined,
                                 icone: <Lock className="h-4 w-4" />,
                               },
-                            }[etat === "libre" ? "anoter" : etat];
+                            }[etat === "libre" || etat === "absent" ? "anoter" : etat];
                             // Épreuve pas encore commencée : pas d'accès à la saisie
                             if (avantEpreuve(ep) && !isLocked(ep.note_statut)) {
                               return (
@@ -716,7 +736,7 @@ export function PlanningNotes({ mode }: { mode: ModeExaminateur }) {
                           })()}
 
                           {/* Épreuve pas encore commencée : la saisie s'ouvrira à son heure de début */}
-                          {mode === "notes" && ep.candidat_id && !locked && avantEpreuve(ep) && (
+                          {mode === "notes" && ep.candidat_id && !absent && !locked && avantEpreuve(ep) && (
                             <div className="flex items-center gap-2 rounded-xl bg-gray-50 border border-gray-200 px-3 py-2.5">
                               <Clock className="h-4 w-4 shrink-0 text-gray-700" />
                               <p className="text-sm text-gray-900">
@@ -727,7 +747,7 @@ export function PlanningNotes({ mode }: { mode: ModeExaminateur }) {
                           )}
 
                           {/* Zone notation */}
-                          {mode === "notes" && ep.candidat_id && (locked || !avantEpreuve(ep)) && (
+                          {mode === "notes" && ep.candidat_id && !absent && (locked || !avantEpreuve(ep)) && (
                             <div className="rounded-xl bg-gray-50 border border-gray-100 p-3 space-y-2.5">
                               <div className="flex flex-wrap items-center gap-2">
                                 <label className="text-xs font-semibold uppercase tracking-wide text-gray-800">Note</label>

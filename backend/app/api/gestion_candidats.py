@@ -1296,6 +1296,9 @@ def admin_marquer_absent(candidat_id: int, epreuve_id: int, db: Session = Depend
         raise HTTPException(status_code=404, detail="Épreuve introuvable")
     if ep.candidat_id != candidat_id:
         raise HTTPException(status_code=403, detail="Cette épreuve n'appartient pas à ce candidat")
+    # Déjà absent (pointé entre-temps par le surveillant, clic répété) : rien à faire
+    if ep.statut == "ABSENT":
+        return {"epreuve_id": epreuve_id, "statut": "ABSENT"}
     if ep.statut != "ATTRIBUEE":
         raise HTTPException(status_code=400, detail=f"Statut actuel {ep.statut!r} — seule une épreuve ATTRIBUEE peut être marquée absente")
     ep.statut = "ABSENT"
@@ -1314,6 +1317,9 @@ def admin_annuler_absent(candidat_id: int, epreuve_id: int, db: Session = Depend
         raise HTTPException(status_code=404, detail="Épreuve introuvable")
     if ep.candidat_id != candidat_id:
         raise HTTPException(status_code=403, detail="Cette épreuve n'appartient pas à ce candidat")
+    # Absence déjà annulée (par le surveillant, clic répété) : rien à faire
+    if ep.statut == "ATTRIBUEE":
+        return {"epreuve_id": epreuve_id, "statut": "ATTRIBUEE"}
     if ep.statut != "ABSENT":
         raise HTTPException(status_code=400, detail=f"L'épreuve n'est pas en statut ABSENT (statut: {ep.statut!r})")
     ep.statut = "ATTRIBUEE"
