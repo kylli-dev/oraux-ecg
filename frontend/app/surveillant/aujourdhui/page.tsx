@@ -7,7 +7,7 @@
 // régulièrement pour suivre les changements de l'admin.
 
 import { API_ESPACE } from "../../_espace/api";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { CalendarCheck, CheckCircle, Clock, DoorOpen, Loader2, RefreshCw } from "lucide-react";
@@ -17,6 +17,7 @@ import { ContactsUtiles } from "../_contacts";
 
 const API = API_ESPACE;
 const RELECTURE_MS = 2 * 60_000;
+const ESSAI_RAPPROCHE_MS = 10_000;
 
 type Epreuve = {
   id: number;
@@ -73,20 +74,31 @@ export default function SurveillantAujourdhuiPage() {
   const [enCours, setEnCours] = useState<Set<number>>(new Set());
   const [maintenant, setMaintenant] = useState(() => new Date());
 
+  // Serveur momentanément indisponible (redémarrage de Render…) : nouvel essai automatique
+  // rapproché, sans attendre la relecture normale de 2 minutes
+  const nouvelEssai = useRef<ReturnType<typeof setTimeout> | null>(null);
   const charger = useCallback(async () => {
     const token = sessionStorage.getItem("surveillant_token");
     if (!token) { router.replace("/surveillant"); return; }
+    if (nouvelEssai.current) { clearTimeout(nouvelEssai.current); nouvelEssai.current = null; }
+    let serveurIndisponible = false;
     try {
       const r = await fetch(`${API}/surveillant/me/epreuves`, { headers: authHeaders() });
       if (r.status === 401) { sessionStorage.removeItem("surveillant_token"); router.replace("/surveillant"); return; }
+      serveurIndisponible = r.status === 429 || r.status >= 500;
       if (!r.ok) throw new Error();
       const data = await r.json();
       if (Array.isArray(data)) { setEpreuves(data); setErreur(""); }
     } catch {
-      setErreur("Impossible de charger vos créneaux. Vérifiez votre connexion puis réessayez.");
+      setErreur(serveurIndisponible
+        ? "Le serveur redémarre. Nouvel essai automatique dans quelques secondes…"
+        : "Impossible de charger vos créneaux. Vérifiez votre connexion ; nouvel essai automatique dans quelques secondes…");
       setEpreuves((e) => e ?? []);
+      nouvelEssai.current = setTimeout(() => { charger(); }, ESSAI_RAPPROCHE_MS);
     }
   }, [router]);
+
+  useEffect(() => () => { if (nouvelEssai.current) clearTimeout(nouvelEssai.current); }, []);
 
   useEffect(() => {
     charger();

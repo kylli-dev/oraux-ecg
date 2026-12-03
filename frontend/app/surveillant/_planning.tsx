@@ -5,7 +5,7 @@
 // (/surveillant/emploi-du-temps).
 
 import { API_ESPACE } from "../_espace/api";
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
 import {
   Loader2, Clock, Download, AlertTriangle, CheckCircle, CalendarDays, MapPin, Search,
@@ -154,9 +154,13 @@ export function PlanningSurveillant({ vue }: { vue: "liste" | "edt" }) {
   // on abandonne après 90 s avec un bouton « Réessayer », et une réponse en erreur
   // affiche un message au lieu de laisser la page tourner sans explication.
   const [lent, setLent] = useState(false);
+  // Serveur momentanément indisponible (redémarrage de Render…) : nouvel essai automatique
+  const nouvelEssai = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (nouvelEssai.current) clearTimeout(nouvelEssai.current); }, []);
   const load = useCallback(async () => {
     const token = sessionStorage.getItem("surveillant_token");
     if (!token) { router.replace("/surveillant"); return; }
+    if (nouvelEssai.current) { clearTimeout(nouvelEssai.current); nouvelEssai.current = null; }
     setLoading(true);
     setError("");
     setLent(false);
@@ -166,6 +170,10 @@ export function PlanningSurveillant({ vue }: { vue: "liste" | "edt" }) {
     try {
       const res = await fetch(`${API}/surveillant/me/epreuves`, { headers: authHeaders(), signal: controleur.signal });
       if (res.status === 401) { sessionStorage.removeItem("surveillant_token"); router.replace("/surveillant"); return; }
+      if (res.status === 429 || res.status >= 500) {
+        nouvelEssai.current = setTimeout(() => { load(); }, 10_000);
+        throw new Error("Le serveur redémarre. Nouvel essai automatique dans quelques secondes…");
+      }
       if (!res.ok) throw new Error(`Erreur serveur (${res.status}). Réessayez dans quelques instants.`);
       const data = await res.json();
       if (!Array.isArray(data)) throw new Error("Réponse inattendue du serveur.");
