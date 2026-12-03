@@ -269,10 +269,24 @@ def mes_epreuves(
     # Une seule requête (jointures externes) au lieu de 5 requêtes par épreuve : avec
     # une centaine de créneaux, l'ancienne boucle faisait ~500 allers-retours vers la
     # base et la page « Mon planning » mettait très longtemps à se charger.
+    # Colonnes seules, pas d'objets complets : charger 9 objets par créneau faisait
+    # grimper la mémoire de +150 Mo pour un surveillant affecté à beaucoup de créneaux, et
+    # Render coupait le serveur (« Ran out of memory », 512 Mo).
     SallePrep = aliased(Salle)
     Surv1, Surv2 = aliased(Surveillant), aliased(Surveillant)
     rows = (
-        db.query(Epreuve, DemiJournee, Candidat, Salle, SallePrep, Planche, Examinateur, Surv1, Surv2)
+        db.query(
+            Epreuve.id, Epreuve.matiere, Epreuve.heure_debut, Epreuve.heure_fin,
+            Epreuve.preparation_minutes, Epreuve.statut, Epreuve.presence_le,
+            Epreuve.incident, Epreuve.incident_le, Epreuve.surveillant_id,
+            DemiJournee.date.label("date"),
+            Candidat.id.label("candidat_id"), Candidat.nom.label("candidat_nom"), Candidat.prenom.label("candidat_prenom"),
+            Salle.intitule.label("salle"), SallePrep.intitule.label("salle_prep"),
+            Planche.nom.label("planche"),
+            Examinateur.nom.label("exam_nom"), Examinateur.prenom.label("exam_prenom"),
+            Surv1.id.label("s1_id"), Surv1.nom.label("s1_nom"), Surv1.prenom.label("s1_prenom"),
+            Surv2.id.label("s2_id"), Surv2.nom.label("s2_nom"), Surv2.prenom.label("s2_prenom"),
+        )
         .join(DemiJournee, Epreuve.demi_journee_id == DemiJournee.id)
         .outerjoin(Candidat, Epreuve.candidat_id == Candidat.id)
         .outerjoin(Salle, Epreuve.salle_id == Salle.id)
@@ -287,30 +301,31 @@ def mes_epreuves(
     )
 
     result = []
-    for ep, dj, candidat, salle, salle_prep, planche, exam, surv1, surv2 in rows:
-        second = ep.surveillant_id != s.id
-        binome = surv1 if second else surv2
+    for r in rows:
+        second = r.surveillant_id != s.id
+        # Binôme : l'autre surveillant du créneau
+        b_id, b_nom, b_prenom = (r.s1_id, r.s1_nom, r.s1_prenom) if second else (r.s2_id, r.s2_nom, r.s2_prenom)
         result.append(EpreuveSurveillant(
-            id=ep.id,
-            date=dj.date,
-            matiere=ep.matiere,
-            heure_debut=str(ep.heure_debut)[:5],
-            heure_fin=str(ep.heure_fin)[:5],
-            preparation_minutes=ep.preparation_minutes,
-            statut=ep.statut,
-            candidat_id=candidat.id if candidat else None,
-            candidat_nom=candidat.nom if candidat else None,
-            candidat_prenom=candidat.prenom if candidat else None,
-            salle_intitule=salle.intitule if salle else None,
-            salle_preparation_intitule=salle_prep.intitule if salle_prep else None,
-            planche_nom=planche.nom if planche else None,
-            examinateur_nom=exam.nom if exam else None,
-            examinateur_prenom=exam.prenom if exam else None,
-            presence_le=_iso_utc(ep.presence_le),
-            incident=ep.incident,
-            incident_le=_iso_utc(ep.incident_le),
+            id=r.id,
+            date=r.date,
+            matiere=r.matiere,
+            heure_debut=str(r.heure_debut)[:5],
+            heure_fin=str(r.heure_fin)[:5],
+            preparation_minutes=r.preparation_minutes,
+            statut=r.statut,
+            candidat_id=r.candidat_id,
+            candidat_nom=r.candidat_nom,
+            candidat_prenom=r.candidat_prenom,
+            salle_intitule=r.salle,
+            salle_preparation_intitule=r.salle_prep,
+            planche_nom=r.planche,
+            examinateur_nom=r.exam_nom,
+            examinateur_prenom=r.exam_prenom,
+            presence_le=_iso_utc(r.presence_le),
+            incident=r.incident,
+            incident_le=_iso_utc(r.incident_le),
             est_second_surveillant=second,
-            co_surveillant=f"{binome.prenom} {binome.nom}".strip() if binome and binome.id != s.id else None,
+            co_surveillant=f"{b_prenom} {b_nom}".strip() if b_id is not None and b_id != s.id else None,
         ))
     return result
 
@@ -343,8 +358,13 @@ class ChangementsOut(BaseModel):
 def _photo_affectations(s: Surveillant, db: Session) -> dict:
     """Ce qui compte pour le surveillant sur chacun de ses créneaux, par id d'épreuve."""
     SallePrep = aliased(Salle)
+    # Colonnes seules (voir mes_epreuves : objets complets = mémoire du serveur dépassée)
     rows = (
-        db.query(Epreuve, DemiJournee, Candidat, Salle, SallePrep)
+        db.query(
+            Epreuve.id, Epreuve.heure_debut, Epreuve.matiere, DemiJournee.date.label("date"),
+            Salle.intitule.label("salle"), SallePrep.intitule.label("prepa"),
+            Candidat.id.label("c_id"), Candidat.nom.label("c_nom"), Candidat.prenom.label("c_prenom"),
+        )
         .join(DemiJournee, Epreuve.demi_journee_id == DemiJournee.id)
         .outerjoin(Candidat, Epreuve.candidat_id == Candidat.id)
         .outerjoin(Salle, Epreuve.salle_id == Salle.id)
@@ -353,15 +373,15 @@ def _photo_affectations(s: Surveillant, db: Session) -> dict:
         .all()
     )
     return {
-        str(ep.id): {
-            "date": dj.date.isoformat(),
-            "heure": str(ep.heure_debut)[:5],
-            "matiere": ep.matiere,
-            "salle": salle.intitule if salle else None,
-            "prepa": salle_prep.intitule if salle_prep else None,
-            "candidat": f"{c.prenom} {c.nom}".strip() if c else None,
+        str(r.id): {
+            "date": r.date.isoformat(),
+            "heure": str(r.heure_debut)[:5],
+            "matiere": r.matiere,
+            "salle": r.salle,
+            "prepa": r.prepa,
+            "candidat": f"{r.c_prenom} {r.c_nom}".strip() if r.c_id is not None else None,
         }
-        for ep, dj, c, salle, salle_prep in rows
+        for r in rows
     }
 
 

@@ -36,4 +36,6 @@ class Surveillant(Base):
 
     # Ses créneaux tels qu'il les a vus la dernière fois (JSON) : sert au bandeau
     # « Votre planning a changé » quand un admin modifie une affectation après coup
-    affectations_vues: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    # deferred : lue seulement par les routes « changements » (elle peut peser lourd pour
+    # un surveillant affecté à beaucoup de créneaux), pas à chaque requête authentifiée
+    affectations_vues: Mapped[Optional[str]] = mapped_column(Text, nullable=True, deferred=True)
