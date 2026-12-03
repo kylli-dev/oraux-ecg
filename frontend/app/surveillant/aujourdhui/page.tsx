@@ -99,7 +99,8 @@ export default function SurveillantAujourdhuiPage() {
     setEnCours((s) => new Set(s).add(e.id));
     try {
       const message = await pointer(e, cible);
-      if (message) { setErreur(message); return; }
+      // Erreur : on recharge quand même, l'écran a pu ne plus refléter ce qui est enregistré
+      if (message) { await charger(); setErreur(message); return; }
       setErreur("");
       await charger();
     } finally {

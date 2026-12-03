@@ -193,7 +193,8 @@ export function PlanningSurveillant({ vue }: { vue: "liste" | "edt" }) {
     setToggling((s) => new Set(s).add(ep.id));
     try {
       const erreur = await pointer(ep, cible);
-      if (erreur) { setError(erreur); return; }
+      // Erreur : on recharge quand même, l'écran a pu ne plus refléter ce qui est enregistré
+      if (erreur) { await load(); setError(erreur); return; }
       await load();
     } finally { setToggling((s) => { const n = new Set(s); n.delete(ep.id); return n; }); }
   }

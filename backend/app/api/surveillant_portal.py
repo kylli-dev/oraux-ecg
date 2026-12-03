@@ -435,6 +435,10 @@ def marquer_absent(
         raise HTTPException(status_code=404, detail="Épreuve introuvable")
     if not ep.candidat_id:
         raise HTTPException(status_code=400, detail="Aucun candidat assigné")
+    # Déjà absent (clic répété, ou réponse perdue lors d'une coupure alors que l'absence
+    # était enregistrée) : rien à faire, pas d'erreur
+    if ep.statut == "ABSENT":
+        return
     if ep.statut != "ATTRIBUEE":
         raise HTTPException(status_code=400, detail=f"Statut actuel : {ep.statut}")
     ep.statut = "ABSENT"
@@ -451,8 +455,9 @@ def annuler_absent(
     ep = db.get(Epreuve, epreuve_id)
     if not _lui_est_affectee(ep, s):
         raise HTTPException(status_code=404, detail="Épreuve introuvable")
+    # Pas (ou plus) absent : déjà annulé, rien à faire
     if ep.statut != "ABSENT":
-        raise HTTPException(status_code=400, detail="L'épreuve n'est pas marquée absente")
+        return
     ep.statut = "ATTRIBUEE"
     db.commit()
 
