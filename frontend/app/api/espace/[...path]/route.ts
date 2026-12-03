@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { estReveilRender, fetchRender } from "../../_render";
 
 // Relais des espaces candidat, examinateur et surveillant vers l'API Render.
 //
@@ -61,17 +62,20 @@ async function relayer(req: NextRequest, { params }: { params: Promise<{ path: s
     if (corps === "") corps = undefined;
   }
 
-  const controleur = new AbortController();
-  const minuteur = setTimeout(() => controleur.abort(), DELAI_MS);
   try {
-    const r = await fetch(url, {
-      method: req.method,
-      headers: entetes,
-      body: corps,
-      cache: "no-store",
-      signal: controleur.signal,
-    });
+    // Réveil raté de Render ou coupure sur une lecture : renvoyé jusqu'à DELAI_MS (_render.ts)
+    const r = await fetchRender(
+      url,
+      { method: req.method, headers: entetes, body: corps, cache: "no-store" },
+      { budgetMs: DELAI_MS, essaiMs: DELAI_MS },
+    );
     if (r.status === 204) return new NextResponse(null, { status: 204 });
+    if (estReveilRender(r)) {
+      return NextResponse.json(
+        { detail: "Le serveur redémarre, veuillez réessayer dans quelques instants.", code: "backend_waking_up" },
+        { status: 503 },
+      );
+    }
     const ct = r.headers.get("content-type") ?? "application/json";
     const contenu = estBinaire(ct) ? await r.arrayBuffer() : await r.text();
     const sortie: Record<string, string> = { "Content-Type": ct, "Cache-Control": "no-store" };
@@ -86,8 +90,6 @@ async function relayer(req: NextRequest, { params }: { params: Promise<{ path: s
       );
     }
     return NextResponse.json({ detail: "Serveur injoignable, réessayez dans quelques instants." }, { status: 502 });
-  } finally {
-    clearTimeout(minuteur);
   }
 }
 

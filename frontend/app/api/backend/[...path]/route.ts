@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { jwtVerify } from "jose";
+import { estReveilRender, fetchRender } from "../../_render";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -19,15 +20,14 @@ const KEY  = process.env.ADMIN_API_KEY ?? "";
 const BACKEND_TIMEOUT_MS = 8000;
 const BACKEND_TIMEOUT_ECRITURE_MS = 55000;
 
+// Réveil raté de Render (503 « hibernate-wake-error ») ou connexion coupée sur une lecture :
+// renvoyé dans le même délai (app/api/_render.ts) ; s'il persiste, réponse « le serveur
+// redémarre » (503 backend_waking_up) que le client admin réessaie lui-même.
 async function fetchBackend(url: string, init: RequestInit): Promise<Response> {
-  const controller = new AbortController();
   const delai = !init.method || init.method === "GET" ? BACKEND_TIMEOUT_MS : BACKEND_TIMEOUT_ECRITURE_MS;
-  const timer = setTimeout(() => controller.abort(), delai);
-  try {
-    return await fetch(url, { ...init, signal: controller.signal });
-  } finally {
-    clearTimeout(timer);
-  }
+  const r = await fetchRender(url, init, { budgetMs: delai, essaiMs: delai });
+  if (estReveilRender(r)) throw Object.assign(new Error("Réveil de Render"), { name: "AbortError" });
+  return r;
 }
 
 // Toute requête vers l'API admin doit venir d'un admin connecté (cookie de session valide).
