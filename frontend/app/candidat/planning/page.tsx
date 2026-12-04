@@ -2,8 +2,9 @@
 
 import { API_ESPACE } from "../../_espace/api";
 import { useState, useEffect, useCallback } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Loader2, CalendarDays, CalendarClock, CheckCircle2, Clock, AlertTriangle, MapPin } from "lucide-react";
+import { Loader2, CalendarDays, CalendarClock, CheckCircle2, Clock, AlertTriangle, MapPin, ListChecks } from "lucide-react";
 import { RED, PageLoader, PageHeader, Alert } from "../_ui";
 import { lireMe } from "../../_espace/ui";
 
@@ -368,6 +369,24 @@ export default function CandidatPlanningPage() {
               </option>
             ))}
           </select>
+        </div>
+      )}
+
+      {/* Lien vers la liste d'attente, réservée aux candidats non inscrits. Placé avant les
+          créneaux pour rester visible quand la liste est longue. */}
+      {!inscription && (
+        <div className="flex items-start gap-3 mb-5 bg-white rounded-2xl border border-black/5 shadow-sm px-4 py-3">
+          <ListChecks className="h-4 w-4 mt-0.5 shrink-0" style={{ color: RED }} />
+          <p className="text-sm text-gray-900">
+            Vous n&apos;avez pas trouvé de créneau ?{" "}
+            <Link
+              href="/candidat/liste-attente"
+              className="font-semibold underline underline-offset-2 hover:opacity-80"
+              style={{ color: RED }}
+            >
+              Inscrivez-vous sur la liste d&apos;attente
+            </Link>
+          </p>
         </div>
       )}
 
