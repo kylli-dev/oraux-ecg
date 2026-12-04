@@ -1,7 +1,7 @@
 """
 Fermeture d'un planning (statut CLOS), manuelle ou automatique.
 
-Fermeture automatique : Planning.delai_fermeture_jours (champ « Délai de fermeture » de la
+Fermeture automatique : Planning.delai_fermeture_jours (champ « Fermeture automatique » de la
 fenêtre Modifier le planning). Le planning passe de OUVERT à CLOS le jour
 date_fin + délai (heure de Paris). Le passage est fait à la lecture (liste des plannings
 côté admin) ; le portail candidat, lui, se fie à `planning_clos`, qui tient compte de
@@ -50,6 +50,6 @@ def appliquer_fermeture_auto(db: Session, plannings: list[Planning]) -> None:
 def message_reouverture_impossible(p: Planning) -> str:
     return (
         f"Le planning s'est fermé automatiquement le {p.date_fermeture_auto.strftime('%d/%m/%Y')} "
-        "(délai de fermeture après la date de fin). Pour le rouvrir, augmentez ou videz "
-        "le délai de fermeture dans « Modifier le planning »."
+        "(réglage « Fermeture automatique »). Pour le rouvrir, augmentez ou videz "
+        "ce nombre de jours dans « Modifier le planning »."
     )

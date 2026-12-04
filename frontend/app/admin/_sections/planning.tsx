@@ -415,7 +415,7 @@ function EditPlanningForm({
 }
 
 // ── Réglages communs aux fenêtres « Créer » et « Modifier le planning » ──
-// (délai de fermeture, ouverture des créneaux aux candidats, paramètres) : un seul
+// (fermeture automatique, ouverture des créneaux aux candidats, paramètres) : un seul
 // composant pour que les deux fenêtres proposent toujours les mêmes options.
 type ReglagesPlanning = {
   delai_fermeture_jours: string; // saisie texte : "" = pas de fermeture automatique
@@ -455,7 +455,7 @@ function ChampsReglagesPlanning({ valeurs, dateFin, onChange }: {
   }
   return (
     <>
-      <Field label="Délai de fermeture après la date de fin (jours)">
+      <Field label="Fermeture automatique (jours après la fin)">
         <Input
           type="number"
           min={1}
