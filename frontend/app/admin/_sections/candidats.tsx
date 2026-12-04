@@ -1021,6 +1021,8 @@ function CandidatGestionDrawer({
       );
       const grouped: Record<string, { id: number; heure_debut: string; heure_fin: string; statut: string; preparation_minutes?: number | null }[]> = {};
       for (const ep of eps) {
+        // Matière de l'autre profil (HGG pour un ESH) : jamais à choisir, elle bloquait « Inscrire »
+        if (ep.matiere.toUpperCase() === matiereExclue) continue;
         if (!grouped[ep.matiere]) grouped[ep.matiere] = [];
         grouped[ep.matiere].push({ id: ep.id, heure_debut: ep.heure_debut, heure_fin: ep.heure_fin, statut: ep.statut, preparation_minutes: ep.preparation_minutes });
       }

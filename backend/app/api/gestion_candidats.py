@@ -478,7 +478,12 @@ def _triplets_depuis_groupes(groupes: list, date, seen_global: set, inclure_inco
     """
     result = []
     for groupe in groupes:
-        assigned = choisir_epreuves(groupe, ("LIBRE", "PRERESERVEE"))
+        assigned = None
+        if not inclure_incomplets:
+            # Écrans d'inscription : avec des salles en parallèle, un triplet entièrement libre
+            # (sinon entièrement préréservé) plutôt qu'un mélange des deux
+            assigned = choisir_epreuves(groupe, ("LIBRE",)) or choisir_epreuves(groupe, ("PRERESERVEE",))
+        assigned = assigned or choisir_epreuves(groupe, ("LIBRE", "PRERESERVEE"))
         if not assigned:
             if inclure_incomplets:
                 incomplet = _triplet_incomplet(groupe, date)
@@ -734,6 +739,39 @@ def _partition_par_profil(all_epreuves: list) -> tuple:
     return esh_groupe, hgg_groupe
 
 
+def _triplets_inscription(all_epreuves: list, date, seen_global: set) -> list:
+    """
+    Triplets proposés à l'inscription par l'admin, sur une journée sans matrice : ceux que
+    admin_inscrire accepte pour chaque profil, quelle que soit la salle en parallèle.
+
+    Ne pas passer par _partition_par_profil ici : elle réserve la 1re salle de Maths/Anglais
+    à la vue ESH et la 2e à la vue HGG, alors que les inscriptions prennent la première salle
+    libre. Un candidat HGG placé dans la 1re salle faisait donc disparaître le créneau des
+    candidats ESH (plus de bouton « Inscrire », ex. après une désinscription) alors que la
+    2e salle était libre.
+    """
+    matieres = {e.matiere.upper() for e in all_epreuves}
+    profils = [p for p in ("ESH", "HGG") if p in matieres] or [""]
+    result = []
+    for profil in profils:
+        exclue = _PROFIL_EXCLUSION_ADMIN.get(profil)
+        proposes = _triplets_depuis_groupes(
+            groupes_pour_profil(all_epreuves, profil, exclue, ecart_historique=True), date, seen_global
+        )
+        # Le portail candidat compose ses triplets avec un autre écart entre les passages : un
+        # créneau pris sur le portail puis libéré peut ne former un triplet que de cette façon.
+        # Ajouté seulement aux heures de départ sans autre proposition.
+        heures = {t.heure_debut for t in proposes}
+        proposes += [
+            t for t in _triplets_depuis_groupes(
+                groupes_pour_profil(all_epreuves, profil, exclue), date, set(seen_global)
+            )
+            if t.type_slot == "LIBRE" and t.heure_debut not in heures
+        ]
+        result.extend(proposes)
+    return result
+
+
 @router.get("/{planning_id}/triplets", response_model=List[TripletOut])
 def get_triplets_admin(planning_id: int, tous: bool = False, db: Session = Depends(get_db)):
     """
@@ -792,6 +830,8 @@ def get_triplets_admin(planning_id: int, tous: bool = False, db: Session = Depen
                 else:
                     groupes.append(g)
             result.extend(_triplets_depuis_groupes(groupes, date, seen_global, inclure_incomplets=tous))
+        elif not tous:
+            result.extend(_triplets_inscription(all_epreuves_raw, date, seen_global))
         elif has_esh and has_hgg:
             # Générer deux groupes séparés : un pour les candidats ESH, un pour HGG — en
             # répartissant les salles parallèles des matières communes entre les deux
