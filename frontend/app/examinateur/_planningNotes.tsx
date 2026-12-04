@@ -180,7 +180,7 @@ function StatsBloc({ label, data, accent }: { label: string; data: StatsMatiere;
 //  - « notes » (/examinateur/notes) : saisie et validation des notes, avancement, statistiques.
 export type ModeExaminateur = "planning" | "edt" | "notes";
 
-// Boutons « Enregistrer pour vérification » et « Valider définitivement » : même style
+// Boutons « Enregistrer provisoirement » et « Valider définitivement » : même style
 // neutre, ce sont deux actions également valables (pas des étapes)
 const BOUTON_NOTE =
   "text-sm px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-gray-900 font-semibold hover:bg-gray-50 transition disabled:opacity-40 flex items-center gap-1.5";
@@ -804,7 +804,7 @@ export function PlanningNotes({ mode }: { mode: ModeExaminateur }) {
                                       className={BOUTON_NOTE}
                                     >
                                       {isSaving === "save" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <PenLine className="h-3.5 w-3.5" />}
-                                      Enregistrer pour vérification
+                                      Enregistrer provisoirement
                                     </button>
                                     {/* Validation : la note devient définitive (possible directement) */}
                                     <button
@@ -817,7 +817,7 @@ export function PlanningNotes({ mode }: { mode: ModeExaminateur }) {
                                     </button>
                                   </div>
                                   <p className="text-xs text-gray-800">
-                                    <strong>Vérification :</strong> la note est enregistrée et reste modifiable.{" "}
+                                    <strong>Enregistrement provisoire :</strong> la note est enregistrée et reste modifiable.{" "}
                                     <strong>Validation :</strong> la note est définitive et ne peut plus être modifiée.
                                   </p>
                                 </div>
