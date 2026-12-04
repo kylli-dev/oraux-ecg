@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
-from sqlalchemy.orm import Session, aliased
+from sqlalchemy.orm import Session
 
 from app.core.admin_guard import require_admin
 from app.db.deps import get_db
@@ -56,23 +56,25 @@ class ContexteRecherche(BaseModel):
 
 @router.get("/contexte", response_model=ContexteRecherche)
 def contexte(db: Session = Depends(get_db)):
-    ex1, ex2 = aliased(Examinateur), aliased(Examinateur)
-    rows = (
-        db.query(Epreuve, DemiJournee.date, ex1, ex2)
+    # Colonnes utiles et épreuves avec candidat seulement ; examinateurs lus une fois chacun
+    # (les répéter sur chaque épreuve coûtait près de 1 Mo de bande passante par ouverture)
+    exs_par_id = {x.id: x for x in db.query(Examinateur.id, Examinateur.nom, Examinateur.prenom).all()}
+    rows = [
+        (e, e.date, exs_par_id.get(e.examinateur_id), exs_par_id.get(e.examinateur2_id))
+        for e in db.query(
+            Epreuve.candidat_id, Epreuve.matiere, Epreuve.heure_debut,
+            Epreuve.examinateur_id, Epreuve.examinateur2_id, DemiJournee.date,
+        )
         .join(DemiJournee, Epreuve.demi_journee_id == DemiJournee.id)
-        .outerjoin(ex1, Epreuve.examinateur_id == ex1.id)
-        .outerjoin(ex2, Epreuve.examinateur2_id == ex2.id)
-        .filter(Epreuve.statut.notin_(["ANNULEE"]))
+        .filter(Epreuve.statut.notin_(["ANNULEE"]), Epreuve.candidat_id.isnot(None))
         .all()
-    )
+    ]
 
     # Candidat → épreuves (son jour d'oral = la date la plus proche de ses épreuves)
     par_candidat: Dict[int, list] = defaultdict(list)
     # Examinateur → date → candidats
     par_examinateur: Dict[int, Dict[Date, set]] = defaultdict(lambda: defaultdict(set))
     for e, jour, a, b in rows:
-        if e.candidat_id is None:
-            continue
         par_candidat[e.candidat_id].append((jour, e, a, b))
         for x in (a, b):
             if x is not None:

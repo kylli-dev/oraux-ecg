@@ -358,6 +358,7 @@ def voir_planche(
     """Retourne le PDF de la planche assignée à une épreuve de l'examinateur."""
     import io
     from fastapi.responses import StreamingResponse
+    from app.services.pdf_planches import lire_pdf
     epreuve = db.get(Epreuve, epreuve_id)
     if not epreuve or (epreuve.examinateur_id != ex.id and epreuve.examinateur2_id != ex.id):
         raise HTTPException(status_code=404, detail="Épreuve introuvable")
@@ -367,10 +368,11 @@ def voir_planche(
     if not epreuve.planche_id:
         raise HTTPException(status_code=404, detail="Aucun sujet assigné à cette épreuve")
     planche = db.get(Planche, epreuve.planche_id)
-    if not planche or not planche.fichier_data:
+    data = lire_pdf(db, planche) if planche else None
+    if not data:
         raise HTTPException(status_code=404, detail="Fichier introuvable")
     return StreamingResponse(
-        io.BytesIO(planche.fichier_data),
+        io.BytesIO(data),
         media_type="application/pdf",
         headers={"Content-Disposition": content_disposition(f"{planche.nom}.pdf", inline=True)},
     )

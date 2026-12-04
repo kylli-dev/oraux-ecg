@@ -23,6 +23,7 @@ from app.models.examinateur import Examinateur
 from app.models.matiere import Matiere
 from app.models.planche import Planche
 from app.models.planche_historique import PlancheHistorique
+from app.services.pdf_planches import lire_pdf, oublier_pdf
 from app.services.planche_historique import journaliser_planche
 from app.core.telechargement import content_disposition
 
@@ -118,11 +119,12 @@ def _planche_out(p: Planche, db: Session) -> PlancheOut:
     )
 
 
-def _get_pdf_bytes(p: Planche) -> bytes:
-    """Retourne les bytes du PDF depuis la colonne BYTEA."""
-    if not p.fichier_data:
+def _get_pdf_bytes(db: Session, p: Planche) -> bytes:
+    """Retourne les bytes du PDF (copie disque, sinon colonne BYTEA)."""
+    data = lire_pdf(db, p)
+    if not data:
         raise HTTPException(status_code=404, detail="Fichier introuvable (non stocké en base)")
-    return p.fichier_data
+    return data
 
 
 # ── Routes ───────────────────────────────────────────────────────────────────
@@ -217,6 +219,7 @@ def delete_planche(planche_id: int, db: Session = Depends(get_db)):
         ep.planche_id = None
     db.flush()
     db.delete(p)
+    oublier_pdf(p)
     db.commit()
 
 
@@ -226,7 +229,7 @@ def download_planche(planche_id: int, db: Session = Depends(get_db)):
     p = db.get(Planche, planche_id)
     if not p:
         raise HTTPException(status_code=404, detail="Planche introuvable")
-    data = _get_pdf_bytes(p)
+    data = _get_pdf_bytes(db, p)
     return StreamingResponse(
         io.BytesIO(data),
         media_type="application/pdf",
@@ -288,7 +291,7 @@ def download_cartouche(epreuve_id: int, db: Session = Depends(get_db)):
     if not dj:
         raise HTTPException(status_code=400, detail="Demi-journée introuvable")
 
-    original_bytes = _get_pdf_bytes(planche)
+    original_bytes = _get_pdf_bytes(db, planche)
 
     examinateur_nom, examinateur2_nom = _noms_examinateurs(ep, planche, db)
 
@@ -371,7 +374,8 @@ def batch_cartouche(body: BatchCartoucheIn, db: Session = Depends(get_db)):
                 errors.append(f"Épreuve {epreuve_id}: données incomplètes, ignorée")
                 continue
 
-            if not planche.fichier_data:
+            original = lire_pdf(db, planche)
+            if not original:
                 errors.append(f"Épreuve {epreuve_id}: fichier PDF non disponible, ignorée")
                 continue
 
@@ -390,7 +394,7 @@ def batch_cartouche(body: BatchCartoucheIn, db: Session = Depends(get_db)):
 
             try:
                 pdf_bytes = generate_planche_with_cartouche(
-                    original_pdf_bytes=planche.fichier_data,
+                    original_pdf_bytes=original,
                     candidat_nom=candidat.nom,
                     candidat_prenom=candidat.prenom or "",
                     matiere=matiere_label or "—",
@@ -409,10 +413,6 @@ def batch_cartouche(body: BatchCartoucheIn, db: Session = Depends(get_db)):
                 count += 1
             except Exception as e:
                 errors.append(f"Épreuve {epreuve_id}: erreur de génération — {e}")
-            finally:
-                # Libère le PDF d'origine : relu en base s'il resert, au lieu de garder
-                # en mémoire tous les sujets du lot jusqu'à la fin
-                db.expire(planche, ["fichier_data"])
 
     db.commit()  # lignes « IMPRIMEE » du journal
     if count == 0:

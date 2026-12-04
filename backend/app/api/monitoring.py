@@ -2,6 +2,7 @@
 Onglet Monitoring (super-administrateurs) : qui est en ligne, fréquentation par heure,
 journal des actions. Données écrites par services/monitoring.py.
 """
+import time
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from typing import List, Optional
@@ -144,12 +145,21 @@ class FrequentationOut(BaseModel):
     conservation_jours: int
 
 
+# L'écran se relit toutes les 30 s, mais ce calcul lit tout le journal de la période : refait
+# au plus toutes les 10 min (bande passante de la base). {jours: (instant, résultat)}
+DUREE_FREQUENTATION = 10 * 60
+_frequentation: dict = {}
+
+
 @router.get("/frequentation", response_model=FrequentationOut)
 def frequentation(jours: int = Query(14, ge=1, le=JOURS_CONSERVATION), db: Session = Depends(get_db)):
     """
     Nombre de personnes différentes actives par heure (heure de Paris), en moyenne par jour de
     la semaine sur la période : sert à choisir un moment calme pour déployer.
     """
+    garde = _frequentation.get(jours)
+    if garde and time.monotonic() - garde[0] < DUREE_FREQUENTATION:
+        return garde[1]
     debut = maintenant_utc() - timedelta(days=jours)
     lignes = (
         db.query(AuditLog.created_at, AuditLog.acteur_type, AuditLog.acteur_id, AuditLog.acteur_nom)
@@ -173,4 +183,6 @@ def frequentation(jours: int = Query(14, ge=1, le=JOURS_CONSERVATION), db: Sessi
         total[d.weekday()][h] += len(acteurs)
         maximum[d.weekday()][h] = max(maximum[d.weekday()][h], len(acteurs))
     moyenne = [[round(total[j][h] / occurrences[j], 1) if occurrences[j] else 0.0 for h in range(24)] for j in range(7)]
-    return FrequentationOut(jours=jours, moyenne=moyenne, maximum=maximum, conservation_jours=JOURS_CONSERVATION)
+    resultat = FrequentationOut(jours=jours, moyenne=moyenne, maximum=maximum, conservation_jours=JOURS_CONSERVATION)
+    _frequentation[jours] = (time.monotonic(), resultat)
+    return resultat

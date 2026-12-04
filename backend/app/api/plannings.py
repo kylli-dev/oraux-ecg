@@ -205,14 +205,20 @@ def list_epreuves_planning(
 ):
     """Retourne toutes les épreuves d'un planning avec leur date et examinateur."""
     from app.models.examinateur import Examinateur as ExaminateurModel
+    # Demi-journées lues une fois chacune, pas répétées sur chaque épreuve (bande passante)
+    djs = {d.id: d for d in db.query(DemiJournee).filter(DemiJournee.planning_id == planning_id).all()}
     q = (
-        db.query(Epreuve, DemiJournee)
+        db.query(Epreuve)
         .join(DemiJournee, Epreuve.demi_journee_id == DemiJournee.id)
         .filter(DemiJournee.planning_id == planning_id)
     )
     if examinateur_id is not None:
         q = q.filter(Epreuve.examinateur_id == examinateur_id)
-    rows = q.order_by(DemiJournee.date, Epreuve.heure_debut).all()
+    rows = [
+        (e, djs[e.demi_journee_id])
+        for e in q.order_by(DemiJournee.date, Epreuve.heure_debut).all()
+        if e.demi_journee_id in djs
+    ]
 
     # Batch fetch — une requête par entité au lieu de N×7 requêtes individuelles
     from app.models.salle import Salle as SalleModel
