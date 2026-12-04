@@ -61,14 +61,15 @@ function isLocked(statut: string | null) {
   return ["VALIDE", "HARMONISE", "PUBLIE"].includes(statut ?? "");
 }
 
-// Pastille d'état de la note, affichée en haut à droite de chaque créneau
+// Pastille d'état de la note : à noter = jaune, provisoire = orange, validée = vert (mêmes
+// couleurs dans l'emploi du temps, voir TEINTES) ; absent = gris
 function statutNote(statut: string | null): { label: string; cls: string } {
   switch (statut) {
-    case "VALIDE": return { label: "Note validée", cls: "bg-green-50 border-green-200 text-green-800" };
-    case "HARMONISE": return { label: "Note harmonisée", cls: "bg-green-50 border-green-200 text-green-800" };
-    case "PUBLIE": return { label: "Note publiée", cls: "bg-green-50 border-green-200 text-green-800" };
-    case "BROUILLON": return { label: "À vérifier", cls: "bg-gray-100 border-gray-300 text-gray-800" };
-    default: return { label: "À noter", cls: "bg-amber-50 border-amber-200 text-amber-900" };
+    case "VALIDE": return { label: "Note validée", cls: "bg-green-100 border-green-400 text-green-900" };
+    case "HARMONISE": return { label: "Note harmonisée", cls: "bg-green-100 border-green-400 text-green-900" };
+    case "PUBLIE": return { label: "Note publiée", cls: "bg-green-100 border-green-400 text-green-900" };
+    case "BROUILLON": return { label: "Provisoire", cls: "bg-orange-100 border-orange-400 text-orange-900" };
+    default: return { label: "À noter", cls: "bg-yellow-100 border-yellow-400 text-yellow-900" };
   }
 }
 
@@ -99,10 +100,10 @@ function heurePrepa(heure_debut: string, prep_min: number): string {
 
 // ── Vue « Emploi du temps » (composant partagé : app/_espace/EmploiDuTemps.tsx) ──
 const TEINTES: Record<"anoter" | "brouillon" | "valide" | "absent" | "libre", TeinteEdt> = {
-  anoter: { fond: "#FDF2F2", barre: RED },
-  brouillon: { fond: "#F3F4F6", barre: "#4B5563" },
+  anoter: { fond: "#FEFCE8", barre: "#EAB308" },
+  brouillon: { fond: "#FFEDD5", barre: "#EA580C" },
   valide: { fond: "#F0FDF4", barre: "#16A34A" },
-  absent: { fond: "#FFFBEB", barre: "#D97706" },
+  absent: { fond: "#F3F4F6", barre: "#4B5563" },
   libre: { fond: "#FFFFFF", barre: "#9CA3AF" },
 };
 
@@ -116,7 +117,7 @@ function etatBloc(ep: Pick<Epreuve, "candidat_id" | "note_statut" | "statut">): 
 
 const LEGENDE_EDT: LegendeEdt[] = [
   { label: "À noter", teinte: TEINTES.anoter },
-  { label: "À vérifier", teinte: TEINTES.brouillon },
+  { label: "Provisoire", teinte: TEINTES.brouillon },
   { label: "Note validée", teinte: TEINTES.valide },
   { label: "Absent", teinte: TEINTES.absent },
   { label: "Sans candidat", teinte: TEINTES.libre, libre: true },
@@ -136,8 +137,8 @@ function versCreneauEdt(ep: Epreuve): CreneauEdt {
     detail: ep.matiere,
     badge:
       etatBloc(ep) === "valide" ? { texte: "✓ Noté", couleur: "#166534", fond: "#DCFCE7" }
-      : etatBloc(ep) === "absent" ? { texte: "Absent", couleur: "#92400E", fond: "#FEF3C7" }
-      : etatBloc(ep) === "brouillon" ? { texte: "À vérifier", couleur: "#374151", fond: "#E5E7EB" }
+      : etatBloc(ep) === "absent" ? { texte: "Absent", couleur: "#374151", fond: "#E5E7EB" }
+      : etatBloc(ep) === "brouillon" ? { texte: "Provisoire", couleur: "#7C2D12", fond: "#FED7AA" }
       : null,
     salle: ep.salle_intitule,
     libre: !ep.candidat_id,
@@ -452,7 +453,7 @@ export function PlanningNotes({ mode }: { mode: ModeExaminateur }) {
                 {([
                   ["", "Toutes"],
                   ["anoter", "À noter"],
-                  ["brouillon", "À vérifier"],
+                  ["brouillon", "Provisoires"],
                   ["valide", "Validées"],
                   ["absent", "Absents"],
                 ] as const).map(([v, label]) => {
@@ -566,7 +567,7 @@ export function PlanningNotes({ mode }: { mode: ModeExaminateur }) {
                     const isSaving = saving[ep.id];
                     const absent = etatBloc(ep) === "absent";
                     const statut = absent
-                      ? { label: "Absent", cls: "bg-amber-50 border-amber-300 text-amber-900" }
+                      ? { label: "Absent", cls: "bg-gray-100 border-gray-300 text-gray-900" }
                       : statutNote(ep.note_statut);
 
                     return (
@@ -669,8 +670,8 @@ export function PlanningNotes({ mode }: { mode: ModeExaminateur }) {
 
                           {/* Candidat absent : pas de note à saisir (même règle côté serveur) */}
                           {absent && (
-                            <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5">
-                              <AlertTriangle className="h-4 w-4 shrink-0 text-amber-900" />
+                            <div className="flex items-center gap-2 rounded-xl border border-gray-300 bg-gray-100 px-3 py-2.5">
+                              <AlertTriangle className="h-4 w-4 shrink-0 text-gray-900" />
                               <p className="text-sm text-gray-900">
                                 <strong>Candidat absent</strong> : aucune note à saisir. S&apos;il s&apos;est présenté, prévenez le
                                 surveillant ou le service des admissions.
@@ -684,7 +685,7 @@ export function PlanningNotes({ mode }: { mode: ModeExaminateur }) {
                             const note = ep.note_valeur !== null ? `${String(ep.note_valeur).replace(".", ",")} / 20` : null;
                             const v = {
                               anoter: {
-                                panneau: "bg-red-50 border-red-200",
+                                panneau: "bg-yellow-50 border-yellow-300",
                                 texte: "Note à saisir",
                                 bouton: "Saisir la note",
                                 cls: "text-white shadow-sm hover:opacity-90",
@@ -692,10 +693,10 @@ export function PlanningNotes({ mode }: { mode: ModeExaminateur }) {
                                 icone: <PenLine className="h-4 w-4" />,
                               },
                               brouillon: {
-                                panneau: "bg-gray-50 border-gray-200",
-                                texte: note ? `Note enregistrée, à vérifier : ${note}` : "Note enregistrée, à vérifier",
+                                panneau: "bg-orange-50 border-orange-300",
+                                texte: note ? `Note provisoire : ${note}` : "Note provisoire",
                                 bouton: "Vérifier et valider",
-                                cls: "bg-white border border-gray-400 text-gray-900 hover:bg-gray-100",
+                                cls: "bg-white border border-orange-400 text-orange-900 hover:bg-orange-100",
                                 style: undefined,
                                 icone: <PenLine className="h-4 w-4" />,
                               },
@@ -796,7 +797,7 @@ export function PlanningNotes({ mode }: { mode: ModeExaminateur }) {
                               {!locked && (
                                 <div className="space-y-2">
                                   <div className="flex flex-wrap gap-2">
-                                    {/* Deux actions possibles, sans ordre imposé — vérification :
+                                    {/* Deux actions possibles, sans ordre imposé — provisoire :
                                         la note est enregistrée et reste modifiable */}
                                     <button
                                       onClick={() => saveNote(ep, false)}
