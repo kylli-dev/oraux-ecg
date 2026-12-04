@@ -2001,7 +2001,7 @@ function DemiJourneeCard({
         <p className="px-4 py-5 text-sm text-gray-800 text-center">Aucune épreuve</p>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full text-xs border-collapse">
+          <table className="w-full text-sm border-collapse">
             <thead>
               <tr style={{ backgroundColor: accentColor + "10" }}>
                 <th className="px-3 py-2 text-left font-semibold text-gray-900 border-b border-black/10 whitespace-nowrap">Horaire</th>
@@ -2039,27 +2039,27 @@ function DemiJourneeCard({
                                   planningId={planningId}
                                   candidatId={ep.candidat_id}
                                   nomComplet={`${ep.candidat_nom} ${ep.candidat_prenom ?? ""}`.trim()}
-                                  className="font-semibold leading-tight truncate max-w-[130px] block"
+                                  className="text-base font-bold leading-tight truncate max-w-[200px] block"
                                 >
                                   {ep.candidat_nom} {ep.candidat_prenom?.charAt(0)}.
                                 </LienCandidat>
                               ) : null}
-                              <span className="text-[11px] font-semibold">{EPREUVE_STATUT_LABEL[ep.statut] ?? ep.statut}</span>
+                              <span className="text-sm font-semibold">{EPREUVE_STATUT_LABEL[ep.statut] ?? ep.statut}</span>
                               {/* Pointage du surveillant le jour J (l'absence est déjà le statut) */}
                               {ep.candidat_id && ep.statut !== "ABSENT" && ep.presence_le && (
-                                <span className="text-[11px] font-semibold text-green-800" title="Pointé présent par le surveillant">
+                                <span className="text-sm font-semibold text-green-800" title="Pointé présent par le surveillant">
                                   ✓ Présent {new Date(ep.presence_le).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" })}
                                 </span>
                               )}
                               {ep.incident && (
                                 <span
-                                  className="text-[11px] font-semibold text-amber-800 cursor-help"
+                                  className="text-sm font-semibold text-amber-800 cursor-help"
                                   title={`Incident signalé${ep.incident_par ? ` par ${ep.incident_par}` : ""} : ${ep.incident}`}
                                 >
                                   ⚠ Incident
                                 </span>
                               )}
-                              <span className="text-[11px]">
+                              <span className="text-sm">
                                 {ep.salle_intitule ? <>Salle {ep.salle_intitule}</> : <span className="italic">Salle non assignée</span>}
                               </span>
                               {/* Examinateur(s) : ouvre Examinateurs > Affectation filtrée sur ce créneau */}
@@ -2075,9 +2075,9 @@ function DemiJourneeCard({
                                     title={noms
                                       ? `Examinateur : ${noms} — ouvrir Examinateurs > Affectation sur ce créneau`
                                       : "Aucun examinateur : ouvrir Examinateurs > Affectation pour en affecter un"}
-                                    className="inline-flex items-center gap-1 max-w-[130px] text-[11px] hover:opacity-80"
+                                    className="inline-flex items-center gap-1 max-w-[200px] text-sm hover:opacity-80"
                                   >
-                                    <GraduationCap className="h-3 w-3 shrink-0" />
+                                    <GraduationCap className="h-4 w-4 shrink-0" />
                                     <span className={`truncate underline decoration-dotted underline-offset-2 ${noms ? "font-medium" : "italic"}`}>
                                       {noms || "Aucun examinateur"}
                                     </span>
@@ -2097,9 +2097,9 @@ function DemiJourneeCard({
                                     title={noms
                                       ? `Surveillant : ${noms} — ouvrir Salles & surveillants sur ce créneau`
                                       : "Aucun surveillant : ouvrir Salles & surveillants pour en affecter un"}
-                                    className="inline-flex items-center gap-1 max-w-[130px] text-[11px] hover:opacity-80"
+                                    className="inline-flex items-center gap-1 max-w-[200px] text-sm hover:opacity-80"
                                   >
-                                    <Eye className="h-3 w-3 shrink-0" />
+                                    <Eye className="h-4 w-4 shrink-0" />
                                     <span className={`truncate underline decoration-dotted underline-offset-2 ${noms ? "font-medium" : "italic"}`}>
                                       {noms || "Aucun surveillant"}
                                     </span>
@@ -2116,20 +2116,18 @@ function DemiJourneeCard({
                                 title={ep.planche_nom
                                   ? `Planche « ${ep.planche_nom} » : ouvrir Planches > Assignation sur ce créneau`
                                   : "Aucune planche : ouvrir Planches > Assignation pour en assigner une"}
-                                className="flex flex-col items-center gap-0.5 max-w-[130px] text-[11px] hover:opacity-80"
+                                className="flex flex-col items-center gap-0.5 max-w-[200px] text-sm [&>span]:text-sm hover:opacity-80"
                               >
                                 {ep.planche_id ? (
-                                  <>
-                                    <PastilleCodePlanche
-                                      id={ep.planche_id}
-                                      nom={ep.planche_nom}
-                                      couleur={ep.planche_couleur ?? couleurPlancheAuto(ep.planche_id)}
-                                    />
-                                    <span className="truncate max-w-full font-medium underline decoration-dotted underline-offset-2">{ep.planche_nom}</span>
-                                  </>
+                                  // Code seul : le titre de la planche s'affiche au survol
+                                  <PastilleCodePlanche
+                                    id={ep.planche_id}
+                                    nom={ep.planche_nom}
+                                    couleur={ep.planche_couleur ?? couleurPlancheAuto(ep.planche_id)}
+                                  />
                                 ) : (
                                   <span className="inline-flex items-center gap-1 italic underline decoration-dotted underline-offset-2">
-                                    <FileText className="h-3 w-3 shrink-0" /> Aucune planche
+                                    <FileText className="h-4 w-4 shrink-0" /> Aucune planche
                                   </span>
                                 )}
                               </button>
