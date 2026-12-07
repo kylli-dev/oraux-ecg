@@ -474,12 +474,12 @@ function HistoriquePlanches() {
           sub={items.length === 0 ? "L'historique démarre à partir de maintenant : chaque assignation, retrait ou impression sera tracé ici." : undefined}
         />
       ) : (
-        <div className="rounded-xl border bg-white shadow-sm overflow-x-auto">
+        <div className="rounded-xl border bg-white shadow-sm overflow-auto max-h-[calc(100vh-6rem)]">
           <table className="w-full text-sm">
             <thead>
               <tr className="bg-[#F5F5F5]">
                 {["Date de l'action", "Action", "Planche", "Matière", "Épreuve", "Candidat", "Examinateur"].map((h) => (
-                  <th key={h} className="px-4 py-3 text-left text-xs font-semibold text-gray-900 whitespace-nowrap">{h}</th>
+                  <th key={h} className="sticky top-0 z-10 bg-[#F5F5F5] shadow-[inset_0_-1px_0_rgba(0,0,0,0.08)] px-4 py-3 text-left text-xs font-semibold text-gray-900 whitespace-nowrap">{h}</th>
                 ))}
               </tr>
             </thead>
@@ -520,6 +520,19 @@ export function PlanchesSection() {
   const matieres = useMatieres();
   const intention = useIntentionAffectation("planche");
   const [tab, setTab] = useFiltre<"sujets" | "assignation" | "impression" | "historique">("planches:onglet", intention ? "assignation" : "sujets", undefined, !!intention);
+  // En-têtes des tableaux toujours visibles à la descente : collés juste sous le panneau de
+  // filtres (lui-même collé en haut). Sa hauteur, mesurée en continu, est passée aux en-têtes
+  // par la variable CSS --haut-filtres (0 sans panneau collé, ex. Historique).
+  const [hautFiltres, setHautFiltres] = useState(0);
+  const observateurFiltres = useRef<ResizeObserver | null>(null);
+  const refFiltres = useCallback((el: HTMLDivElement | null) => {
+    observateurFiltres.current?.disconnect();
+    observateurFiltres.current = null;
+    if (!el) { setHautFiltres(0); return; }
+    const ro = new ResizeObserver(() => setHautFiltres(el.offsetHeight));
+    ro.observe(el);
+    observateurFiltres.current = ro;
+  }, []);
 
   // ── Onglet Sujets ────────────────────────────────────────────────────────────
   const [planches, setPlanches] = useState<PlancheItem[]>([]);
@@ -996,7 +1009,7 @@ export function PlanchesSection() {
   };
 
   return (
-    <div className="max-w-6xl mx-auto">
+    <div className="max-w-6xl mx-auto" style={{ "--haut-filtres": `${hautFiltres}px` } as React.CSSProperties}>
       <div className="flex items-center justify-between mb-6">
         <div>
           <h2 className="text-xl font-semibold">Planches</h2>
@@ -1089,7 +1102,7 @@ export function PlanchesSection() {
           ) : (
             <>
             {/* Filtres et recherche par mots — restent visibles en haut quand on descend */}
-            <div className="sticky top-0 z-20 bg-white rounded-xl border border-black/10 shadow-md p-4 space-y-3">
+            <div ref={refFiltres} className="sticky top-0 z-20 bg-white rounded-xl border border-black/10 shadow-md p-4 space-y-3">
               <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-5">
                 <div className="sm:col-span-2 lg:col-span-1">
                   <Field label="Recherche">
@@ -1145,12 +1158,12 @@ export function PlanchesSection() {
             {planchesFiltrees.length === 0 ? (
               <Empty message="Aucun sujet ne correspond" sub="Modifiez la recherche ou les filtres." />
             ) : (
-            <div className="rounded-xl border bg-white shadow-sm overflow-hidden">
+            <div className="rounded-xl border bg-white shadow-sm overflow-clip">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="bg-[#F5F5F5]">
                     {["Nom", "Matière", "Auteur", "Statut", "Assignée", ""].map((h) => (
-                      <th key={h} className="px-4 py-3 text-left text-xs font-semibold text-gray-800 tracking-wide">{h}</th>
+                      <th key={h} className="sticky top-[var(--haut-filtres,0px)] z-10 bg-[#F5F5F5] shadow-[inset_0_-1px_0_rgba(0,0,0,0.08)] px-4 py-3 text-left text-xs font-semibold text-gray-800 tracking-wide">{h}</th>
                     ))}
                   </tr>
                 </thead>
@@ -1281,7 +1294,7 @@ export function PlanchesSection() {
           {/* Filtres sur toutes les colonnes — restent visibles en haut quand on descend,
               avec la barre d'actions groupées dès qu'une case est cochée */}
           {planningId !== "" && epreuves.length > 0 && (
-            <div className="sticky top-0 z-20 bg-white rounded-xl border border-black/10 shadow-md p-4 space-y-3">
+            <div ref={refFiltres} className="sticky top-0 z-20 bg-white rounded-xl border border-black/10 shadow-md p-4 space-y-3">
               <div className="grid gap-3 grid-cols-2 md:grid-cols-4 lg:grid-cols-7">
                 <Field label="Recherche">
                   <Input
@@ -1383,11 +1396,11 @@ export function PlanchesSection() {
             <Empty message="Aucune épreuve ne correspond aux filtres" />
           ) : (
             <div className="space-y-3">
-            <div className="rounded-xl border bg-white shadow-sm overflow-hidden">
+            <div className="rounded-xl border bg-white shadow-sm overflow-clip">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="bg-[#F5F5F5]">
-                    <th className="pl-4 pr-1 py-3 w-8">
+                    <th className="sticky top-[var(--haut-filtres,0px)] z-10 bg-[#F5F5F5] shadow-[inset_0_-1px_0_rgba(0,0,0,0.08)] pl-4 pr-1 py-3 w-8">
                       <input
                         type="checkbox"
                         checked={toutesCochees}
@@ -1398,7 +1411,7 @@ export function PlanchesSection() {
                       />
                     </th>
                     {["Date", "Matière", "Horaire", "Examinateur(s)", "Candidat", "Code couleur", "Planche assignée", ""].map((h) => (
-                      <th key={h} className="px-4 py-3 text-left text-xs font-semibold text-gray-800 tracking-wide">{h}</th>
+                      <th key={h} className="sticky top-[var(--haut-filtres,0px)] z-10 bg-[#F5F5F5] shadow-[inset_0_-1px_0_rgba(0,0,0,0.08)] px-4 py-3 text-left text-xs font-semibold text-gray-800 tracking-wide">{h}</th>
                     ))}
                   </tr>
                 </thead>
@@ -1699,7 +1712,7 @@ export function PlanchesSection() {
       {tab === "impression" && (
         <div className="space-y-5">
           {/* Filtres — restent visibles en haut quand on descend */}
-          <div className="sticky top-0 z-20 flex items-end gap-4 flex-wrap bg-white rounded-xl border border-black/10 shadow-md p-4">
+          <div ref={refFiltres} className="sticky top-0 z-20 flex items-end gap-4 flex-wrap bg-white rounded-xl border border-black/10 shadow-md p-4">
             <Field label="Planning">
               <Select
                 value={impPlanningId}
@@ -1769,11 +1782,11 @@ export function PlanchesSection() {
               sub="Assurez-vous d'avoir assigné des planches aux épreuves dans l'onglet Assignation."
             />
           ) : (
-            <div className="rounded-xl border bg-white shadow-sm overflow-hidden">
+            <div className="rounded-xl border bg-white shadow-sm overflow-clip">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="bg-[#F5F5F5]">
-                    <th className="px-4 py-3 w-10">
+                    <th className="sticky top-[var(--haut-filtres,0px)] z-10 bg-[#F5F5F5] shadow-[inset_0_-1px_0_rgba(0,0,0,0.08)] px-4 py-3 w-10">
                       <input
                         type="checkbox"
                         checked={
@@ -1788,7 +1801,7 @@ export function PlanchesSection() {
                       />
                     </th>
                     {["Matière", "Heure prépa", "Heure passage", "Candidat", "Planche", "Examinateur", "Examinateur 2"].map((h) => (
-                      <th key={h} className="px-4 py-3 text-left text-xs font-semibold text-gray-800 tracking-wide">{h}</th>
+                      <th key={h} className="sticky top-[var(--haut-filtres,0px)] z-10 bg-[#F5F5F5] shadow-[inset_0_-1px_0_rgba(0,0,0,0.08)] px-4 py-3 text-left text-xs font-semibold text-gray-800 tracking-wide">{h}</th>
                     ))}
                   </tr>
                 </thead>
