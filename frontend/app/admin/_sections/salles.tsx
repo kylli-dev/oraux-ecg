@@ -30,10 +30,17 @@ type Salle = {
 // défilement natif du bas — pour un tableau haut (beaucoup de créneaux), la barre de
 // défilement du navigateur ne se voit qu'en bas, après avoir déjà tout parcouru
 // verticalement. Cette barre du haut reste visible dès l'arrivée sur la section.
+//
+// En-tête du tableau toujours visible à la descente (position sticky) : un conteneur à
+// défilement horizontal capte aussi le sticky vertical. Quand le tableau tient en largeur
+// (cas courant), il n'y a donc pas de défilement horizontal, et l'en-tête reste collé en
+// haut de l'écran. Quand il déborde (écran étroit), le tableau défile dans un cadre de la
+// hauteur de l'écran, en haut duquel l'en-tête reste collé.
 function SyncedScrollX({ children }: { children: React.ReactNode }) {
   const topRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const [scrollWidth, setScrollWidth] = useState(0);
+  const [deborde, setDeborde] = useState(false);
   const [dragging, setDragging] = useState(false);
   const syncing = useRef(false);
   // startX/startScrollLeft : origine du glisser. moved : distance parcourue, pour
@@ -45,7 +52,12 @@ function SyncedScrollX({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const el = bottomRef.current;
     if (!el) return;
-    const update = () => setScrollWidth(el.scrollWidth);
+    const update = () => {
+      // Largeur du tableau lui-même : fiable que le cadre défile ou non
+      const largeur = Math.ceil((el.firstElementChild as HTMLElement | null)?.getBoundingClientRect().width ?? el.scrollWidth);
+      setScrollWidth(largeur);
+      setDeborde(largeur > el.clientWidth + 1);
+    };
     update();
     window.addEventListener("resize", update);
     return () => window.removeEventListener("resize", update);
@@ -88,7 +100,7 @@ function SyncedScrollX({ children }: { children: React.ReactNode }) {
       <div
         ref={topRef}
         onScroll={() => syncFrom("top")}
-        className="overflow-x-auto overflow-y-hidden"
+        className={`overflow-x-auto overflow-y-hidden ${deborde ? "" : "hidden"}`}
         style={{ height: 12 }}
       >
         <div style={{ width: scrollWidth, height: 1 }} />
@@ -100,7 +112,9 @@ function SyncedScrollX({ children }: { children: React.ReactNode }) {
         onPointerMove={onPointerMove}
         onPointerUp={endDrag}
         onPointerLeave={endDrag}
-        className={`overflow-x-auto ${dragging ? "cursor-grabbing select-none" : "cursor-grab"}`}
+        className={deborde
+          ? `overflow-auto max-h-[calc(100vh-6rem)] ${dragging ? "cursor-grabbing select-none" : "cursor-grab"}`
+          : "overflow-x-clip"}
       >
         {children}
       </div>
@@ -1103,7 +1117,7 @@ export function SallesSection() {
               {dates.map((date) => {
                 const dayGroups = groupsAffiches.filter((g) => g.date === date);
                 return (
-                  <div key={date} className="bg-white rounded-2xl border border-black/5 shadow-sm overflow-hidden">
+                  <div key={date} className="bg-white rounded-2xl border border-black/5 shadow-sm overflow-clip">
                     <div className="px-4 py-2.5 bg-black/[0.02] border-b border-black/5">
                       <span className="text-xs font-semibold text-gray-800">
                         {new Date(date + "T12:00:00").toLocaleDateString("fr-FR", {
@@ -1113,9 +1127,9 @@ export function SallesSection() {
                     </div>
                     <SyncedScrollX>
                     <table className="w-full text-xs min-w-[820px]">
-                      <thead>
-                        <tr className="border-b border-black/5">
-                          <th className="px-4 py-2 w-8">
+                      <thead className="[&_th]:shadow-[inset_0_-1px_0_rgba(0,0,0,0.08)]">
+                        <tr>
+                          <th className="sticky top-0 z-20 bg-white h-9 px-4 py-2 w-8">
                             <input
                               type="checkbox"
                               checked={dayGroups.every((g) => selected.has(`${g.date}||${g.matiere}||${g.heure_debut}`))}
@@ -1132,13 +1146,13 @@ export function SallesSection() {
                               className="cursor-pointer"
                             />
                           </th>
-                          <th className="text-left px-4 py-2 text-gray-700 font-medium w-36">Matière</th>
-                          <th className="text-left px-4 py-2 text-gray-700 font-medium w-40">Horaire (prépa → oral)</th>
-                          <th className="text-left px-4 py-2 text-gray-700 font-medium w-20">Salles</th>
-                          <th className="text-left px-4 py-2 text-gray-800 font-semibold">Salle d'examen</th>
-                          <th className="text-left px-4 py-2 text-gray-700 font-medium">Salle de préparation</th>
-                          <th className="text-left px-4 py-2 text-gray-700 font-medium">Surveillant</th>
-                          <th className="text-left px-4 py-2 text-gray-700 font-medium">Surveillant 2</th>
+                          <th className="sticky top-0 z-20 bg-white h-9 text-left px-4 py-2 text-gray-700 font-medium w-36">Matière</th>
+                          <th className="sticky top-0 z-20 bg-white h-9 text-left px-4 py-2 text-gray-700 font-medium w-40">Horaire (prépa → oral)</th>
+                          <th className="sticky top-0 z-20 bg-white h-9 text-left px-4 py-2 text-gray-700 font-medium w-20">Salles</th>
+                          <th className="sticky top-0 z-20 bg-white h-9 text-left px-4 py-2 text-gray-800 font-semibold">Salle d'examen</th>
+                          <th className="sticky top-0 z-20 bg-white h-9 text-left px-4 py-2 text-gray-700 font-medium">Salle de préparation</th>
+                          <th className="sticky top-0 z-20 bg-white h-9 text-left px-4 py-2 text-gray-700 font-medium">Surveillant</th>
+                          <th className="sticky top-0 z-20 bg-white h-9 text-left px-4 py-2 text-gray-700 font-medium">Surveillant 2</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -1146,7 +1160,7 @@ export function SallesSection() {
                         const heureGroups = dayGroups.filter((g) => g.heure_debut === h);
                         return [
                           <tr key={`h-${h}`} className={hIdx > 0 ? "border-t-2 border-black/10" : undefined}>
-                            <td colSpan={8} className="px-4 py-1.5 bg-black/[0.035] text-[11px] font-bold text-gray-800 tracking-wide sticky top-0">
+                            <td colSpan={8} className="px-4 py-1.5 bg-[#f6f6f6] text-[11px] font-bold text-gray-800 tracking-wide sticky top-9 z-10">
                               {h.slice(0, 5)} <span className="font-normal text-gray-700">— {heureGroups.reduce((n, g) => n + g.epreuves.length, 0)} créneau(x)</span>
                             </td>
                           </tr>,
