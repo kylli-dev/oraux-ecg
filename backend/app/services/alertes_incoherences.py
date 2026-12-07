@@ -3,9 +3,9 @@ Incohérences d'affectation signalées dans la cloche admin (type INCOHERENCE).
 
 Mêmes règles que l'encadré de Salles & surveillants (frontend, salles.tsx) :
 - un examinateur sur deux épreuves dont les horaires se recouvrent (même salle ou non) ;
-- une salle d'examen occupée par deux épreuves qui se recouvrent.
-Pas les surveillants : un surveillant peut couvrir plusieurs salles à la fois (surveillant
-d'étage).
+- une salle d'examen occupée par deux épreuves qui se recouvrent ;
+- un surveillant sur deux épreuves qui se recouvrent (alerte seulement : l'affectation
+  reste permise, un surveillant d'étage peut couvrir plusieurs salles).
 Seules les épreuves à venir (non annulées) comptent. Comme les conflits d'établissement,
 la cloche appelle signaler_nouvelles_incoherences à chaque actualisation ; le calcul n'est
 refait qu'une fois toutes les VERIFICATION_SECONDES (mémoire du processus), pour ne pas
@@ -29,6 +29,7 @@ from app.models.examinateur import Examinateur
 from app.models.incoherence_signalee import IncoherenceSignalee
 from app.models.planning import Planning
 from app.models.salle import Salle
+from app.models.surveillant import Surveillant
 from app.services.notifications import notifier_admins
 
 TYPE = "INCOHERENCE"
@@ -75,6 +76,7 @@ def detecter_incoherences(db: Session, aujourdhui: date) -> list[dict]:
         db.query(
             Epreuve.id, Epreuve.matiere, Epreuve.heure_debut, Epreuve.heure_fin,
             Epreuve.salle_id, Epreuve.examinateur_id, Epreuve.examinateur2_id,
+            Epreuve.surveillant_id, Epreuve.surveillant2_id,
             DemiJournee.date.label("jour"), DemiJournee.planning_id,
         )
         .join(DemiJournee, Epreuve.demi_journee_id == DemiJournee.id)
@@ -83,7 +85,8 @@ def detecter_incoherences(db: Session, aujourdhui: date) -> list[dict]:
     )
     examinateurs = _groupes_simultanes(rows, lambda r: {r.examinateur_id, r.examinateur2_id})
     salles = _groupes_simultanes(rows, lambda r: {r.salle_id})
-    if not (examinateurs or salles):
+    surveillants = _groupes_simultanes(rows, lambda r: {r.surveillant_id, r.surveillant2_id})
+    if not (examinateurs or salles or surveillants):
         return []
 
     # Noms des seules ressources en cause
@@ -92,10 +95,11 @@ def detecter_incoherences(db: Session, aujourdhui: date) -> list[dict]:
             return {}
         return {x.id: libelle(x) for x in db.query(modele).filter(modele.id.in_(ids)).all()}
 
-    ids_salles = {r.salle_id for _, eps in examinateurs + salles for r in eps if r.salle_id}
+    ids_salles = {r.salle_id for _, eps in examinateurs + salles + surveillants for r in eps if r.salle_id}
     nom_salle = noms(Salle, ids_salles, lambda s: s.intitule)
     ids_ex = {i for _, eps in examinateurs + salles for r in eps for i in (r.examinateur_id, r.examinateur2_id) if i}
     nom_ex = noms(Examinateur, ids_ex, lambda e: f"{e.nom} {e.prenom}")
+    nom_surv = noms(Surveillant, {rid for rid, _ in surveillants}, lambda s: f"{s.nom} {s.prenom}")
 
     def epreuve(r, avec: str) -> str:
         if avec == "salle":
@@ -128,6 +132,11 @@ def detecter_incoherences(db: Session, aujourdhui: date) -> list[dict]:
         ))
         if e["ids"] not in deja:  # même examinateur, même salle : déjà signalé
             res.append(e)
+    for rid, eps in surveillants:
+        res.append(entree("surveillant", rid, eps, (
+            f"Surveillant {nom_surv.get(rid, '?')} sur {len(eps)} épreuves qui se chevauchent, le "
+            f"{_date_fr(eps[0].jour)} : " + " ; ".join(epreuve(r, "salle") for r in eps)
+        )))
     res.sort(key=lambda x: (x["jour"], x["heure"]))
     return res
 

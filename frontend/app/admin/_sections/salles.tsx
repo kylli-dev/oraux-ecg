@@ -468,9 +468,9 @@ export function SallesSection() {
 
   // ── Incohérences ─────────────────────────────────────────────────────────────
   // Cherchées sur tout le planning, quels que soient les filtres : une salle d'examen
-  // occupée par deux épreuves qui se recouvrent, ou un examinateur présent sur deux
-  // épreuves qui se recouvrent (dans la même salle ou non). Pas les surveillants : un
-  // surveillant peut couvrir plusieurs salles à la fois.
+  // occupée par deux épreuves qui se recouvrent, ou un examinateur / un surveillant présent
+  // sur deux épreuves qui se recouvrent (dans la même salle ou non). Pour un surveillant,
+  // c'est une alerte seulement : l'affectation reste possible (surveillant d'étage).
   type Incoherence = { cle: string; date: string; heure: string; texte: string; ids: number[] };
   const incoherences: Incoherence[] = [];
   const motifsParEpreuve = new Map<number, string[]>();
@@ -539,6 +539,16 @@ export function SallesSection() {
       "salle", nom, eps,
       `Salle ${nom} occupée par ${eps.length} épreuves en même temps : ${eps.map((e) => decrire(e, "examinateur")).join(" ; ")}`,
       `Salle ${nom} occupée par plusieurs épreuves en même temps`,
+    );
+  }
+  for (const { nom, eps } of groupesSimultanes((e) => [
+    ...(e.surveillant_id ? [{ id: e.surveillant_id, nom: `${e.surveillant_nom ?? ""} ${e.surveillant_prenom ?? ""}`.trim() }] : []),
+    ...(e.surveillant2_id ? [{ id: e.surveillant2_id, nom: `${e.surveillant2_nom ?? ""} ${e.surveillant2_prenom ?? ""}`.trim() }] : []),
+  ])) {
+    ajouterIncoherence(
+      "surveillant", nom, eps,
+      `Surveillant ${nom} sur ${eps.length} épreuves qui se chevauchent : ${eps.map((e) => decrire(e, "salle")).join(" ; ")}`,
+      `Surveillant ${nom} sur plusieurs épreuves qui se chevauchent`,
     );
   }
   incoherences.sort((a, b) => a.date.localeCompare(b.date) || a.heure.localeCompare(b.heure));
@@ -1067,7 +1077,7 @@ export function SallesSection() {
               {chevauchementBulk && (
                 <p className="basis-full text-xs text-amber-900">
                   Les créneaux sélectionnés ont lieu en même temps : une même salle d&apos;examen ne peut pas leur être donnée à tous (salles grisées).
-                  Les surveillants restent possibles : un surveillant peut couvrir plusieurs salles à la fois.
+                  Les surveillants restent possibles (surveillant d&apos;étage), mais le chevauchement sera signalé en alerte.
                   {maxRangSelection > 1 ? " Pour les salles, choisissez « Salle #N uniquement » (un jury à la fois) ou réduisez la sélection." : " Pour les salles, réduisez la sélection."}
                 </p>
               )}
@@ -1304,8 +1314,8 @@ export function SallesSection() {
                                   value={ep.surveillant_id ?? ""}
                                   onChange={(ev) => assignSalleSingle(ep.id, "surveillant_id", ev.target.value ? Number(ev.target.value) : null)}
                                   disabled={saving === -1}
-                                  title={conflit(occ.survs, ep.surveillant_id) ? `Surveille aussi en même temps : ${occ.survs.get(ep.surveillant_id!)}` : undefined}
-                                  className="border rounded-lg px-2 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-black/15 min-w-[140px] bg-white"
+                                  title={conflit(occ.survs, ep.surveillant_id) ? `Chevauchement : surveille aussi en même temps ${occ.survs.get(ep.surveillant_id!)}` : undefined}
+                                  className={`border rounded-lg px-2 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-black/15 min-w-[140px] ${bordure(conflit(occ.survs, ep.surveillant_id))}`}
                                 >
                                   <option value="">— Aucun —</option>
                                   {/* Le 2ᵉ surveillant de la même épreuve n'est pas proposé en 1er */}
@@ -1317,8 +1327,8 @@ export function SallesSection() {
                                   value={ep.surveillant2_id ?? ""}
                                   onChange={(ev) => assignSalleSingle(ep.id, "surveillant2_id", ev.target.value ? Number(ev.target.value) : null)}
                                   disabled={saving === -1}
-                                  title={conflit(occ.survs, ep.surveillant2_id) ? `Surveille aussi en même temps : ${occ.survs.get(ep.surveillant2_id!)}` : undefined}
-                                  className="border rounded-lg px-2 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-black/15 min-w-[140px] bg-white"
+                                  title={conflit(occ.survs, ep.surveillant2_id) ? `Chevauchement : surveille aussi en même temps ${occ.survs.get(ep.surveillant2_id!)}` : undefined}
+                                  className={`border rounded-lg px-2 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-black/15 min-w-[140px] ${bordure(conflit(occ.survs, ep.surveillant2_id))}`}
                                 >
                                   <option value="">— Aucun —</option>
                                   {optionsOccupees(surveillants.filter((s) => s.actif && s.id !== ep.surveillant_id), nomSurv, occ.survs, ep.surveillant2_id, false, false)}
