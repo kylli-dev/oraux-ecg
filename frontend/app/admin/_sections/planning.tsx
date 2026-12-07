@@ -656,34 +656,58 @@ function rowStatut(byMat: Record<string, EpreuveFlat[]>): string {
   return all[0].statut;
 }
 
-function PlanningTableauView({ planningId, planning }: { planningId: number; planning: Planning }) {
-  // Réglage « Ouverture des créneaux aux candidats » : ce qui rend un créneau libre invisible
-  const exigence = planning.exigence_publication ?? "COMPLETE";
-  // Plein écran (filtres + tableau) : API Fullscreen du navigateur quand elle existe, sinon
-  // calque fixe sur toute la fenêtre ; Échap ou le bouton pour sortir
-  const zonePleinEcran = useRef<HTMLDivElement>(null);
+// Plein écran d'une vue : toute la page passe en plein écran du navigateur (API Fullscreen,
+// si disponible) et la vue devient un calque qui couvre la fenêtre. Le calque (z-[45]) passe
+// au-dessus du menu (z-40) mais sous les fenêtres modales, confirmations et messages (z-50 et
+// plus), qui restent donc visibles. Échap ou le bouton pour sortir.
+const CALQUE_PLEIN_ECRAN = "fixed inset-0 z-[45] bg-gray-50 p-4";
+function usePleinEcran() {
   const [pleinEcran, setPleinEcran] = useState(false);
-  const entrerPleinEcran = () => {
+  const entrer = useCallback(() => {
     setPleinEcran(true);
     try {
-      Promise.resolve(zonePleinEcran.current?.requestFullscreen?.()).catch(() => { /* calque fixe de repli */ });
-    } catch { /* calque fixe de repli */ }
-  };
-  const quitterPleinEcran = useCallback(() => {
+      Promise.resolve(document.documentElement.requestFullscreen?.()).catch(() => { /* calque seul */ });
+    } catch { /* calque seul */ }
+  }, []);
+  const quitter = useCallback(() => {
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     setPleinEcran(false);
   }, []);
   useEffect(() => {
     if (!pleinEcran) return;
     const surChangement = () => { if (!document.fullscreenElement) setPleinEcran(false); };
-    const surTouche = (e: KeyboardEvent) => { if (e.key === "Escape") quitterPleinEcran(); };
+    // Échap ferme d'abord une fenêtre ouverte : on ne sort du plein écran que sans fenêtre
+    const surTouche = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !document.querySelector('[role="dialog"]')) quitter();
+    };
     document.addEventListener("fullscreenchange", surChangement);
     document.addEventListener("keydown", surTouche);
     return () => {
       document.removeEventListener("fullscreenchange", surChangement);
       document.removeEventListener("keydown", surTouche);
     };
-  }, [pleinEcran, quitterPleinEcran]);
+  }, [pleinEcran, quitter]);
+  return { pleinEcran, entrer, quitter };
+}
+
+function BoutonPleinEcran({ pleinEcran, entrer, quitter }: ReturnType<typeof usePleinEcran>) {
+  return (
+    <Btn
+      label={pleinEcran ? "Quitter le plein écran" : "Plein écran"}
+      icon={pleinEcran ? Minimize2 : Maximize2}
+      small
+      variant="ghost"
+      onClick={pleinEcran ? quitter : entrer}
+    />
+  );
+}
+
+function PlanningTableauView({ planningId, planning }: { planningId: number; planning: Planning }) {
+  // Réglage « Ouverture des créneaux aux candidats » : ce qui rend un créneau libre invisible
+  const exigence = planning.exigence_publication ?? "COMPLETE";
+  // Plein écran : filtres + tableau
+  const plein = usePleinEcran();
+  const pleinEcran = plein.pleinEcran;
   const toast = useToast();
   const confirm = useConfirm();
   const [epreuves, setEpreuves] = useState<EpreuveFlat[]>([]);
@@ -742,8 +766,6 @@ function PlanningTableauView({ planningId, planning }: { planningId: number; pla
     const warning = avecCandidat > 0
       ? ` ⚠ ${avecCandidat} épreuve(s) déjà attribuée(s) à un candidat seront perdues (leur inscription au triplet restera incomplète sur les 2 autres matières).`
       : "";
-    // Le dialogue s'affiche hors de la zone plein écran : on en sort d'abord
-    quitterPleinEcran();
     const ok = await confirm(
       `Supprimer ${selectedDates.size} journée(s) (${dateList}) — ${concerned.length} épreuve(s) au total ?${warning}`,
       { confirmLabel: "Supprimer", danger: true }
@@ -925,10 +947,7 @@ function PlanningTableauView({ planningId, planning }: { planningId: number; pla
       )}
 
       {/* Filtres et tableau : la zone qui passe en plein écran */}
-      <div
-        ref={zonePleinEcran}
-        className={pleinEcran ? "fixed inset-0 z-[60] flex flex-col bg-gray-50 p-4 overflow-hidden" : ""}
-      >
+      <div className={pleinEcran ? `${CALQUE_PLEIN_ECRAN} flex flex-col overflow-hidden` : ""}>
       {/* Filtres */}
       <div className="flex flex-wrap items-center gap-3 mb-4">
         <select
@@ -965,13 +984,7 @@ function PlanningTableauView({ planningId, planning }: { planningId: number; pla
         </select>
         <span className="text-xs text-gray-700 ml-auto">{filtered.length} créneau(x)</span>
         <Btn label="Exporter (Excel / CSV)" icon={Download} small variant="ghost" onClick={exporter} disabled={filtered.length === 0} />
-        <Btn
-          label={pleinEcran ? "Quitter le plein écran" : "Plein écran"}
-          icon={pleinEcran ? Minimize2 : Maximize2}
-          small
-          variant="ghost"
-          onClick={pleinEcran ? quitterPleinEcran : entrerPleinEcran}
-        />
+        <BoutonPleinEcran {...plein} />
       </div>
 
       {/* Barre de suppression de journées sélectionnées */}
@@ -1217,6 +1230,8 @@ export function PlanningDaySection({
 }) {
   const [viewMode, setViewMode] = useFiltre<"journee" | "tableau" | "triplets">("planning:vue", "journee");
   const [daySubView, setDaySubView] = useState<"triplets" | "creneaux">("creneaux");
+  // Plein écran de la Vue journée : barre de dates, sous-onglets et créneaux
+  const plein = usePleinEcran();
   // Jour affiché : le dernier choisi sur ce planning (retenu dans le navigateur, même après
   // fermeture), sinon le premier jour du planning
   const cleJour = `planning:jour:${planning.id}`;
@@ -1334,6 +1349,7 @@ export function PlanningDaySection({
         <TripletsAdminView planningId={planning.id} planningNom={planning.nom} />
       ) : (
         <>
+          <div className={plein.pleinEcran ? `${CALQUE_PLEIN_ECRAN} overflow-auto` : ""}>
           {/* Date bar */}
           <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
             <div className="flex items-center gap-2">
@@ -1366,6 +1382,7 @@ export function PlanningDaySection({
               <Btn label="Rafraîchir" icon={RefreshCw} onClick={loadDay} variant="ghost" small />
               <Btn label="Exporter (Excel / CSV)" icon={Download} onClick={exporterJournee} variant="ghost" small
                 disabled={loading || !dayData || dayData.demi_journees.length === 0} />
+              <BoutonPleinEcran {...plein} />
             </div>
           </div>
 
@@ -1425,6 +1442,7 @@ export function PlanningDaySection({
               })}
             </div>
           )}
+          </div>
 
           {/* Modals */}
           <Modal open={applyModal} onClose={() => setApplyModal(false)} title="Appliquer un gabarit" wide>
