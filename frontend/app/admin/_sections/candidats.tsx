@@ -1430,7 +1430,7 @@ function CandidatGestionDrawer({
                             <table className="w-full text-xs">
                               <thead>
                                 <tr className="bg-gray-50 text-left">
-                                  <th className="px-3 py-2 text-gray-700 font-semibold">Heure</th>
+                                  {/* Pas de colonne Heure : chaque matière affiche déjà son horaire */}
                                   {allMatieres.map(m => (
                                     <th key={m} className="px-3 py-2 text-gray-700 font-semibold">{m}</th>
                                   ))}
@@ -1443,7 +1443,6 @@ function CandidatGestionDrawer({
                                     key={idx}
                                     className={`border-t border-black/5 ${t.type_slot === "PRERESERVEE" ? "bg-amber-50/60" : ""}`}
                                   >
-                                    <td className="px-3 py-2 font-medium">{t.heure_debut}</td>
                                     {allMatieres.map(mat => {
                                       const ep = t.epreuves.find(e => e.matiere === mat);
                                       return (
