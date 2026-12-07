@@ -875,52 +875,76 @@ export function ParametragesSection() {
       {/* ── Comptes admin ── */}
       {tab === "comptes" && isSuperAdmin && (
         <div className="max-w-2xl space-y-6">
-          <div className="bg-white rounded-2xl border border-black/5 shadow-sm p-5 space-y-4">
-            <h2 className="text-base font-semibold text-gray-900">Créer un compte admin</h2>
-            <div className="flex items-end gap-3">
-              <div className="flex-1">
-                <Field label="Nom d'utilisateur">
-                  <Input
-                    value={newAdminUsername}
-                    onChange={(e) => setNewAdminUsername(e.target.value)}
-                    placeholder="ex. jdupont"
-                  />
-                </Field>
+          <div className="bg-white rounded-2xl border border-black/5 shadow-sm p-5 space-y-5">
+            <div className="flex items-start gap-3">
+              <div className="h-9 w-9 rounded-xl bg-red-50 grid place-items-center shrink-0">
+                <UserPlus className="h-4 w-4 text-[#C62828]" />
               </div>
-              <div className="flex-1">
-                <Field label="Mot de passe">
-                  <PasswordInput
-                    value={newAdminPassword}
-                    onChange={(e) => setNewAdminPassword(e.target.value)}
-                    placeholder="••••••••"
-                  />
-                  <ReglesMotDePasse valeur={newAdminPassword} className="pt-2" />
-                </Field>
+              <div>
+                <h2 className="text-base font-semibold text-gray-900">Créer un compte admin</h2>
+                <p className="text-sm text-gray-700 mt-0.5">Le compte peut se connecter dès sa création, avec ces identifiants.</p>
               </div>
+            </div>
+
+            {/* Identité : nom d'utilisateur et e-mail côte à côte */}
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Nom d'utilisateur">
+                <Input
+                  value={newAdminUsername}
+                  onChange={(e) => setNewAdminUsername(e.target.value)}
+                  placeholder="ex. jdupont"
+                />
+              </Field>
+              <Field label="Adresse email (recommandé)">
+                <Input
+                  type="email"
+                  value={newAdminEmail}
+                  onChange={(e) => setNewAdminEmail(e.target.value)}
+                  placeholder="prenom.nom@ensae.fr"
+                />
+                <p className="text-xs text-gray-700 pt-1">Permet d&apos;utiliser « Mot de passe oublié » sur la page de connexion.</p>
+              </Field>
+            </div>
+
+            {/* Mot de passe (règles en dessous) et rôle */}
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Mot de passe">
+                <PasswordInput
+                  value={newAdminPassword}
+                  onChange={(e) => setNewAdminPassword(e.target.value)}
+                  placeholder="••••••••"
+                />
+                <ReglesMotDePasse valeur={newAdminPassword} className="pt-2 !grid-cols-1" />
+              </Field>
+              <div className="space-y-1">
+                <span className="block text-xs font-medium text-gray-800 uppercase tracking-wide">Rôle</span>
+                <label
+                  className={`flex items-start gap-3 rounded-xl border px-3 py-2.5 cursor-pointer transition ${newAdminSuperAdmin ? "border-amber-300 bg-amber-50" : "border-black/10 hover:bg-black/[0.02]"}`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={newAdminSuperAdmin}
+                    onChange={(e) => setNewAdminSuperAdmin(e.target.checked)}
+                    className="mt-0.5 accent-[#C62828] cursor-pointer"
+                  />
+                  <span>
+                    <span className="block text-sm font-medium text-gray-900">Compte super-admin</span>
+                    <span className="block text-xs text-gray-700">Accès à cet onglet Administrateur (gestion des comptes) et au Monitoring.</span>
+                  </span>
+                </label>
+              </div>
+            </div>
+
+            <ErrorMsg msg={adminErr} />
+
+            <div className="flex justify-end border-t border-black/5 pt-4">
               <Btn
-                label={creatingAdmin ? "Création…" : "Créer"}
+                label={creatingAdmin ? "Création…" : "Créer le compte"}
                 icon={UserPlus}
                 onClick={createAdmin}
                 disabled={creatingAdmin || !newAdminUsername.trim() || !motDePasseValide(newAdminPassword)}
               />
             </div>
-            <Field label="Adresse email (recommandé)" hint="Permet d'utiliser « Mot de passe oublié » sur la page de connexion">
-              <Input
-                type="email"
-                value={newAdminEmail}
-                onChange={(e) => setNewAdminEmail(e.target.value)}
-                placeholder="prenom.nom@ensae.fr"
-              />
-            </Field>
-            <label className="flex items-center gap-2 text-sm text-gray-700">
-              <input
-                type="checkbox"
-                checked={newAdminSuperAdmin}
-                onChange={(e) => setNewAdminSuperAdmin(e.target.checked)}
-              />
-              Compte super-admin (accès à cet onglet Administrateur)
-            </label>
-            <ErrorMsg msg={adminErr} />
           </div>
 
           <div className="bg-white rounded-2xl border border-black/5 shadow-sm overflow-hidden">
