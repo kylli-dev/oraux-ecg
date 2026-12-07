@@ -373,8 +373,9 @@ export function SallesSection() {
 
   // ── Occupations simultanées ──────────────────────────────────────────────────
   // Une salle d'examen ne reçoit qu'une épreuve à la fois (et ne peut pas servir en même
-  // temps de salle de préparation), un surveillant ne surveille qu'une épreuve à la fois.
-  // Les salles de préparation peuvent en revanche être partagées entre candidats.
+  // temps de salle de préparation). Un surveillant peut en revanche couvrir plusieurs salles
+  // en même temps (surveillant d'étage) : ses autres créneaux sont seulement indiqués.
+  // Les salles de préparation peuvent aussi être partagées entre candidats.
   // Calculé sur tout le planning (pas seulement les lignes filtrées) : les choix qui
   // créeraient un conflit sont grisés dans les listes déroulantes.
   const enMin = (h: string | null | undefined) => {
@@ -433,14 +434,15 @@ export function SallesSection() {
 
   // Options d'une liste : grisées (non sélectionnables) si déjà prises sur le créneau ;
   // la valeur actuelle reste choisie, signalée « conflit » si elle en crée un.
-  function optionsOccupees<T extends { id: number }>(liste: T[], libelle: (x: T) => string, prises: Map<number, string>, courant: number | null, toutBloquer = false) {
+  // bloquer=false (surveillants) : rien n'est grisé, les autres créneaux sont seulement indiqués.
+  function optionsOccupees<T extends { id: number }>(liste: T[], libelle: (x: T) => string, prises: Map<number, string>, courant: number | null, toutBloquer = false, bloquer = true) {
     return liste.map((x) => {
       const raison = prises.get(x.id);
-      const bloquee = x.id !== courant && (toutBloquer || !!raison);
+      const bloquee = bloquer && x.id !== courant && (toutBloquer || !!raison);
       return (
         <option key={x.id} value={x.id} disabled={bloquee}>
           {libelle(x)}
-          {raison ? (x.id === courant ? ` ⚠ conflit (${raison})` : ` — pris (${raison})`) : ""}
+          {raison ? (!bloquer ? ` — aussi sur ${raison}` : x.id === courant ? ` ⚠ conflit (${raison})` : ` — pris (${raison})`) : ""}
         </option>
       );
     });
@@ -450,8 +452,9 @@ export function SallesSection() {
 
   // ── Incohérences ─────────────────────────────────────────────────────────────
   // Cherchées sur tout le planning, quels que soient les filtres : une salle d'examen
-  // occupée par deux épreuves qui se recouvrent, ou un examinateur / un surveillant
-  // présent sur deux épreuves qui se recouvrent (dans la même salle ou non).
+  // occupée par deux épreuves qui se recouvrent, ou un examinateur présent sur deux
+  // épreuves qui se recouvrent (dans la même salle ou non). Pas les surveillants : un
+  // surveillant peut couvrir plusieurs salles à la fois.
   type Incoherence = { cle: string; date: string; heure: string; texte: string; ids: number[] };
   const incoherences: Incoherence[] = [];
   const motifsParEpreuve = new Map<number, string[]>();
@@ -520,16 +523,6 @@ export function SallesSection() {
       "salle", nom, eps,
       `Salle ${nom} occupée par ${eps.length} épreuves en même temps : ${eps.map((e) => decrire(e, "examinateur")).join(" ; ")}`,
       `Salle ${nom} occupée par plusieurs épreuves en même temps`,
-    );
-  }
-  for (const { nom, eps } of groupesSimultanes((e) => [
-    ...(e.surveillant_id ? [{ id: e.surveillant_id, nom: `${e.surveillant_nom ?? ""} ${e.surveillant_prenom ?? ""}`.trim() }] : []),
-    ...(e.surveillant2_id ? [{ id: e.surveillant2_id, nom: `${e.surveillant2_nom ?? ""} ${e.surveillant2_prenom ?? ""}`.trim() }] : []),
-  ])) {
-    ajouterIncoherence(
-      "surveillant", nom, eps,
-      `Surveillant ${nom} sur ${eps.length} épreuves en même temps : ${eps.map((e) => decrire(e, "salle")).join(" ; ")}`,
-      `Surveillant ${nom} sur plusieurs épreuves en même temps`,
     );
   }
   incoherences.sort((a, b) => a.date.localeCompare(b.date) || a.heure.localeCompare(b.heure));
@@ -1013,7 +1006,7 @@ export function SallesSection() {
               >
                 <option value="">— Surveillant —</option>
                 <option value="null">Aucun</option>
-                {optionsOccupees(surveillants.filter((s) => s.actif), nomSurv, occBulk.survs, null, chevauchementBulk)}
+                {optionsOccupees(surveillants.filter((s) => s.actif), nomSurv, occBulk.survs, null, false, false)}
               </select>
               <select
                 value={bulkSurv2Id}
@@ -1023,7 +1016,7 @@ export function SallesSection() {
                 <option value="">— Surveillant 2 —</option>
                 <option value="null">Aucun</option>
                 {optionsOccupees(
-                  surveillants.filter((s) => s.actif && String(s.id) !== bulkSurvId), nomSurv, occBulk.survs, null, chevauchementBulk,
+                  surveillants.filter((s) => s.actif && String(s.id) !== bulkSurvId), nomSurv, occBulk.survs, null, false, false,
                 )}
               </select>
               <button
@@ -1039,8 +1032,9 @@ export function SallesSection() {
               </button>
               {chevauchementBulk && (
                 <p className="basis-full text-xs text-amber-900">
-                  Les créneaux sélectionnés ont lieu en même temps : une même salle d&apos;examen ou un même surveillant ne peut pas leur être donné à tous
-                  (choix grisés).{maxRangSelection > 1 ? " Choisissez « Salle #N uniquement » pour affecter un jury à la fois, ou réduisez la sélection." : " Réduisez la sélection."}
+                  Les créneaux sélectionnés ont lieu en même temps : une même salle d&apos;examen ne peut pas leur être donnée à tous (salles grisées).
+                  Les surveillants restent possibles : un surveillant peut couvrir plusieurs salles à la fois.
+                  {maxRangSelection > 1 ? " Pour les salles, choisissez « Salle #N uniquement » (un jury à la fois) ou réduisez la sélection." : " Pour les salles, réduisez la sélection."}
                 </p>
               )}
             </div>
@@ -1267,12 +1261,12 @@ export function SallesSection() {
                                   value={ep.surveillant_id ?? ""}
                                   onChange={(ev) => assignSalleSingle(ep.id, "surveillant_id", ev.target.value ? Number(ev.target.value) : null)}
                                   disabled={saving === -1}
-                                  title={conflit(occ.survs, ep.surveillant_id) ? `Surveillant déjà pris sur ce créneau (${occ.survs.get(ep.surveillant_id!)})` : undefined}
-                                  className={`border rounded-lg px-2 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-black/15 min-w-[140px] ${bordure(conflit(occ.survs, ep.surveillant_id))}`}
+                                  title={conflit(occ.survs, ep.surveillant_id) ? `Surveille aussi en même temps : ${occ.survs.get(ep.surveillant_id!)}` : undefined}
+                                  className="border rounded-lg px-2 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-black/15 min-w-[140px] bg-white"
                                 >
                                   <option value="">— Aucun —</option>
                                   {/* Le 2ᵉ surveillant de la même épreuve n'est pas proposé en 1er */}
-                                  {optionsOccupees(surveillants.filter((s) => s.actif && s.id !== ep.surveillant2_id), nomSurv, occ.survs, ep.surveillant_id)}
+                                  {optionsOccupees(surveillants.filter((s) => s.actif && s.id !== ep.surveillant2_id), nomSurv, occ.survs, ep.surveillant_id, false, false)}
                                 </select>
                               </td>
                               <td className="px-4 py-2.5">
@@ -1280,11 +1274,11 @@ export function SallesSection() {
                                   value={ep.surveillant2_id ?? ""}
                                   onChange={(ev) => assignSalleSingle(ep.id, "surveillant2_id", ev.target.value ? Number(ev.target.value) : null)}
                                   disabled={saving === -1}
-                                  title={conflit(occ.survs, ep.surveillant2_id) ? `Surveillant déjà pris sur ce créneau (${occ.survs.get(ep.surveillant2_id!)})` : undefined}
-                                  className={`border rounded-lg px-2 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-black/15 min-w-[140px] ${bordure(conflit(occ.survs, ep.surveillant2_id))}`}
+                                  title={conflit(occ.survs, ep.surveillant2_id) ? `Surveille aussi en même temps : ${occ.survs.get(ep.surveillant2_id!)}` : undefined}
+                                  className="border rounded-lg px-2 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-black/15 min-w-[140px] bg-white"
                                 >
                                   <option value="">— Aucun —</option>
-                                  {optionsOccupees(surveillants.filter((s) => s.actif && s.id !== ep.surveillant_id), nomSurv, occ.survs, ep.surveillant2_id)}
+                                  {optionsOccupees(surveillants.filter((s) => s.actif && s.id !== ep.surveillant_id), nomSurv, occ.survs, ep.surveillant2_id, false, false)}
                                 </select>
                               </td>
                             </tr>
