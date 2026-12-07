@@ -1996,7 +1996,7 @@ function DemiJourneeCard({
   return (
     <div className="rounded-xl border bg-white shadow-sm overflow-hidden">
       {/* En-tête */}
-      <div className="flex items-center justify-between px-4 py-3 border-b" style={{ backgroundColor: isMatin ? "#FFFBEB" : "#EEF2FF", borderLeftWidth: 4, borderLeftColor: accentColor }}>
+      <div className="flex items-center justify-between px-4 py-3 border-b" style={{ backgroundColor: "#F5F5F5", borderLeftWidth: 4, borderLeftColor: accentColor }}>
         <div className="flex items-center gap-2">
           <span className="font-semibold text-sm" style={{ color: accentColor }}>
             {isMatin ? "Matin" : "Après-midi"}
@@ -2022,7 +2022,8 @@ function DemiJourneeCard({
         <div className="overflow-x-auto">
           <table className="w-full text-sm border-collapse">
             <thead>
-              <tr style={{ backgroundColor: accentColor + "10" }}>
+              {/* Remplissage neutre ; matin / après-midi restent distingués par le liseré et le texte */}
+              <tr style={{ backgroundColor: "#FAFAFA" }}>
                 <th className="px-3 py-2 text-left font-semibold text-gray-900 border-b border-black/10 whitespace-nowrap">Horaire</th>
                 {djMatieres.map(m => (
                   <th key={m} className="px-3 py-2 text-center font-semibold border-b border-black/10 whitespace-nowrap" style={{ color: accentColor }}>{m}</th>
