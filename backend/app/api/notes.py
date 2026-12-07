@@ -163,6 +163,35 @@ def publier_note(note_id: int, db: Session = Depends(get_db)):
     )
 
 
+@router.post("/{note_id}/depublier", response_model=NoteOut)
+def depublier_note(note_id: int, db: Session = Depends(get_db)):
+    """
+    Retire la publication d'une note : le candidat ne la voit plus (son espace n'affiche que
+    les notes PUBLIE). Elle redevient VALIDE, « En attente de publication », note et note
+    harmonisée inchangées, et peut être republiée ou harmonisée de nouveau.
+    """
+    note = db.get(Note, note_id)
+    if not note:
+        raise HTTPException(status_code=404, detail="Note introuvable")
+    if note.statut == "PUBLIE":
+        note.statut = "VALIDE"
+        note.published_at = None
+    db.commit()
+    db.refresh(note)
+    candidat = db.get(Candidat, note.candidat_id)
+    return NoteOut(
+        id=note.id,
+        candidat_id=note.candidat_id,
+        candidat_nom=candidat.nom,
+        candidat_prenom=candidat.prenom,
+        matiere=note.matiere,
+        valeur=note.valeur,
+        note_harmonisee=note.note_harmonisee,
+        commentaire=note.commentaire,
+        statut=note.statut,
+    )
+
+
 @router.post("/{note_id}/valider", response_model=NoteOut)
 def valider_note(note_id: int, db: Session = Depends(get_db)):
     """

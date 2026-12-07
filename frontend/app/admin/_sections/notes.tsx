@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
-import { useToast } from "../Toast";
-import { Loader2, Download, CheckCircle2, FileSpreadsheet, Send, Save } from "lucide-react";
+import { useToast, useConfirm } from "../Toast";
+import { Loader2, Download, CheckCircle2, FileSpreadsheet, Send, Save, Undo2 } from "lucide-react";
 import {
   Btn,
   Empty,
@@ -82,6 +82,7 @@ function fmtNote(v: number): string {
 
 export function NotesSection() {
   const toast = useToast();
+  const confirm = useConfirm();
   const [tab, setTab] = useFiltre<"tableau" | "publication" | "saisie">("notes:onglet", "tableau");
 
   // ── Tableau tab state ────────────────────────────────────────────────────────
@@ -190,6 +191,27 @@ export function NotesSection() {
     try {
       await post(`notes/${note.id}/publier`, {});
       setNotes((prev) => prev.map((n) => n.id === note.id ? { ...n, statut: "PUBLIE" } : n));
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setPublishing((p) => ({ ...p, [note.id]: false }));
+    }
+  }
+
+  // Retire la publication : le candidat ne voit plus la note, qui repasse « En attente de
+  // publication » (validée), note et harmonisation conservées
+  async function depublierNote(note: NoteAdmin) {
+    if (!await confirm(
+      `Retirer la publication de la note de ${note.candidat_prenom} ${note.candidat_nom} en ${note.matiere} ? ` +
+      "Le candidat ne la verra plus dans son espace. Elle repassera « En attente de publication » et pourra être republiée.",
+      { confirmLabel: "Retirer la publication", danger: true },
+    )) return;
+    setPublishing((p) => ({ ...p, [note.id]: true }));
+    setError("");
+    try {
+      await post(`notes/${note.id}/depublier`, {});
+      setNotes((prev) => prev.map((n) => n.id === note.id ? { ...n, statut: "VALIDE" } : n));
+      toast.success("Publication retirée");
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -788,7 +810,17 @@ export function NotesSection() {
                               {publishing[note.id] ? <Loader2 className="h-3 w-3 animate-spin" /> : <Send className="h-3 w-3" />}
                               Publier
                             </button>
-                          ) : null}
+                          ) : (
+                            <button
+                              onClick={() => depublierNote(note)}
+                              disabled={publishing[note.id]}
+                              title="Retirer la publication : le candidat ne verra plus cette note"
+                              className="inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg border border-red-300 text-red-700 bg-white font-medium hover:bg-red-50 transition disabled:opacity-40"
+                            >
+                              {publishing[note.id] ? <Loader2 className="h-3 w-3 animate-spin" /> : <Undo2 className="h-3 w-3" />}
+                              Retirer
+                            </button>
+                          )}
                         </td>
                       </tr>
                     );
