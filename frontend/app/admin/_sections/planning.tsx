@@ -1031,8 +1031,20 @@ function PlanningTableauView({ planningId, planning }: { planningId: number; pla
                     : "bg-white group-hover:bg-gray-50";
                   const cellule = `px-3 py-1.5 align-top border-b border-black/10 ${fond}`;
                   // Hauteur fixe : avec plusieurs épreuves dans une matière, les colonnes restent
-                  // alignées ligne à ligne
-                  const ligne = "h-6 flex items-center whitespace-nowrap";
+                  // alignées ligne à ligne. Double hauteur pour toute la ligne quand une de ses
+                  // épreuves a un 2ᵉ examinateur ou un 2ᵉ surveillant (un nom par ligne).
+                  const double = matieres.some((m) => (row.byMat[m] ?? []).some((e) => e.examinateur2_nom || e.surveillant2_nom));
+                  const ligne = `${double ? "h-10" : "h-6"} flex items-center whitespace-nowrap`;
+                  const nomCourtTab = (nom: string | null | undefined, prenom: string | null | undefined) =>
+                    nom ? `${nom}${prenom ? " " + prenom[0] + "." : ""}` : null;
+                  // Un ou deux noms, l'un sous l'autre
+                  const deuxNoms = (n1: string | null, n2: string | null) =>
+                    n2 ? (
+                      <div className="flex flex-col leading-[18px]">
+                        <span>{n1 ?? "—"}</span>
+                        <span>{n2}</span>
+                      </div>
+                    ) : (n1 ?? "—");
 
                   return (
                     <tr key={key} className="group">
@@ -1109,9 +1121,7 @@ function PlanningTableauView({ planningId, planning }: { planningId: number; pla
                             <td className={cellule}>
                               {eps.map((e) => (
                                 <div key={e.id} className={`${ligne} text-[13px] text-gray-800`}>
-                                  {e.examinateur_nom
-                                    ? `${e.examinateur_nom}${e.examinateur_prenom ? " " + e.examinateur_prenom[0] + "." : ""}`
-                                    : "—"}
+                                  {deuxNoms(nomCourtTab(e.examinateur_nom, e.examinateur_prenom), nomCourtTab(e.examinateur2_nom, e.examinateur2_prenom))}
                                 </div>
                               ))}
                             </td>
@@ -1130,14 +1140,11 @@ function PlanningTableauView({ planningId, planning }: { planningId: number; pla
                                 </div>
                               ))}
                             </td>
-                            {/* Surveillant(s) — sur une seule ligne, pour garder l'alignement */}
+                            {/* Surveillant(s) — le 2ᵉ sous le 1er */}
                             <td className={cellule}>
                               {eps.map((e) => (
                                 <div key={e.id} className={`${ligne} text-[13px] text-gray-800`}>
-                                  {e.surveillant_nom
-                                    ? `${e.surveillant_nom}${e.surveillant_prenom ? " " + e.surveillant_prenom[0] + "." : ""}`
-                                    : "—"}
-                                  {e.surveillant2_nom && ` / ${e.surveillant2_nom}${e.surveillant2_prenom ? " " + e.surveillant2_prenom[0] + "." : ""}`}
+                                  {deuxNoms(nomCourtTab(e.surveillant_nom, e.surveillant_prenom), nomCourtTab(e.surveillant2_nom, e.surveillant2_prenom))}
                                 </div>
                               ))}
                             </td>
