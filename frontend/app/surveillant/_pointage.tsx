@@ -208,3 +208,101 @@ export function BlocIncident({ epreuve, onEnregistre }: { epreuve: EpreuvePointa
     </button>
   );
 }
+
+// Problème sans lien avec un candidat (salle fermée, matériel, examinateur absent…), pour
+// une journée et éventuellement une de ses salles : prévient les admins (cloche et e-mail).
+// Rien n'est conservé côté surveillant : une confirmation s'affiche après l'envoi.
+export function BlocProbleme({ date, salles }: { date: string; salles: string[] }) {
+  const [ouvert, setOuvert] = useState(false);
+  const [salle, setSalle] = useState("");
+  const [texte, setTexte] = useState("");
+  const [envoi, setEnvoi] = useState(false);
+  const [erreur, setErreur] = useState("");
+  const [envoye, setEnvoye] = useState(false);
+
+  async function envoyer() {
+    setEnvoi(true);
+    setErreur("");
+    try {
+      const r = await fetch(`${API}/surveillant/me/probleme`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${sessionStorage.getItem("surveillant_token") ?? ""}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ date, salle: salle || null, texte: texte.trim() }),
+      });
+      if (!r.ok) {
+        const d = await r.json().catch(() => ({}));
+        setErreur(typeof d.detail === "string" ? d.detail : "L'envoi a échoué. Réessayez.");
+        return;
+      }
+      setEnvoye(true);
+      setOuvert(false);
+      setTexte("");
+      setSalle("");
+    } catch {
+      setErreur("L'envoi a échoué. Vérifiez votre connexion.");
+    } finally {
+      setEnvoi(false);
+    }
+  }
+
+  if (!ouvert) {
+    return (
+      <div className="flex flex-wrap items-center gap-3">
+        <button
+          onClick={() => { setOuvert(true); setEnvoye(false); }}
+          className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-gray-300 bg-white text-sm font-semibold text-gray-900 hover:bg-gray-50 transition"
+        >
+          <AlertTriangle className="h-4 w-4" style={{ color: RED }} />
+          Signaler un problème
+        </button>
+        {envoye && <span className="text-sm font-medium text-green-800">Problème transmis à l&apos;administration.</span>}
+      </div>
+    );
+  }
+
+  return (
+    <div className="rounded-xl border border-gray-200 bg-gray-50 p-3 space-y-2">
+      <p className="text-xs font-semibold text-gray-900">
+        Problème sans lien avec un candidat (salle, matériel, examinateur absent…)
+      </p>
+      {salles.length > 0 && (
+        <select value={salle} onChange={(e) => setSalle(e.target.value)} className={inputClass} style={inputStyle}>
+          <option value="">Toute la journée (pas une salle précise)</option>
+          {salles.map((s) => <option key={s} value={s}>Salle {s}</option>)}
+        </select>
+      )}
+      <textarea
+        value={texte}
+        onChange={(e) => setTexte(e.target.value)}
+        maxLength={1000}
+        rows={3}
+        autoFocus
+        placeholder="Ex. salle fermée à clé, vidéoprojecteur en panne, examinateur pas encore arrivé…"
+        className={`${inputClass} resize-y`}
+        style={inputStyle}
+      />
+      {erreur && <p className="text-xs font-medium text-red-700">{erreur}</p>}
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          onClick={envoyer}
+          disabled={envoi || !texte.trim()}
+          className="h-9 px-4 rounded-lg text-white text-sm font-semibold shadow-sm transition hover:opacity-90 disabled:opacity-50 inline-flex items-center gap-1.5"
+          style={{ backgroundColor: RED }}
+        >
+          {envoi && <Loader2 className="h-4 w-4 animate-spin" />}
+          Prévenir l&apos;administration
+        </button>
+        <button
+          onClick={() => { setOuvert(false); setErreur(""); }}
+          className="h-9 px-3 rounded-lg border border-gray-300 bg-white text-sm font-medium text-gray-900 hover:bg-gray-100 transition"
+        >
+          Annuler
+        </button>
+        <span className="ml-auto text-[11px] text-gray-700 tabular-nums">{texte.length} / 1000</span>
+      </div>
+    </div>
+  );
+}

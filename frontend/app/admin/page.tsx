@@ -215,8 +215,9 @@ export default function AdminPage() {
       setCleNavigation((c) => c + 1);
       return;
     }
-    // Incohérence d'affectation : Salles & surveillants sur ce planning, sans filtre (encadré d'alerte en tête)
-    if (n.type === "INCOHERENCE" && n.planning_id) {
+    // Incohérence d'affectation ou problème signalé par un surveillant (salle, matériel…) :
+    // Salles & surveillants sur ce planning, sans filtre (encadré d'alerte en tête)
+    if ((n.type === "INCOHERENCE" || n.type === "PROBLEME") && n.planning_id) {
       memoriserPlanning(n.planning_id);
       intentions.affectation = { manque: "salle", planningId: n.planning_id, affectee: true };
       setSection("salles");

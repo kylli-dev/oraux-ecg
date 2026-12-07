@@ -14,7 +14,10 @@ import {
 import { RED, PageHeader, Alert } from "./_ui";
 import { journeeLaPlusProche } from "../_espace/ui";
 import { EmploiDuTemps, type CreneauEdt, type LegendeEdt, type TeinteEdt } from "../_espace/EmploiDuTemps";
-import { BlocIncident, BoutonsPointage, etatPointage, heureArrivee, pointer } from "./_pointage";
+import { BlocIncident, BlocProbleme, BoutonsPointage, etatPointage, heureArrivee, pointer } from "./_pointage";
+
+const sallesDe = (eps: { salle_intitule: string | null; salle_preparation_intitule: string | null }[]) =>
+  [...new Set(eps.flatMap((e) => [e.salle_intitule, e.salle_preparation_intitule]).filter((x): x is string => !!x))].sort();
 
 const API = API_ESPACE;
 
@@ -456,6 +459,12 @@ export function PlanningSurveillant({ vue }: { vue: "liste" | "edt" }) {
                     {eps.length} créneau{eps.length > 1 ? "x" : ""}
                   </span>
                 </h2>
+                {/* Problème de la journée ou d'une salle, sans candidat (jours passés exclus) */}
+                {date >= new Date().toLocaleDateString("sv-SE") && (
+                  <div className="mb-3">
+                    <BlocProbleme date={date} salles={sallesDe(eps)} />
+                  </div>
+                )}
                 <div className="bg-white rounded-2xl border border-black/5 shadow-sm overflow-hidden divide-y divide-gray-100">
                   {eps.map((ep) => {
                     const isAbsent = ep.statut === "ABSENT";
@@ -559,8 +568,12 @@ export function PlanningSurveillant({ vue }: { vue: "liste" | "edt" }) {
                             </div>
                           )}
 
-                          {/* Incident signalé sur le créneau */}
-                          <BlocIncident key={`${ep.id}-${ep.incident ?? ""}`} epreuve={ep} onEnregistre={() => load()} />
+                          {/* Incident signalé sur le créneau : seulement avec un candidat (un
+                              problème sans candidat passe par « Signaler un problème » de la journée) ;
+                              un incident déjà saisi sur un créneau libre reste affiché */}
+                          {(ep.candidat_id || ep.incident) && (
+                            <BlocIncident key={`${ep.id}-${ep.incident ?? ""}`} epreuve={ep} onEnregistre={() => load()} />
+                          )}
                         </div>
                       </div>
                     );

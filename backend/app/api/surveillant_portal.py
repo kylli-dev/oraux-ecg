@@ -552,6 +552,57 @@ def signaler_incident(
     db.commit()
 
 
+class ProblemeIn(BaseModel):
+    date: Date
+    salle: Optional[str] = Field(default=None, max_length=100)  # intitulé ; None = toute la journée
+    texte: str = Field(min_length=1, max_length=1000)
+
+
+@router.post("/me/probleme", status_code=204)
+def signaler_probleme(
+    body: ProblemeIn,
+    background_tasks: BackgroundTasks,
+    s: Surveillant = Depends(get_current_surveillant),
+    db: Session = Depends(get_db),
+):
+    """Problème sans lien avec un candidat (salle fermée, matériel, examinateur absent…),
+    pour une journée où le surveillant a des créneaux, et éventuellement une de ses salles.
+    Rien n'est stocké hors de la notification : les admins sont prévenus (cloche et e-mail),
+    le clic ouvre Salles & surveillants sur le planning."""
+    texte = body.texte.strip()
+    if not texte:
+        raise HTTPException(status_code=422, detail="Décrivez le problème.")
+    SallePrep = aliased(Salle)
+    rows = (
+        db.query(Salle.intitule.label("salle"), SallePrep.intitule.label("prepa"), DemiJournee.planning_id)
+        .select_from(Epreuve)
+        .join(DemiJournee, Epreuve.demi_journee_id == DemiJournee.id)
+        .outerjoin(Salle, Epreuve.salle_id == Salle.id)
+        .outerjoin(SallePrep, Epreuve.salle_preparation_id == SallePrep.id)
+        .filter(
+            DemiJournee.date == body.date,
+            or_(Epreuve.surveillant_id == s.id, Epreuve.surveillant2_id == s.id),
+        )
+        .all()
+    )
+    if not rows:
+        raise HTTPException(status_code=404, detail="Vous n'avez aucun créneau ce jour-là.")
+    salle = (body.salle or "").strip() or None
+    if salle is not None:
+        ses_salles = {i for r in rows for i in (r.salle, r.prepa) if i}
+        if salle not in ses_salles:
+            raise HTTPException(status_code=422, detail="Cette salle ne fait pas partie de vos créneaux ce jour-là.")
+    qui = f"{s.prenom} {s.nom}".strip()
+    ou = f"salle {salle}" if salle else "journée"
+    notifier_admins(
+        db, background_tasks, "PROBLEME",
+        titre=f"Problème signalé — {body.date.strftime('%d/%m')}{f' · salle {salle}' if salle else ''}",
+        message=f"{qui} (surveillant, {ou} du {body.date.strftime('%d/%m/%Y')}) : {texte}",
+        planning_id=rows[0].planning_id,
+    )
+    db.commit()
+
+
 @router.get("/me/epreuves/export")
 def export_planning(
     s: Surveillant = Depends(get_current_surveillant),

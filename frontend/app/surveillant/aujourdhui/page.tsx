@@ -12,7 +12,10 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { CalendarCheck, CheckCircle, Clock, DoorOpen, Loader2, RefreshCw } from "lucide-react";
 import { RED, PageHeader, Alert } from "../_ui";
-import { BlocIncident, BoutonsPointage, etatPointage, heureArrivee, pointer } from "../_pointage";
+import { BlocIncident, BlocProbleme, BoutonsPointage, etatPointage, heureArrivee, pointer } from "../_pointage";
+
+const sallesDe = (eps: { salle_intitule: string | null; salle_preparation_intitule: string | null }[]) =>
+  [...new Set(eps.flatMap((e) => [e.salle_intitule, e.salle_preparation_intitule]).filter((x): x is string => !!x))].sort();
 import { ContactsUtiles } from "../_contacts";
 
 const API = API_ESPACE;
@@ -274,6 +277,9 @@ export default function SurveillantAujourdhuiPage() {
             {maintenantCreneaux.length === 0 && prochains.length === 0 && (
               <Alert tone="success">Tous les passages de la journée sont terminés.</Alert>
             )}
+
+            {/* ── Problème sans candidat (salle, matériel, examinateur…) ── */}
+            <BlocProbleme date={aujourdhui} salles={sallesDe(duJour)} />
 
             {/* ── Toute la journée ── */}
             <section>
