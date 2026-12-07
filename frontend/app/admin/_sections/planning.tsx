@@ -17,6 +17,8 @@ import {
   FileText,
   GraduationCap,
   Eye,
+  Maximize2,
+  Minimize2,
 } from "lucide-react";
 
 // « DUPONT M. » : nom + initiale du prénom (Vue créneaux, cellules étroites)
@@ -657,6 +659,31 @@ function rowStatut(byMat: Record<string, EpreuveFlat[]>): string {
 function PlanningTableauView({ planningId, planning }: { planningId: number; planning: Planning }) {
   // Réglage « Ouverture des créneaux aux candidats » : ce qui rend un créneau libre invisible
   const exigence = planning.exigence_publication ?? "COMPLETE";
+  // Plein écran (filtres + tableau) : API Fullscreen du navigateur quand elle existe, sinon
+  // calque fixe sur toute la fenêtre ; Échap ou le bouton pour sortir
+  const zonePleinEcran = useRef<HTMLDivElement>(null);
+  const [pleinEcran, setPleinEcran] = useState(false);
+  const entrerPleinEcran = () => {
+    setPleinEcran(true);
+    try {
+      Promise.resolve(zonePleinEcran.current?.requestFullscreen?.()).catch(() => { /* calque fixe de repli */ });
+    } catch { /* calque fixe de repli */ }
+  };
+  const quitterPleinEcran = useCallback(() => {
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    setPleinEcran(false);
+  }, []);
+  useEffect(() => {
+    if (!pleinEcran) return;
+    const surChangement = () => { if (!document.fullscreenElement) setPleinEcran(false); };
+    const surTouche = (e: KeyboardEvent) => { if (e.key === "Escape") quitterPleinEcran(); };
+    document.addEventListener("fullscreenchange", surChangement);
+    document.addEventListener("keydown", surTouche);
+    return () => {
+      document.removeEventListener("fullscreenchange", surChangement);
+      document.removeEventListener("keydown", surTouche);
+    };
+  }, [pleinEcran, quitterPleinEcran]);
   const toast = useToast();
   const confirm = useConfirm();
   const [epreuves, setEpreuves] = useState<EpreuveFlat[]>([]);
@@ -715,6 +742,8 @@ function PlanningTableauView({ planningId, planning }: { planningId: number; pla
     const warning = avecCandidat > 0
       ? ` ⚠ ${avecCandidat} épreuve(s) déjà attribuée(s) à un candidat seront perdues (leur inscription au triplet restera incomplète sur les 2 autres matières).`
       : "";
+    // Le dialogue s'affiche hors de la zone plein écran : on en sort d'abord
+    quitterPleinEcran();
     const ok = await confirm(
       `Supprimer ${selectedDates.size} journée(s) (${dateList}) — ${concerned.length} épreuve(s) au total ?${warning}`,
       { confirmLabel: "Supprimer", danger: true }
@@ -895,6 +924,11 @@ function PlanningTableauView({ planningId, planning }: { planningId: number; pla
         </div>
       )}
 
+      {/* Filtres et tableau : la zone qui passe en plein écran */}
+      <div
+        ref={zonePleinEcran}
+        className={pleinEcran ? "fixed inset-0 z-[60] flex flex-col bg-gray-50 p-4 overflow-hidden" : ""}
+      >
       {/* Filtres */}
       <div className="flex flex-wrap items-center gap-3 mb-4">
         <select
@@ -931,6 +965,13 @@ function PlanningTableauView({ planningId, planning }: { planningId: number; pla
         </select>
         <span className="text-xs text-gray-700 ml-auto">{filtered.length} créneau(x)</span>
         <Btn label="Exporter (Excel / CSV)" icon={Download} small variant="ghost" onClick={exporter} disabled={filtered.length === 0} />
+        <Btn
+          label={pleinEcran ? "Quitter le plein écran" : "Plein écran"}
+          icon={pleinEcran ? Minimize2 : Maximize2}
+          small
+          variant="ghost"
+          onClick={pleinEcran ? quitterPleinEcran : entrerPleinEcran}
+        />
       </div>
 
       {/* Barre de suppression de journées sélectionnées */}
@@ -959,7 +1000,7 @@ function PlanningTableauView({ planningId, planning }: { planningId: number; pla
         onPointerMove={onScrollPointerMove}
         onPointerUp={endScrollDrag}
         onPointerLeave={endScrollDrag}
-        className={`overflow-x-auto rounded-xl border bg-white shadow-sm max-h-[72vh] overflow-y-auto ${dragging ? "cursor-grabbing select-none" : "cursor-grab"}`}
+        className={`overflow-x-auto rounded-xl border bg-white shadow-sm overflow-y-auto ${pleinEcran ? "flex-1 min-h-0" : "max-h-[72vh]"} ${dragging ? "cursor-grabbing select-none" : "cursor-grab"}`}
       >
         <table className="text-sm border-separate border-spacing-0 min-w-max">
           <thead className="sticky top-0 z-20">
@@ -1158,6 +1199,7 @@ function PlanningTableauView({ planningId, planning }: { planningId: number; pla
             ))}
           </tbody>
         </table>
+      </div>
       </div>
     </div>
   );
