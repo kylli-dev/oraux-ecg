@@ -468,6 +468,7 @@ export function SallesSection() {
   function groupesSimultanes(ressources: (e: EpreuveFlat) => { id: number; nom: string }[]) {
     const parCle = new Map<string, { nom: string; eps: EpreuveFlat[] }>();
     for (const e of epreuves) {
+      if (e.statut === "ANNULEE") continue; // comme la cloche : une épreuve annulée ne compte pas
       for (const r of ressources(e)) {
         const k = `${e.date}||${r.id}`;
         const entree = parCle.get(k) ?? { nom: r.nom, eps: [] };

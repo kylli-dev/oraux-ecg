@@ -215,6 +215,17 @@ export default function AdminPage() {
       setCleNavigation((c) => c + 1);
       return;
     }
+    // Incohérence d'affectation : Salles & surveillants sur ce planning, sans filtre (encadré d'alerte en tête)
+    if (n.type === "INCOHERENCE" && n.planning_id) {
+      memoriserPlanning(n.planning_id);
+      intentions.affectation = { manque: "salle", planningId: n.planning_id, affectee: true };
+      setSection("salles");
+      localStorage.setItem("admin_section", "salles");
+      setSelectedPlanning(null);
+      setMobileSidebar(false);
+      setCleNavigation((c) => c + 1);
+      return;
+    }
     // Incident signalé par un surveillant : fiche du candidat (où l'incident est affiché)
     if (n.type === "INCIDENT" && n.planning_id && n.candidat_id) {
       memoriserPlanning(n.planning_id);

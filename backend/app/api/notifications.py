@@ -11,6 +11,7 @@ from app.core.admin_guard import require_admin
 from app.db.deps import get_db
 from app.models.notification_admin import NotificationAdmin
 from app.services.alertes_conflits import signaler_nouveaux_conflits
+from app.services.alertes_incoherences import signaler_nouvelles_incoherences
 from app.services.alertes_creneaux import compter_creneaux_urgents, signaler_creneaux_incomplets
 
 router = APIRouter(
@@ -87,6 +88,12 @@ def lister(
     except Exception as exc:  # noqa: BLE001
         db.rollback()
         print(f"[notifications] vérification des conflits impossible : {exc}", flush=True)
+    # Incohérences d'affectation (salle, examinateur, surveillant en double) → INCOHERENCE
+    try:
+        signaler_nouvelles_incoherences(db, background_tasks)
+    except Exception as exc:  # noqa: BLE001
+        db.rollback()
+        print(f"[notifications] vérification des incohérences impossible : {exc}", flush=True)
     # Rappel quotidien « Créneaux à compléter » par planning ouvert (cloche seulement)
     try:
         signaler_creneaux_incomplets(db, background_tasks)
