@@ -1168,7 +1168,19 @@ export function PlanningDaySection({
 }) {
   const [viewMode, setViewMode] = useFiltre<"journee" | "tableau" | "triplets">("planning:vue", "journee");
   const [daySubView, setDaySubView] = useState<"triplets" | "creneaux">("creneaux");
-  const [date, setDate] = useState(planning.date_debut);
+  // Jour affiché : le dernier choisi sur ce planning (retenu dans le navigateur, même après
+  // fermeture), sinon le premier jour du planning
+  const cleJour = `planning:jour:${planning.id}`;
+  const [date, setDate] = useState(() => {
+    try {
+      const d = localStorage.getItem(cleJour);
+      if (d && d >= planning.date_debut && d <= planning.date_fin) return d;
+    } catch {}
+    return planning.date_debut;
+  });
+  useEffect(() => {
+    try { localStorage.setItem(cleJour, date); } catch {}
+  }, [cleJour, date]);
   const [dayData, setDayData] = useState<DayViewData | null>(null);
   const [loading, setLoading] = useState(false);
   const [applyModal, setApplyModal] = useState(false);
