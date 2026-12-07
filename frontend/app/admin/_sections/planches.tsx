@@ -1009,7 +1009,7 @@ export function PlanchesSection() {
   };
 
   return (
-    <div className="max-w-6xl mx-auto" style={{ "--haut-filtres": `${hautFiltres}px` } as React.CSSProperties}>
+    <div style={{ "--haut-filtres": `${hautFiltres}px` } as React.CSSProperties}>
       <div className="flex items-center justify-between mb-6">
         <div>
           <h2 className="text-xl font-semibold">Planches</h2>
