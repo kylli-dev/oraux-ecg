@@ -643,7 +643,24 @@ function statutBadgeCell(statut: string) {
     return <span className="inline-block px-1.5 py-0.5 rounded text-xs font-medium bg-purple-100 text-purple-700">En éval.</span>;
   if (statut === "FINALISEE")
     return <span className="inline-block px-1.5 py-0.5 rounded text-xs font-medium bg-gray-200 text-gray-700">Finalisé</span>;
+  if (statut === "ABSENT")
+    return <span className="inline-block px-1.5 py-0.5 rounded text-xs font-medium bg-orange-100 text-orange-800">Absent</span>;
+  if (statut === "CREE")
+    return <span className="inline-block px-1.5 py-0.5 rounded text-xs font-medium bg-gray-100 text-gray-800">Créé</span>;
   return <span className="inline-block px-1.5 py-0.5 rounded text-xs bg-gray-100 text-gray-700">{statut}</span>;
+}
+
+// Cumul des statuts d'une ligne (toutes matières) : [statut, nombre], du plus avancé au
+// plus en amont ; les épreuves annulées ne comptent pas
+const ORDRE_STATUTS = ["FINALISEE", "EN_EVALUATION", "ATTRIBUEE", "ABSENT", "PRERESERVEE", "LIBRE", "CREE"];
+function cumulStatuts(byMat: Record<string, EpreuveFlat[]>): [string, number][] {
+  const n = new Map<string, number>();
+  for (const e of Object.values(byMat).flat()) {
+    if (e.statut === "ANNULEE") continue;
+    n.set(e.statut, (n.get(e.statut) ?? 0) + 1);
+  }
+  const rang = (st: string) => { const i = ORDRE_STATUTS.indexOf(st); return i < 0 ? ORDRE_STATUTS.length : i; };
+  return [...n.entries()].sort((a, b) => rang(a[0]) - rang(b[0]));
 }
 
 function rowStatut(byMat: Record<string, EpreuveFlat[]>): string {
@@ -1104,7 +1121,24 @@ function PlanningTableauView({ planningId, planning }: { planningId: number; pla
                     <tr key={key} className="group">
                       {/* Statut et horaires — figés */}
                       <td className={`sticky left-0 z-10 w-[92px] min-w-[92px] max-w-[92px] whitespace-nowrap ${cellule}`}>
-                        <div className={ligne}>{statutBadgeCell(rs)}</div>
+                        {/* Un seul statut : son badge ; plusieurs : chacun avec son nombre, cumulés */}
+                        {(() => {
+                          const cumul = cumulStatuts(row.byMat);
+                          if (cumul.length <= 1) return <div className={ligne}>{statutBadgeCell(cumul[0]?.[0] ?? rs)}</div>;
+                          return (
+                            <div
+                              className="flex flex-col items-start gap-0.5 py-0.5"
+                              title={cumul.map(([st, nb]) => `${nb} × ${st}`).join(" · ")}
+                            >
+                              {cumul.map(([st, nb]) => (
+                                <span key={st} className="inline-flex items-center gap-1 leading-none">
+                                  {statutBadgeCell(st)}
+                                  <span className="text-[11px] font-semibold text-gray-900 tabular-nums">×{nb}</span>
+                                </span>
+                              ))}
+                            </div>
+                          );
+                        })()}
                       </td>
                       <td className={`sticky left-[92px] z-10 w-[80px] min-w-[80px] max-w-[80px] !px-2 text-[13px] text-gray-700 tabular-nums ${cellule}`}>
                         <div className={ligne}>{debPrepaMap.get(key) ?? "—"}</div>
