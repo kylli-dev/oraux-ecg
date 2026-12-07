@@ -144,6 +144,8 @@ export function SallesSection() {
   const [filterSalle, setFilterSalle] = useFiltre("salles:salle", intentionSalle && !intentionSalle.affectee ? "none" : "", planningId, !!intention);
   // "" = tous, "none" = sans surveillant (ni 1er ni 2ᵉ), sinon l'id du surveillant
   const [filterSurvSalle, setFilterSurvSalle] = useFiltre("salles:surveillant", intentionSurv && !intentionSurv.affectee ? "none" : "", planningId, !!intention);
+  // "" = tous, "__sans" = journées sans numéro de triplet, sinon le triplet (« T5 »)
+  const [filterTriplet, setFilterTriplet] = useFiltre("salles:triplet", "", planningId, !!intention);
   // Ne montrer que les doublons (créneau avec plusieurs épreuves en parallèle) dont les
   // salles ne sont pas toutes distinctes — pas encore vérifiés/différenciés, donc à risque
   // (2 candidats pourraient se retrouver affectés à la même salle physique).
@@ -543,6 +545,7 @@ export function SallesSection() {
   // Affiche le créneau concerné : filtres réduits à sa journée et son heure
   function voirIncoherence(i: Incoherence) {
     setFilterMatiere("");
+    setFilterTriplet("");
     setFilterSalle("");
     setFilterSurvSalle("");
     setFilterAVerifier(false);
@@ -559,7 +562,10 @@ export function SallesSection() {
 
   const matieres = Array.from(new Set(epreuves.map((e) => e.matiere))).sort();
   const heures = Array.from(new Set(epreuves.map((e) => e.heure_debut))).sort();
+  const triplets = Array.from(new Set(epreuves.flatMap((e) => (e.triplet ? [e.triplet] : []))))
+    .sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)));
   const filtered = epreuves
+    .filter((e) => !filterTriplet || (filterTriplet === "__sans" ? !e.triplet : e.triplet === filterTriplet))
     .filter((e) => !filterMatiere || e.matiere === filterMatiere)
     .filter((e) => !filterDate || e.date === filterDate)
     .filter((e) => !filterHeure || e.heure_debut === filterHeure)
@@ -883,6 +889,20 @@ export function SallesSection() {
                 ))}
               </select>
             </div>
+            {(triplets.length > 0 || filterTriplet) && (
+              <div className="flex-1 min-w-[120px]">
+                <label className="text-xs text-gray-700 mb-1 block">Filtrer par triplet</label>
+                <select
+                  value={filterTriplet}
+                  onChange={(e) => setFilterTriplet(e.target.value)}
+                  className="w-full border rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-1 focus:ring-black/15"
+                >
+                  <option value="">Tous</option>
+                  {triplets.map((tr) => <option key={tr} value={tr}>{tr}</option>)}
+                  {(epreuves.some((e) => !e.triplet) || filterTriplet === "__sans") && <option value="__sans">Sans triplet</option>}
+                </select>
+              </div>
+            )}
             {matieres.length > 0 && (
               <div className="flex-1 min-w-[140px]">
                 <label className="text-xs text-gray-700 mb-1 block">Filtrer par matière</label>
