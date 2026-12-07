@@ -1146,6 +1146,7 @@ export function SallesSection() {
                               className="cursor-pointer"
                             />
                           </th>
+                          <th className="sticky top-0 z-20 bg-white h-9 text-left px-4 py-2 text-gray-700 font-medium w-20" title="Triplet de la matrice de la journée type">Triplet</th>
                           <th className="sticky top-0 z-20 bg-white h-9 text-left px-4 py-2 text-gray-700 font-medium w-36">Matière</th>
                           <th className="sticky top-0 z-20 bg-white h-9 text-left px-4 py-2 text-gray-700 font-medium w-40">Horaire (prépa → oral)</th>
                           <th className="sticky top-0 z-20 bg-white h-9 text-left px-4 py-2 text-gray-700 font-medium w-20">Salles</th>
@@ -1160,7 +1161,7 @@ export function SallesSection() {
                         const heureGroups = dayGroups.filter((g) => g.heure_debut === h);
                         return [
                           <tr key={`h-${h}`} className={hIdx > 0 ? "border-t-2 border-black/10" : undefined}>
-                            <td colSpan={8} className="px-4 py-1.5 bg-[#f6f6f6] text-[11px] font-bold text-gray-800 tracking-wide sticky top-9 z-10">
+                            <td colSpan={9} className="px-4 py-1.5 bg-[#f6f6f6] text-[11px] font-bold text-gray-800 tracking-wide sticky top-9 z-10">
                               {h.slice(0, 5)} <span className="font-normal text-gray-700">— {heureGroups.reduce((n, g) => n + g.epreuves.length, 0)} créneau(x)</span>
                             </td>
                           </tr>,
@@ -1206,6 +1207,14 @@ export function SallesSection() {
                                       title={hasDoublons ? "Sélectionne les 2 salles parallèles pour une affectation groupée" : undefined}
                                       className="cursor-pointer"
                                     />
+                                  </td>
+                                  {/* Triplet de la case (le même pour toutes ses salles en parallèle) */}
+                                  <td className="px-4 py-2.5 align-top" rowSpan={rowSpan}>
+                                    {g.epreuves.find((e) => e.triplet)?.triplet ? (
+                                      <span className="text-xs font-bold px-2 py-0.5 rounded bg-gray-100 text-gray-900 tabular-nums">{g.epreuves.find((e) => e.triplet)!.triplet}</span>
+                                    ) : (
+                                      <span className="text-gray-700" title="Journée sans numéro de triplet">—</span>
+                                    )}
                                   </td>
                                   <td className="px-4 py-2.5 align-top font-medium text-gray-900" rowSpan={rowSpan}>{g.matiere}</td>
                                   <td className="px-4 py-2.5 align-top font-mono text-xs whitespace-nowrap" rowSpan={rowSpan}>
