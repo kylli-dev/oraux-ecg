@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useToast, useConfirm } from "../Toast";
-import { Plus, Trash2, RotateCcw, Loader2, CheckCircle2, Building2 } from "lucide-react";
+import { Plus, Trash2, RotateCcw, Loader2, CheckCircle2, Building2, AlertTriangle } from "lucide-react";
 import {
   Btn,
   EpreuveFlat,
@@ -157,6 +157,7 @@ export function SallesSection() {
   const [reinitEnCours, setReinitEnCours] = useState(false);
   const [savingDefaults, setSavingDefaults] = useState(false);
   const [surveillants, setSurveillants] = useState<SurveillantItem[]>([]);
+  const [toutesIncoherences, setToutesIncoherences] = useState(false);
 
   const reloadSalles = useCallback(() => {
     get<Salle[]>("parametrages/salles/").then(setSalles).catch(() => {});
@@ -446,6 +447,100 @@ export function SallesSection() {
   }
   const nomSalle = (x: Salle) => x.intitule;
   const nomSurv = (x: SurveillantItem) => `${x.nom} ${x.prenom}`;
+
+  // ── Incohérences ─────────────────────────────────────────────────────────────
+  // Cherchées sur tout le planning, quels que soient les filtres : une salle d'examen
+  // occupée par deux épreuves qui se recouvrent, ou un examinateur / un surveillant
+  // présent sur deux épreuves qui se recouvrent (dans la même salle ou non).
+  type Incoherence = { cle: string; date: string; heure: string; texte: string; ids: number[] };
+  const incoherences: Incoherence[] = [];
+  const motifsParEpreuve = new Map<number, string[]>();
+  const nomsExaminateurs = (e: EpreuveFlat) =>
+    [
+      e.examinateur_id ? `${e.examinateur_nom ?? ""} ${e.examinateur_prenom ?? ""}`.trim() : null,
+      e.examinateur2_id ? `${e.examinateur2_nom ?? ""} ${e.examinateur2_prenom ?? ""}`.trim() : null,
+    ].filter(Boolean).join(" et ") || "sans examinateur";
+  const decrire = (e: EpreuveFlat, avec: "examinateur" | "salle") =>
+    `${e.matiere} ${e.heure_debut.slice(0, 5)}–${e.heure_fin.slice(0, 5)}${(tailleCreneau.get(`${e.date}||${e.matiere}||${e.heure_debut}`) ?? 0) > 1 ? ` #${rangParallele.get(e.id)}` : ""}`
+    + ` (${avec === "examinateur" ? nomsExaminateurs(e) : e.salle_intitule ?? "sans salle"})`;
+  // Regroupe, jour par jour, les épreuves d'une même ressource dont les horaires se
+  // recouvrent (A recouvre B, B recouvre C → un seul groupe A, B, C)
+  function groupesSimultanes(ressources: (e: EpreuveFlat) => { id: number; nom: string }[]) {
+    const parCle = new Map<string, { nom: string; eps: EpreuveFlat[] }>();
+    for (const e of epreuves) {
+      for (const r of ressources(e)) {
+        const k = `${e.date}||${r.id}`;
+        const entree = parCle.get(k) ?? { nom: r.nom, eps: [] };
+        if (!entree.eps.some((x) => x.id === e.id)) entree.eps.push(e);
+        parCle.set(k, entree);
+      }
+    }
+    const res: { nom: string; eps: EpreuveFlat[] }[] = [];
+    for (const { nom, eps } of parCle.values()) {
+      const tries = [...eps].sort((a, b) => enMin(a.heure_debut) - enMin(b.heure_debut));
+      let courant: EpreuveFlat[] = [];
+      let fin = -1;
+      for (const e of tries) {
+        if (courant.length && enMin(e.heure_debut) < fin) {
+          courant.push(e);
+          fin = Math.max(fin, enMin(e.heure_fin));
+        } else {
+          if (courant.length > 1) res.push({ nom, eps: courant });
+          courant = [e];
+          fin = enMin(e.heure_fin);
+        }
+      }
+      if (courant.length > 1) res.push({ nom, eps: courant });
+    }
+    return res;
+  }
+  const ajouterIncoherence = (type: string, nom: string, eps: EpreuveFlat[], texte: string, motif: string) => {
+    const ids = eps.map((e) => e.id).sort((a, b) => a - b);
+    incoherences.push({ cle: `${type}-${nom}-${ids.join(",")}`, date: eps[0].date, heure: eps[0].heure_debut, texte, ids });
+    for (const e of eps) motifsParEpreuve.set(e.id, [...(motifsParEpreuve.get(e.id) ?? []), motif]);
+  };
+  const dejaSignales = new Set<string>();
+  for (const { nom, eps } of groupesSimultanes((e) => [
+    ...(e.examinateur_id ? [{ id: e.examinateur_id, nom: `${e.examinateur_nom ?? ""} ${e.examinateur_prenom ?? ""}`.trim() }] : []),
+    ...(e.examinateur2_id ? [{ id: e.examinateur2_id, nom: `${e.examinateur2_nom ?? ""} ${e.examinateur2_prenom ?? ""}`.trim() }] : []),
+  ])) {
+    const salleCommune = eps.every((e) => e.salle_id != null && e.salle_id === eps[0].salle_id) ? eps[0].salle_intitule : null;
+    if (salleCommune) dejaSignales.add(eps.map((e) => e.id).sort((a, b) => a - b).join(","));
+    ajouterIncoherence(
+      "examinateur", nom, eps,
+      `Examinateur ${nom} sur ${eps.length} épreuves en même temps${salleCommune ? `, dans la même salle ${salleCommune}` : ""} : ${eps.map((e) => decrire(e, "salle")).join(" ; ")}`,
+      `Examinateur ${nom} sur plusieurs épreuves en même temps`,
+    );
+  }
+  for (const { nom, eps } of groupesSimultanes((e) => (e.salle_id ? [{ id: e.salle_id, nom: e.salle_intitule ?? "?" }] : []))) {
+    // Même examinateur, même salle, même moment : déjà signalé ci-dessus
+    if (dejaSignales.has(eps.map((e) => e.id).sort((a, b) => a - b).join(","))) continue;
+    ajouterIncoherence(
+      "salle", nom, eps,
+      `Salle ${nom} occupée par ${eps.length} épreuves en même temps : ${eps.map((e) => decrire(e, "examinateur")).join(" ; ")}`,
+      `Salle ${nom} occupée par plusieurs épreuves en même temps`,
+    );
+  }
+  for (const { nom, eps } of groupesSimultanes((e) => [
+    ...(e.surveillant_id ? [{ id: e.surveillant_id, nom: `${e.surveillant_nom ?? ""} ${e.surveillant_prenom ?? ""}`.trim() }] : []),
+    ...(e.surveillant2_id ? [{ id: e.surveillant2_id, nom: `${e.surveillant2_nom ?? ""} ${e.surveillant2_prenom ?? ""}`.trim() }] : []),
+  ])) {
+    ajouterIncoherence(
+      "surveillant", nom, eps,
+      `Surveillant ${nom} sur ${eps.length} épreuves en même temps : ${eps.map((e) => decrire(e, "salle")).join(" ; ")}`,
+      `Surveillant ${nom} sur plusieurs épreuves en même temps`,
+    );
+  }
+  incoherences.sort((a, b) => a.date.localeCompare(b.date) || a.heure.localeCompare(b.heure));
+  // Affiche le créneau concerné : filtres réduits à sa journée et son heure
+  function voirIncoherence(i: Incoherence) {
+    setFilterMatiere("");
+    setFilterSalle("");
+    setFilterSurvSalle("");
+    setFilterAVerifier(false);
+    setFilterDate(i.date);
+    setFilterHeure(i.heure);
+  }
 
   // Barre d'affectation groupée : épreuves visées et ce qui est pris autour d'elles
   const ciblesBulk = selected.size > 0
@@ -950,6 +1045,40 @@ export function SallesSection() {
             </div>
           )}
 
+          {/* Alerte : incohérences sur tout le planning */}
+          {planningId !== "" && !loading && incoherences.length > 0 && (
+            <div className="rounded-2xl border border-red-300 bg-red-50 px-4 py-3">
+              <div className="flex items-center gap-2">
+                <AlertTriangle className="h-4 w-4 text-red-700 shrink-0" />
+                <p className="text-sm font-semibold text-red-900">
+                  {incoherences.length} incohérence{incoherences.length > 1 ? "s" : ""} sur ce planning
+                </p>
+                {incoherences.length > 5 && (
+                  <button onClick={() => setToutesIncoherences((v) => !v)} className="ml-auto text-xs font-medium text-red-900 underline">
+                    {toutesIncoherences ? "Réduire" : `Tout afficher (${incoherences.length})`}
+                  </button>
+                )}
+              </div>
+              <ul className="mt-2 space-y-1">
+                {(toutesIncoherences ? incoherences : incoherences.slice(0, 5)).map((i) => (
+                  <li key={i.cle} className="flex items-start gap-2 text-xs text-red-950">
+                    <span className="font-semibold whitespace-nowrap">
+                      {new Date(i.date + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" })}
+                    </span>
+                    <span className="flex-1">{i.texte}</span>
+                    <button
+                      onClick={() => voirIncoherence(i)}
+                      className="shrink-0 px-2 py-0.5 rounded border border-red-300 bg-white text-red-900 font-medium hover:bg-red-100 transition"
+                      title="Afficher ce créneau dans le tableau"
+                    >
+                      Voir
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           {/* Modifications ponctuelles */}
           {planningId !== "" && dates.length > 0 && (
             <div className="flex items-center gap-2 pt-1">
@@ -1051,7 +1180,7 @@ export function SallesSection() {
                             const conflit = (prises: Map<number, string>, v: number | null) => v != null && prises.has(v);
                             const bordure = (en: boolean) => (en ? "border-amber-500 bg-amber-50" : "bg-white");
                             return (
-                            <tr key={ep.id} className={`border-b border-black/[0.04] last:border-0 ${isSelected ? "bg-amber-50/60" : "hover:bg-black/[0.01]"}`}>
+                            <tr key={ep.id} className={`border-b border-black/[0.04] last:border-0 ${motifsParEpreuve.has(ep.id) ? "bg-red-50" : isSelected ? "bg-amber-50/60" : "hover:bg-black/[0.01]"}`}>
                               {epIdx === 0 && (
                                 <>
                                   <td className="px-4 py-2.5 align-top" rowSpan={rowSpan}>
@@ -1100,7 +1229,12 @@ export function SallesSection() {
                                   </td>
                                 </>
                               )}
-                              <td className="px-4 py-2.5">
+                              <td className="px-4 py-2.5 whitespace-nowrap">
+                                {motifsParEpreuve.has(ep.id) && (
+                                  <span title={motifsParEpreuve.get(ep.id)!.join("\n")} className="inline-flex align-middle mr-1.5 cursor-help">
+                                    <AlertTriangle className="h-3.5 w-3.5 text-red-700" />
+                                  </span>
+                                )}
                                 {(tailleCreneau.get(key) ?? 0) > 1 && (
                                   <span className="text-[9px] text-gray-700 font-mono mr-1.5 align-middle">#{rangParallele.get(ep.id)}</span>
                                 )}
