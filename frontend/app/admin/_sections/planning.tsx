@@ -2054,7 +2054,9 @@ function DemiJourneeCard({
   const accentColor = isMatin ? "#B45309" : "#4338CA";
 
   return (
-    <div className="rounded-xl border bg-white shadow-sm overflow-hidden">
+    // overflow-clip (et non hidden / auto) : l'en-tête Horaire / matières reste figé en haut
+    // de la page au défilement ; un conteneur qui défile lui-même l'en empêcherait
+    <div className="rounded-xl border bg-white shadow-sm overflow-clip">
       {/* En-tête */}
       <div className="flex items-center justify-between px-4 py-3 border-b" style={{ backgroundColor: "#F5F5F5", borderLeftWidth: 4, borderLeftColor: accentColor }}>
         <div className="flex items-center gap-2">
@@ -2079,14 +2081,17 @@ function DemiJourneeCard({
       {dj.epreuves.length === 0 ? (
         <p className="px-4 py-5 text-sm text-gray-800 text-center">Aucune épreuve</p>
       ) : (
-        <div className="overflow-x-auto">
+        // Petits écrans : défilement horizontal (l'en-tête n'y est pas figé) ; à partir de md,
+        // la matrice tient dans la largeur et l'en-tête reste visible en descendant
+        <div className="overflow-x-auto md:overflow-x-clip">
           <table className="w-full text-sm border-collapse">
-            <thead>
-              {/* Remplissage neutre ; matin / après-midi restent distingués par le liseré et le texte */}
+            <thead className="sticky top-0 z-10">
+              {/* Remplissage neutre ; matin / après-midi restent distingués par le liseré et le texte.
+                  Trait sous l'en-tête en ombre : la bordure d'une cellule figée disparaît au défilement */}
               <tr style={{ backgroundColor: "#FAFAFA" }}>
-                <th className="px-3 py-2 text-left font-semibold text-gray-900 border-b border-black/10 whitespace-nowrap">Horaire</th>
+                <th className="px-3 py-2 text-left font-semibold text-gray-900 whitespace-nowrap" style={{ backgroundColor: "#FAFAFA", boxShadow: "inset 0 -1px 0 rgba(0,0,0,0.10)" }}>Horaire</th>
                 {djMatieres.map(m => (
-                  <th key={m} className="px-3 py-2 text-center font-semibold border-b border-black/10 whitespace-nowrap" style={{ color: accentColor }}>{m}</th>
+                  <th key={m} className="px-3 py-2 text-center font-semibold whitespace-nowrap" style={{ color: accentColor, backgroundColor: "#FAFAFA", boxShadow: "inset 0 -1px 0 rgba(0,0,0,0.10)" }}>{m}</th>
                 ))}
               </tr>
             </thead>
