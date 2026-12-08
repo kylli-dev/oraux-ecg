@@ -256,21 +256,25 @@ export function PretAPublierSection() {
           {parDate.map(({ date, lignes, tousDuJour }) => {
             const complets = tousDuJour.filter(estComplet).length;
             return (
-              <div key={date} className="bg-white rounded-2xl border border-black/5 shadow-sm overflow-hidden">
-                <div className="px-4 py-2.5 bg-black/[0.02] border-b border-black/5 flex items-center justify-between">
+              // overflow-clip (et non hidden / auto) : le jour et les en-têtes de colonnes restent
+              // figés en haut de la page au défilement, tant qu'on est dans la journée
+              <div key={date} className="bg-white rounded-2xl border border-black/5 shadow-sm overflow-clip">
+                <div className="sticky top-0 z-20 h-10 px-4 bg-[#F7F7F7] border-b border-black/5 flex items-center justify-between">
                   <span className="text-sm font-semibold text-gray-900 capitalize">{fmtJour(date)}</span>
                   <span className={`text-xs font-medium ${complets === tousDuJour.length ? "text-emerald-700" : "text-amber-800"}`}>
                     {complets} / {tousDuJour.length} créneau(x) complet(s)
                   </span>
                 </div>
-                <div className="overflow-x-auto">
+                <div className="overflow-x-clip">
                   <table className="w-full text-sm">
-                    <thead>
-                      <tr className="border-b border-black/5 text-xs">
-                        <th className="text-left px-4 py-2 text-gray-700 font-medium w-28">Heure</th>
-                        <th className="text-left px-4 py-2 text-gray-700 font-medium">Matière</th>
-                        <th className="text-left px-4 py-2 text-gray-700 font-medium w-20">Triplet</th>
-                        <th className="text-left px-4 py-2 text-gray-700 font-medium">Affectations</th>
+                    {/* Sous la barre du jour (h-10) ; trait en ombre : la bordure d'une cellule figée
+                        disparaît au défilement */}
+                    <thead className="sticky top-10 z-10 bg-white shadow-[0_1px_0_rgba(0,0,0,0.08)]">
+                      <tr className="text-xs">
+                        <th className="text-left px-4 py-2 text-gray-800 font-semibold bg-white w-28">Heure</th>
+                        <th className="text-left px-4 py-2 text-gray-800 font-semibold bg-white">Matière</th>
+                        <th className="text-left px-4 py-2 text-gray-800 font-semibold bg-white w-20">Triplet</th>
+                        <th className="text-left px-4 py-2 text-gray-800 font-semibold bg-white">Affectations</th>
                       </tr>
                     </thead>
                     <tbody>
