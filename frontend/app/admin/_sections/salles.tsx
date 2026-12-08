@@ -162,6 +162,10 @@ export function SallesSection() {
   // Surveillants de l'affectation groupée : "" = inchangé, "null" = aucun, sinon l'id
   const [bulkSurvId, setBulkSurvId] = useState<string>("");
   const [bulkSurv2Id, setBulkSurv2Id] = useState<string>("");
+  // Mode « #1, #2… en une fois » (bulkRang === "par") : un choix par salle parallèle.
+  // Valeurs comme ci-dessus : "" = inchangé, "null" = aucun, sinon l'id
+  type ChoixRang = { salle: string; prep: string; surv: string; surv2: string };
+  const [choixParRang, setChoixParRang] = useState<Record<number, ChoixRang>>({});
   // Salles par défaut
   type SalleDefaut = { matiere: string; salle_id: number | null; salle_preparation_id: number | null; surveillant_id: number | null; surveillant2_id: number | null };
   type SurveillantItem = { id: number; nom: string; prenom: string; actif: boolean };
@@ -331,43 +335,60 @@ export function SallesSection() {
     setSalles((prev) => prev.filter((s) => s.id !== id));
   }
 
+  const choixVide = (c: ChoixRang) => c.salle === "" && c.prep === "" && c.surv === "" && c.surv2 === "";
+  const choixDuRang = (r: number): ChoixRang => choixParRang[r] ?? { salle: "", prep: "", surv: "", surv2: "" };
+  function setChoixRang(r: number, patch: Partial<ChoixRang>) {
+    setChoixParRang((prev) => ({ ...prev, [r]: { ...choixDuRang(r), ...patch } }));
+  }
+  const idOuNull = (v: string) => (v === "null" ? null : Number(v));
+
   async function applyBulkSelection() {
     if (selected.size === 0) return;
     setSaving(-1);
     try {
-      // Une seule requête pour toutes les épreuves (une par épreuve et par champ saturait
-      // le navigateur : ERR_INSUFFICIENT_RESOURCES)
-      const ids = epreuves
-        .filter((e) => selected.has(`${e.date}||${e.matiere}||${e.heure_debut}`) && estDansRang(e))
-        .map((e) => e.id);
-      const champs: Record<string, number | null> = {};
-      if (bulkSalleId !== "") champs.salle_id = bulkSalleId && bulkSalleId !== "null" ? Number(bulkSalleId) : null;
-      if (bulkSallePrepId !== "") champs.salle_preparation_id = bulkSallePrepId && bulkSallePrepId !== "null" ? Number(bulkSallePrepId) : null;
-      if (bulkSurvId !== "") champs.surveillant_id = bulkSurvId === "null" ? null : Number(bulkSurvId);
-      if (bulkSurv2Id !== "") champs.surveillant2_id = bulkSurv2Id === "null" ? null : Number(bulkSurv2Id);
-      if (ids.length > 0) await post(`plannings/${planningId}/epreuves/affecter-groupe`, { epreuve_ids: ids, ...champs });
+      // Lots à appliquer : un seul (rang choisi ou toutes les salles), ou un par salle
+      // parallèle en mode « #1, #2… en une fois »
+      const lots: { rang?: number; garde: (e: EpreuveFlat) => boolean; c: ChoixRang }[] = bulkRang === "par"
+        ? Array.from({ length: maxRangSelection }, (_, i) => i + 1)
+            .filter((r) => !choixVide(choixDuRang(r)))
+            .map((r) => ({ rang: r, garde: (e: EpreuveFlat) => rangParallele.get(e.id) === r, c: choixDuRang(r) }))
+        : [{ garde: estDansRang, c: { salle: bulkSalleId, prep: bulkSallePrepId, surv: bulkSurvId, surv2: bulkSurv2Id } }];
+      const estSel = (e: EpreuveFlat) => selected.has(`${e.date}||${e.matiere}||${e.heure_debut}`);
+      // Une seule requête par lot (une par épreuve et par champ saturait le navigateur :
+      // ERR_INSUFFICIENT_RESOURCES)
+      for (const { garde, c } of lots) {
+        const ids = epreuves.filter((e) => estSel(e) && garde(e)).map((e) => e.id);
+        const champs: Record<string, number | null> = {};
+        if (c.salle !== "") champs.salle_id = idOuNull(c.salle);
+        if (c.prep !== "") champs.salle_preparation_id = idOuNull(c.prep);
+        if (c.surv !== "") champs.surveillant_id = idOuNull(c.surv);
+        if (c.surv2 !== "") champs.surveillant2_id = idOuNull(c.surv2);
+        if (ids.length > 0) await post(`plannings/${planningId}/epreuves/affecter-groupe`, { epreuve_ids: ids, ...champs });
+      }
       setEpreuves((prev) =>
         prev.map((e) => {
-          const key = `${e.date}||${e.matiere}||${e.heure_debut}`;
-          if (!selected.has(key) || !estDansRang(e)) return e;
+          if (!estSel(e)) return e;
+          const lot = lots.find((l) => l.garde(e));
+          if (!lot) return e;
+          const { c } = lot;
           const updates: Partial<EpreuveFlat> = {};
-          if (bulkSalleId !== "") {
-            updates.salle_id = bulkSalleId !== "null" ? Number(bulkSalleId) : null;
-            updates.salle_intitule = salles.find((s) => s.id === Number(bulkSalleId))?.intitule ?? null;
+          if (c.salle !== "") {
+            updates.salle_id = idOuNull(c.salle);
+            updates.salle_intitule = salles.find((s) => s.id === Number(c.salle))?.intitule ?? null;
             updates.salle_verifiee = false;
           }
-          if (bulkSallePrepId !== "") {
-            updates.salle_preparation_id = bulkSallePrepId !== "null" ? Number(bulkSallePrepId) : null;
-            updates.salle_preparation_intitule = salles.find((s) => s.id === Number(bulkSallePrepId))?.intitule ?? null;
+          if (c.prep !== "") {
+            updates.salle_preparation_id = idOuNull(c.prep);
+            updates.salle_preparation_intitule = salles.find((s) => s.id === Number(c.prep))?.intitule ?? null;
           }
-          if (bulkSurvId !== "") {
-            const s = bulkSurvId === "null" ? null : surveillants.find((x) => x.id === Number(bulkSurvId)) ?? null;
+          if (c.surv !== "") {
+            const s = c.surv === "null" ? null : surveillants.find((x) => x.id === Number(c.surv)) ?? null;
             updates.surveillant_id = s?.id ?? null;
             updates.surveillant_nom = s?.nom ?? null;
             updates.surveillant_prenom = s?.prenom ?? null;
           }
-          if (bulkSurv2Id !== "") {
-            const s = bulkSurv2Id === "null" ? null : surveillants.find((x) => x.id === Number(bulkSurv2Id)) ?? null;
+          if (c.surv2 !== "") {
+            const s = c.surv2 === "null" ? null : surveillants.find((x) => x.id === Number(c.surv2)) ?? null;
             updates.surveillant2_id = s?.id ?? null;
             updates.surveillant2_nom = s?.nom ?? null;
             updates.surveillant2_prenom = s?.prenom ?? null;
@@ -380,8 +401,12 @@ export function SallesSection() {
       setBulkSallePrepId("");
       setBulkSurvId("");
       setBulkSurv2Id("");
+      setChoixParRang({});
       setBulkRang("");
-      toast.success(`Affectation appliquée à ${selected.size} groupe(s)${bulkRang ? ` (salle #${bulkRang} uniquement)` : ""}`);
+      const precision = bulkRang === "par"
+        ? ` (salles ${lots.map((l) => `#${l.rang}`).join(", ")})`
+        : bulkRang ? ` (salle #${bulkRang} uniquement)` : "";
+      toast.success(`Affectation appliquée à ${selected.size} groupe(s)${precision}`);
     } finally {
       setSaving(null);
     }
@@ -398,7 +423,7 @@ export function SallesSection() {
     tailleCreneau.set(k, n);
     rangParallele.set(e.id, n);
   }
-  const estDansRang = (e: EpreuveFlat) => !bulkRang || rangParallele.get(e.id) === Number(bulkRang);
+  const estDansRang = (e: EpreuveFlat) => !bulkRang || bulkRang === "par" || rangParallele.get(e.id) === Number(bulkRang);
   // Rangs proposés dans la barre : jusqu'au plus grand nombre de salles parallèles sélectionnées
   const maxRangSelection = Math.max(0, ...Array.from(selected).map((k) => tailleCreneau.get(k) ?? 0));
 
@@ -1080,8 +1105,50 @@ export function SallesSection() {
                   {Array.from({ length: maxRangSelection }, (_, i) => String(i + 1)).map((r) => (
                     <option key={r} value={r}>Salle #{r} uniquement</option>
                   ))}
+                  <option value="par">{Array.from({ length: maxRangSelection }, (_, i) => `#${i + 1}`).join(", ")} en une fois</option>
                 </select>
               )}
+              {bulkRang === "par" && maxRangSelection > 1 && (
+                <div className="basis-full order-last space-y-2">
+                  {Array.from({ length: maxRangSelection }, (_, i) => i + 1).map((r) => {
+                    const c = choixDuRang(r);
+                    const cibles = ciblesBulk.filter((e) => rangParallele.get(e.id) === r);
+                    const occR = occupations(cibles);
+                    // Salle d'examen : déjà prise ailleurs, choisie en préparation de ce rang,
+                    // ou choisie comme salle d'examen d'une autre salle parallèle (même heure)
+                    let prisesExamen = avecAutreRole(occR.salles, idBulk(c.prep), "déjà salle de préparation");
+                    for (let k = 1; k <= maxRangSelection; k++) {
+                      if (k !== r) prisesExamen = avecAutreRole(prisesExamen, idBulk(choixDuRang(k).salle), `choisie pour #${k}`);
+                    }
+                    return (
+                      <div key={r} className="flex items-center gap-2 flex-wrap">
+                        <span className="text-xs font-semibold text-gray-900 w-16">Salle #{r}</span>
+                        <select value={c.salle} onChange={(e) => setChoixRang(r, { salle: e.target.value })} className="border rounded-lg px-2 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-black/15">
+                          <option value="">— Salle d&apos;examen —</option>
+                          <option value="null">Aucune</option>
+                          {optionsOccupees(activeSalles, nomSalle, prisesExamen, null, ciblesSeChevauchent(cibles))}
+                        </select>
+                        <select value={c.prep} onChange={(e) => setChoixRang(r, { prep: e.target.value })} className="border rounded-lg px-2 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-black/15">
+                          <option value="">— Salle de préparation —</option>
+                          <option value="null">Aucune</option>
+                          {optionsOccupees(activeSalles, nomSalle, avecAutreRole(occR.prepas, idBulk(c.salle), "déjà salle d'examen"), null)}
+                        </select>
+                        <select value={c.surv} onChange={(e) => setChoixRang(r, { surv: e.target.value })} className="border rounded-lg px-2 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-black/15">
+                          <option value="">— Surveillant —</option>
+                          <option value="null">Aucun</option>
+                          {optionsOccupees(surveillants.filter((s) => s.actif), nomSurv, occR.survs, null, false, false)}
+                        </select>
+                        <select value={c.surv2} onChange={(e) => setChoixRang(r, { surv2: e.target.value })} className="border rounded-lg px-2 py-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-black/15">
+                          <option value="">— Surveillant 2 —</option>
+                          <option value="null">Aucun</option>
+                          {optionsOccupees(surveillants.filter((s) => s.actif && String(s.id) !== c.surv), nomSurv, occR.survs, null, false, false)}
+                        </select>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+              {bulkRang !== "par" && (<>
               <select
                 value={bulkSalleId}
                 onChange={(e) => setBulkSalleId(e.target.value)}
@@ -1120,22 +1187,25 @@ export function SallesSection() {
                   surveillants.filter((s) => s.actif && String(s.id) !== bulkSurvId), nomSurv, occBulk.survs, null, false, false,
                 )}
               </select>
+              </>)}
               <button
                 onClick={applyBulkSelection}
-                disabled={saving === -1 || (bulkSalleId === "" && bulkSallePrepId === "" && bulkSurvId === "" && bulkSurv2Id === "")}
+                disabled={saving === -1 || (bulkRang === "par"
+                  ? Array.from({ length: maxRangSelection }, (_, i) => i + 1).every((r) => choixVide(choixDuRang(r)))
+                  : bulkSalleId === "" && bulkSallePrepId === "" && bulkSurvId === "" && bulkSurv2Id === "")}
                 className="px-3 py-1.5 rounded-lg text-xs text-white font-medium disabled:opacity-40 transition"
                 style={{ backgroundColor: RED }}
               >
                 Appliquer
               </button>
-              <button onClick={() => { setSelected(new Set()); setBulkRang(""); }} className="text-xs text-gray-700 hover:text-black transition ml-auto">
+              <button onClick={() => { setSelected(new Set()); setBulkRang(""); setChoixParRang({}); }} className="text-xs text-gray-700 hover:text-black transition ml-auto">
                 Annuler
               </button>
-              {chevauchementBulk && (
+              {chevauchementBulk && bulkRang !== "par" && (
                 <p className="basis-full text-xs text-amber-900">
                   Les créneaux sélectionnés ont lieu en même temps : une même salle d&apos;examen ne peut pas leur être donnée à tous (salles grisées).
                   Les surveillants restent possibles (surveillant d&apos;étage), mais le chevauchement sera signalé en alerte.
-                  {maxRangSelection > 1 ? " Pour les salles, choisissez « Salle #N uniquement » (un jury à la fois) ou réduisez la sélection." : " Pour les salles, réduisez la sélection."}
+                  {maxRangSelection > 1 ? " Pour les salles, choisissez « #1, #2… en une fois » (une salle par jury), « Salle #N uniquement » ou réduisez la sélection." : " Pour les salles, réduisez la sélection."}
                 </p>
               )}
             </div>
