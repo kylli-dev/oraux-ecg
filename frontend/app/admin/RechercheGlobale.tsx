@@ -5,8 +5,10 @@
 // examinateurs, par date d'oral (le candidat aussi par le nom de ses examinateurs). Chaque
 // résultat affiche ce contexte en 2e ligne (jour d'oral, examinateurs). Les listes sont chargées
 // à l'ouverture ; un choix ouvre l'écran concerné (voir allerRecherche dans page.tsx).
+// Sans texte tapé : les derniers éléments ouverts (« Récents », retenus dans ce navigateur),
+// puis les sections.
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { CalendarDays, GraduationCap, LayoutList, Search, Shield, Users } from "lucide-react";
+import { CalendarDays, Clock, GraduationCap, LayoutList, Search, Shield, Users } from "lucide-react";
 
 type Personne = { id: number; nom: string; prenom: string; email?: string | null; code_acces?: string | null };
 type CandidatBrut = Personne & { planning_id: number; statut?: string };
@@ -54,6 +56,24 @@ const GROUPES: { type: ResultatRecherche["type"]; titre: string; icon: React.Ele
 ];
 const PAR_GROUPE = 6;
 
+// Derniers éléments ouverts depuis la recherche, du plus récent au plus ancien
+const CLE_RECENTS = "admin:recherche:recents";
+const MAX_RECENTS = 8;
+type Recent = { r: ResultatRecherche; titre: string; detail: string };
+const cleResultat = (r: ResultatRecherche) => `${r.type}-${"id" in r ? r.id : r.key}`;
+function lireRecents(): Recent[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(CLE_RECENTS) ?? "[]");
+    return Array.isArray(v) ? v.filter((x) => x && x.r && x.r.type && x.titre) : [];
+  } catch { return []; }
+}
+function ecrireRecents(liste: Recent[]) {
+  try { localStorage.setItem(CLE_RECENTS, JSON.stringify(liste.slice(0, MAX_RECENTS))); } catch { /* stockage indisponible */ }
+}
+const ICONE_TYPE: Record<ResultatRecherche["type"], React.ElementType> = {
+  candidat: Users, examinateur: GraduationCap, surveillant: Shield, planning: CalendarDays, section: LayoutList,
+};
+
 // Minuscules sans accents : « Héloïse » se trouve en tapant « heloise »
 const normaliser = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
@@ -66,6 +86,7 @@ export default function RechercheGlobale({ get, sections, onChoisir, onFermer }:
   const [texte, setTexte] = useState("");
   const [lignes, setLignes] = useState<Ligne[] | null>(null);
   const [actif, setActif] = useState(0);
+  const [recents, setRecents] = useState<Recent[]>(lireRecents);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -128,17 +149,37 @@ export default function RechercheGlobale({ get, sections, onChoisir, onFermer }:
     });
   }, [get, sections]);
 
-  // Tous les mots tapés doivent apparaître (dans n'importe quel ordre) ; sans texte, les sections
-  const resultats = useMemo(() => {
+  // Tous les mots tapés doivent apparaître (dans n'importe quel ordre). Sans texte : les
+  // récents (avec leurs informations à jour quand l'élément existe encore), puis les sections.
+  const blocs = useMemo(() => {
     if (!lignes) return [];
     const mots = normaliser(texte).split(/\s+/).filter(Boolean);
-    const trouvees = mots.length
-      ? lignes.filter((l) => mots.every((m) => l.texte.includes(m)))
-      : lignes.filter((l) => l.r.type === "section");
-    return GROUPES.flatMap((g) => trouvees.filter((l) => l.r.type === g.type).slice(0, PAR_GROUPE));
-  }, [lignes, texte]);
+    if (!mots.length) {
+      const parCle = new Map(lignes.map((l) => [cleResultat(l.r), l]));
+      const rec: Ligne[] = recents
+        .filter((x) => x.r.type === "section" || parCle.has(cleResultat(x.r)))
+        .map((x) => parCle.get(cleResultat(x.r)) ?? { ...x, texte: "" });
+      const sectionsSeules = lignes.filter((l) => l.r.type === "section");
+      return [
+        ...(rec.length ? [{ cle: "recents", titre: "Récents", lignes: rec }] : []),
+        { cle: "section", titre: "Sections", lignes: sectionsSeules },
+      ].filter((b) => b.lignes.length);
+    }
+    const trouvees = lignes.filter((l) => mots.every((m) => l.texte.includes(m)));
+    return GROUPES.map((g) => ({
+      cle: g.type, titre: g.titre, lignes: trouvees.filter((l) => l.r.type === g.type).slice(0, PAR_GROUPE),
+    })).filter((b) => b.lignes.length);
+  }, [lignes, texte, recents]);
+  const resultats = useMemo(() => blocs.flatMap((b) => b.lignes), [blocs]);
 
-  const choisir = (l: Ligne | undefined) => { if (l) onChoisir(l.r); };
+  const choisir = (l: Ligne | undefined) => {
+    if (!l) return;
+    const cle = cleResultat(l.r);
+    const suite = [{ r: l.r, titre: l.titre, detail: l.detail }, ...lireRecents().filter((x) => cleResultat(x.r) !== cle)];
+    ecrireRecents(suite);
+    onChoisir(l.r);
+  };
+  const effacerRecents = () => { ecrireRecents([]); setRecents([]); setActif(0); inputRef.current?.focus(); };
 
   const clavier = (e: React.KeyboardEvent) => {
     if (e.key === "Escape") { e.preventDefault(); onFermer(); }
@@ -174,19 +215,30 @@ export default function RechercheGlobale({ get, sections, onChoisir, onFermer }:
           ) : resultats.length === 0 ? (
             <p className="px-4 py-6 text-sm text-gray-700 text-center">Aucun résultat pour « {texte} »</p>
           ) : (
-            GROUPES.map((g) => {
-              const duGroupe = resultats.filter((l) => l.r.type === g.type);
-              if (!duGroupe.length) return null;
-              const Icon = g.icon;
+            blocs.map((b) => {
+              const estRecents = b.cle === "recents";
               return (
-                <div key={g.type} className="mb-1">
-                  <p className="px-4 pt-2 pb-1 text-[10px] uppercase tracking-widest font-semibold text-gray-700">{g.titre}</p>
-                  {duGroupe.map((l) => {
+                <div key={b.cle} className="mb-1">
+                  <p className="flex items-center px-4 pt-2 pb-1 text-[10px] uppercase tracking-widest font-semibold text-gray-700">
+                    {estRecents && <Clock className="h-3 w-3 mr-1.5" />}
+                    {b.titre}
+                    {estRecents && (
+                      <button
+                        type="button"
+                        onClick={effacerRecents}
+                        className="ml-auto normal-case tracking-normal text-[11px] font-medium text-gray-800 hover:text-black underline underline-offset-2"
+                      >
+                        Effacer
+                      </button>
+                    )}
+                  </p>
+                  {b.lignes.map((l) => {
                     index++;
                     const i = index;
+                    const Icon = ICONE_TYPE[l.r.type];
                     return (
                       <button
-                        key={`${l.r.type}-${"id" in l.r ? l.r.id : l.r.key}`}
+                        key={cleResultat(l.r)}
                         type="button"
                         onMouseEnter={() => setActif(i)}
                         onClick={() => choisir(l)}
