@@ -429,9 +429,10 @@ export function CandidatsSection() {
                     <button onClick={() => setSelection(new Set())} className="text-xs text-gray-800 underline hover:text-gray-900">Désélectionner</button>
                   </div>
                 )}
-                <div className="rounded-xl border bg-white shadow-sm overflow-hidden">
+                {/* overflow-clip (et non hidden) : en-têtes figés en haut de la page au défilement */}
+                <div className="rounded-xl border bg-white shadow-sm overflow-clip">
                   <table className="w-full text-sm">
-                    <thead>
+                    <thead className="sticky top-0 z-10 bg-[#F5F5F5] shadow-[0_1px_0_rgba(0,0,0,0.08)]">
                       <tr className="bg-[#F5F5F5] text-left">
                         <th className="pl-5 pr-1 py-3.5 w-8">
                           <input type="checkbox" checked={toutSelectionne} onChange={basculerTout} aria-label="Tout sélectionner (liste filtrée)" className="accent-[#C62828] cursor-pointer" />
@@ -2543,11 +2544,13 @@ function GestionCandidatsTab({ planningId }: { planningId: number }) {
                     const allMatieres = [...new Set(trips.flatMap(t => t.epreuves.map(e => e.matiere)))].sort();
                     return (
                       <div key={date}>
-                        <p className="text-xs font-semibold text-gray-800 mb-2 capitalize">{fmt_date(date)}</p>
-                        <div className="rounded-lg border overflow-hidden">
-                          <div className="overflow-x-auto">
+                        {/* Jour puis en-têtes figés en haut de la colonne (qui défile) tant qu'on
+                            est dans cette journée ; overflow-clip pour ne pas casser le figé */}
+                        <p className="sticky top-0 z-20 h-8 flex items-center bg-white text-xs font-semibold text-gray-800 capitalize">{fmt_date(date)}</p>
+                        <div className="rounded-lg border overflow-clip">
+                          <div className="overflow-x-clip">
                           <table className="w-full text-xs">
-                            <thead>
+                            <thead className="sticky top-8 z-10 bg-gray-50 shadow-[0_1px_0_rgba(0,0,0,0.08)]">
                               <tr className="bg-gray-50 text-left">
                                 <th className="px-3 py-2 text-gray-700 font-semibold">Heure</th>
                                 {allMatieres.map(m => (
