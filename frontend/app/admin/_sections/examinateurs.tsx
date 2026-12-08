@@ -13,6 +13,7 @@ import {
   GraduationCap,
   CheckCircle2,
   Send,
+  AlertTriangle,
 } from "lucide-react";
 import {
   BandeauTripletsSansNumero,
@@ -201,6 +202,67 @@ function AffectationTab({ planningId, examinateurs, filtresInitiaux, onOuvrirExa
   });
 
   const dates = Array.from(new Set(filtered.map((e) => e.date))).sort();
+
+  // ── Incohérences : examinateur sur deux épreuves en même temps ───────────────
+  // Cherchées sur tout le planning, quels que soient les filtres (mêmes règles que l'encadré
+  // de Salles & surveillants et que la cloche) ; une épreuve annulée ne compte pas
+  const enMinutes = (h: string) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5));
+  const incoherencesEx: { cle: string; date: string; texte: string }[] = [];
+  const motifsEx = new Map<number, string>();
+  {
+    const parCle = new Map<string, { nom: string; eps: EpreuveFlat[] }>();
+    for (const e of epreuves) {
+      if (e.statut === "ANNULEE") continue;
+      const membres = [
+        e.examinateur_id ? { id: e.examinateur_id, nom: `${e.examinateur_nom ?? ""} ${e.examinateur_prenom ?? ""}`.trim() } : null,
+        e.examinateur2_id ? { id: e.examinateur2_id, nom: `${e.examinateur2_nom ?? ""} ${e.examinateur2_prenom ?? ""}`.trim() } : null,
+      ];
+      for (const m of membres) {
+        if (!m) continue;
+        const k = `${e.date}||${m.id}`;
+        const entree = parCle.get(k) ?? { nom: m.nom, eps: [] };
+        if (!entree.eps.some((x) => x.id === e.id)) entree.eps.push(e);
+        parCle.set(k, entree);
+      }
+    }
+    for (const { nom, eps } of parCle.values()) {
+      // Regroupe les épreuves qui se recouvrent (A recouvre B, B recouvre C → un seul groupe)
+      const tries = [...eps].sort((a, b) => enMinutes(a.heure_debut) - enMinutes(b.heure_debut));
+      const groupes: EpreuveFlat[][] = [];
+      let courant: EpreuveFlat[] = [];
+      let fin = -1;
+      for (const e of tries) {
+        if (courant.length && enMinutes(e.heure_debut) < fin) {
+          courant.push(e);
+          fin = Math.max(fin, enMinutes(e.heure_fin));
+        } else {
+          if (courant.length > 1) groupes.push(courant);
+          courant = [e];
+          fin = enMinutes(e.heure_fin);
+        }
+      }
+      if (courant.length > 1) groupes.push(courant);
+      for (const g of groupes) {
+        const salleCommune = g.every((e) => e.salle_id != null && e.salle_id === g[0].salle_id) ? g[0].salle_intitule : null;
+        incoherencesEx.push({
+          cle: `${nom}-${g.map((e) => e.id).join(",")}`,
+          date: g[0].date,
+          texte: `${nom} sur ${g.length} épreuves en même temps${salleCommune ? `, dans la même salle ${salleCommune}` : ""} : `
+            + g.map((e) => `${e.matiere} ${e.heure_debut.slice(0, 5)}–${e.heure_fin.slice(0, 5)} (${e.salle_intitule ? `salle ${e.salle_intitule}` : "sans salle"})`).join(" ; "),
+        });
+        for (const e of g) motifsEx.set(e.id, `Examinateur ${nom} sur plusieurs épreuves en même temps`);
+      }
+    }
+    incoherencesEx.sort((a, b) => a.date.localeCompare(b.date));
+  }
+  const [toutesIncoherencesEx, setToutesIncoherencesEx] = useState(false);
+  // Affiche la journée concernée, filtres vidés (les épreuves en cause sont en rouge)
+  function voirIncoherenceEx(date: string) {
+    setSelectedExId("");
+    setFilterMatiere(""); setFilterSession(""); setFilterHeure(""); setFilterTriplet("");
+    setFilterEtat(""); setFilterEx2(""); setFilterDoublon("");
+    setFilterDate(date);
+  }
 
   // Toggle slot in selection (skip indispos)
   function toggle(id: number, indispo: boolean) {
@@ -439,6 +501,40 @@ function AffectationTab({ planningId, examinateurs, filtresInitiaux, onOuvrirExa
         )}
       </div>
 
+      {/* Incohérences : examinateur sur deux épreuves en même temps */}
+      {incoherencesEx.length > 0 && (
+        <div className="rounded-xl border border-red-300 bg-red-50 px-4 py-3">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="h-4 w-4 text-red-700 shrink-0" />
+            <p className="text-sm font-semibold text-red-900">
+              {incoherencesEx.length} examinateur{incoherencesEx.length > 1 ? "s" : ""} sur plusieurs épreuves en même temps
+            </p>
+            {incoherencesEx.length > 5 && (
+              <button onClick={() => setToutesIncoherencesEx((v) => !v)} className="ml-auto text-xs font-medium text-red-900 underline">
+                {toutesIncoherencesEx ? "Réduire" : `Tout afficher (${incoherencesEx.length})`}
+              </button>
+            )}
+          </div>
+          <ul className="mt-2 space-y-1">
+            {(toutesIncoherencesEx ? incoherencesEx : incoherencesEx.slice(0, 5)).map((i) => (
+              <li key={i.cle} className="flex items-start gap-2 text-xs text-red-950">
+                <span className="font-semibold whitespace-nowrap">
+                  {new Date(i.date + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" })}
+                </span>
+                <span className="flex-1">{i.texte}</span>
+                <button
+                  onClick={() => voirIncoherenceEx(i.date)}
+                  className="shrink-0 px-2 py-0.5 rounded border border-red-300 bg-white text-red-900 font-medium hover:bg-red-100 transition"
+                  title="Afficher cette journée (épreuves en cause en rouge)"
+                >
+                  Voir
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       {/* Conflicts */}
       {conflicts.length > 0 && (
         <div className="bg-amber-50 border border-amber-200 rounded-xl p-4">
@@ -518,7 +614,7 @@ function AffectationTab({ planningId, examinateurs, filtresInitiaux, onOuvrirExa
                           key={ep.id}
                           onClick={() => selectedExId && toggle(ep.id, indispo)}
                           className={`border-b last:border-0 transition cursor-default ${
-                            isChecked ? "bg-red-50/60" : i % 2 === 0 ? "" : "bg-black/[0.01]"
+                            motifsEx.has(ep.id) ? "bg-red-50" : isChecked ? "bg-red-50/60" : i % 2 === 0 ? "" : "bg-black/[0.01]"
                           } ${selectedExId && !indispo ? "hover:bg-black/[0.02] cursor-pointer" : ""}`}
                         >
                           {selectedExId && (
@@ -543,6 +639,9 @@ function AffectationTab({ planningId, examinateurs, filtresInitiaux, onOuvrirExa
                             )}
                           </td>
                           <td className="px-4 py-3 font-mono text-xs text-gray-800 whitespace-nowrap">
+                            {motifsEx.has(ep.id) && (
+                              <span title={motifsEx.get(ep.id)} className="mr-1.5 cursor-help text-red-700 font-sans font-bold">⚠</span>
+                            )}
                             {ep.heure_debut.slice(0,5)} – {ep.heure_fin.slice(0,5)}
                             {bloque && (
                               <span title={bloque.detail} className="ml-1.5 text-[10px] bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded font-medium">{bloque.court}</span>

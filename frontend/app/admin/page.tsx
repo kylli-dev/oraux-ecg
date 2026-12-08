@@ -217,6 +217,18 @@ export default function AdminPage() {
     }
     // Incohérence d'affectation ou problème signalé par un surveillant (salle, matériel…) :
     // Salles & surveillants sur ce planning, sans filtre (encadré d'alerte en tête)
+    // Examinateur sur deux épreuves en même temps : Examinateurs > Affectation aux épreuves sur
+    // ce planning (encadré d'alerte en tête, créneaux déjà affectés)
+    if (n.type === "INCOHERENCE_EXAMINATEUR" && n.planning_id) {
+      memoriserPlanning(n.planning_id);
+      intentions.affectation = { manque: "examinateur", planningId: n.planning_id, affectee: true };
+      setSection("examinateurs");
+      localStorage.setItem("admin_section", "examinateurs");
+      setSelectedPlanning(null);
+      setMobileSidebar(false);
+      setCleNavigation((c) => c + 1);
+      return;
+    }
     if ((n.type === "INCOHERENCE" || n.type === "PROBLEME") && n.planning_id) {
       memoriserPlanning(n.planning_id);
       intentions.affectation = { manque: "salle", planningId: n.planning_id, affectee: true };

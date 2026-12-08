@@ -33,6 +33,9 @@ from app.models.surveillant import Surveillant
 from app.services.notifications import notifier_admins
 
 TYPE = "INCOHERENCE"
+# Examinateur sur deux épreuves en même temps : notification à part, dont le clic ouvre
+# Examinateurs > Affectation aux épreuves (les autres ouvrent Salles & surveillants)
+TYPE_EXAMINATEUR = "INCOHERENCE_EXAMINATEUR"
 VERIFICATION_SECONDES = 600
 _PARIS = ZoneInfo("Europe/Paris")
 _derniere_verification = 0.0
@@ -111,7 +114,7 @@ def detecter_incoherences(db: Session, aujourdhui: date) -> list[dict]:
     def entree(type_, rid, eps, texte):
         ids = ",".join(str(i) for i in sorted(r.id for r in eps))
         cle = f"{type_}:{rid}:" + hashlib.sha1(ids.encode()).hexdigest()[:40]
-        return {"cle": cle, "ids": ids, "planning_id": eps[0].planning_id, "jour": eps[0].jour,
+        return {"cle": cle, "ids": ids, "type": type_, "planning_id": eps[0].planning_id, "jour": eps[0].jour,
                 "heure": min(r.heure_debut for r in eps), "texte": texte}
 
     res, deja = [], set()
@@ -161,25 +164,30 @@ def signaler_nouvelles_incoherences(db: Session, background_tasks: BackgroundTas
         maintenant = datetime.now(timezone.utc).replace(tzinfo=None)
         for i in nouvelles:
             db.add(IncoherenceSignalee(cle=i["cle"], signale_le=maintenant))
-        # Une notification par planning (le clic ouvre Salles & surveillants sur ce planning)
+        # Une notification par planning et par écran de correction : examinateurs d'un côté
+        # (Examinateurs > Affectation aux épreuves), salles et surveillants de l'autre
+        # (Salles & surveillants)
         par_planning = defaultdict(list)
         for i in nouvelles:
-            par_planning[i["planning_id"]].append(i)
+            type_notif = TYPE_EXAMINATEUR if i["type"] == "examinateur" else TYPE
+            par_planning[(i["planning_id"], type_notif)].append(i)
         noms_plannings = {
-            p.id: p.nom for p in db.query(Planning).filter(Planning.id.in_(list(par_planning))).all()
+            p.id: p.nom
+            for p in db.query(Planning).filter(Planning.id.in_([pid for pid, _ in par_planning])).all()
         }
-        for planning_id, liste in par_planning.items():
+        for (planning_id, type_notif), liste in par_planning.items():
             nom = noms_plannings.get(planning_id, "")
+            quoi = "d'examinateur" if type_notif == TYPE_EXAMINATEUR else "d'affectation"
             if len(liste) == 1:
-                titre = f"Incohérence d'affectation — {nom}"
+                titre = f"Incohérence {quoi} — {nom}"
                 message = liste[0]["texte"] + "."
             else:
-                titre = f"{len(liste)} incohérences d'affectation — {nom}"
+                titre = f"{len(liste)} incohérences {quoi} — {nom}"
                 message = " ; ".join(i["texte"] for i in liste) + "."
             if len(message) > 1000:
                 message = message[:990].rsplit(" ; ", 1)[0] + " ; …"
             notifier_admins(
-                db, background_tasks, TYPE, titre=titre, message=message,
+                db, background_tasks, type_notif, titre=titre, message=message,
                 planning_id=planning_id, envoyer_email=False,
             )
 
