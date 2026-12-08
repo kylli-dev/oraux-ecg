@@ -62,6 +62,11 @@ type Indisponibilite = {
 // ── AffectationTab (examinateurs) ─────────────────────────────────────────────
 
 type IndispoItem = { id: number; debut: string; fin: string };
+// Épreuve où l'examinateur est déjà affecté dans un AUTRE planning (GET examinateurs/{id}/occupations)
+type OccupationAilleurs = {
+  id: number; date: string; heure_debut: string; heure_fin: string; matiere: string;
+  salle_intitule: string | null; planning_id: number; planning_nom: string | null;
+};
 
 function AffectationTab({ planningId, examinateurs, filtresInitiaux, onOuvrirExaminateur }: {
   planningId: number;
@@ -94,6 +99,8 @@ function AffectationTab({ planningId, examinateurs, filtresInitiaux, onOuvrirExa
   const [assigning, setAssigning] = useState(false);
   const [deassigning, setDeassigning] = useState<number | null>(null);
   const [indispos, setIndispos] = useState<IndispoItem[]>([]);
+  // Ses affectations dans les autres plannings : le serveur refuse aussi ces chevauchements
+  const [ailleurs, setAilleurs] = useState<OccupationAilleurs[]>([]);
   const [conflicts, setConflicts] = useState<{ epreuve_id: number; reason: string; date: string; heure: string }[]>([]);
 
   const selectedEx = examinateurs.find((e) => e.id === selectedExId) ?? null;
@@ -122,6 +129,12 @@ function AffectationTab({ planningId, examinateurs, filtresInitiaux, onOuvrirExa
     setSelected(new Set());
     setConflicts([]);
   }, [selectedExId]);
+  useEffect(() => {
+    if (!selectedExId) { setAilleurs([]); return; }
+    get<OccupationAilleurs[]>(`examinateurs/${selectedExId}/occupations?hors_planning=${planningId}`)
+      .then(setAilleurs)
+      .catch(() => setAilleurs([]));
+  }, [selectedExId, planningId]);
 
   // Check if a slot overlaps with any indisponibilité
   function isIndispo(ep: EpreuveFlat): boolean {
@@ -137,9 +150,13 @@ function AffectationTab({ planningId, examinateurs, filtresInitiaux, onOuvrirExa
     a.date === b.date && a.heure_debut.slice(0, 5) < b.heure_fin.slice(0, 5) && b.heure_debut.slice(0, 5) < a.heure_fin.slice(0, 5);
   const estAffecteA = (e: EpreuveFlat) =>
     selectedExId !== "" && (e.examinateur_id === selectedExId || e.examinateur2_id === selectedExId);
-  function dejaOccupe(ep: EpreuveFlat): EpreuveFlat | null {
+  function dejaOccupe(ep: EpreuveFlat): { matiere: string; heure_debut: string; heure_fin: string; salle_intitule?: string | null; planning_nom?: string | null } | null {
     if (selectedExId === "" || estAffecteA(ep)) return null;
-    return epreuves.find((o) => o.id !== ep.id && estAffecteA(o) && chevauche(o, ep)) ?? null;
+    return epreuves.find((o) => o.id !== ep.id && estAffecteA(o) && chevauche(o, ep))
+      // … ou dans un autre planning, le même jour
+      ?? ailleurs.find((o) => o.date === ep.date
+        && o.heure_debut < ep.heure_fin.slice(0, 5) && ep.heure_debut.slice(0, 5) < o.heure_fin)
+      ?? null;
   }
   function chevaucheSelection(ep: EpreuveFlat): boolean {
     // Sans examinateur choisi, la sélection sert à retirer : pas de contrainte d'horaire
@@ -152,8 +169,8 @@ function AffectationTab({ planningId, examinateurs, filtresInitiaux, onOuvrirExa
     const autre = dejaOccupe(ep);
     if (autre) {
       return {
-        court: "Déjà pris à cette heure",
-        detail: `Déjà examinateur à cette heure : ${autre.matiere} ${autre.heure_debut.slice(0, 5)}–${autre.heure_fin.slice(0, 5)}${autre.salle_intitule ? `, salle ${autre.salle_intitule}` : ""}`,
+        court: autre.planning_nom ? `Déjà pris à cette heure (${autre.planning_nom})` : "Déjà pris à cette heure",
+        detail: `Déjà examinateur à cette heure : ${autre.matiere} ${autre.heure_debut.slice(0, 5)}–${autre.heure_fin.slice(0, 5)}${autre.salle_intitule ? `, salle ${autre.salle_intitule}` : ""}${autre.planning_nom ? ` — planning « ${autre.planning_nom} »` : ""}`,
       };
     }
     if (chevaucheSelection(ep)) {
@@ -602,7 +619,18 @@ function AffectationTab({ planningId, examinateurs, filtresInitiaux, onOuvrirExa
       {/* Conflicts */}
       {conflicts.length > 0 && (
         <div className="bg-amber-50 border border-amber-200 rounded-xl p-4">
-          <p className="text-sm font-semibold text-amber-800 mb-2">&#9888; {conflicts.length} conflit(s) non affecté(s)</p>
+          <div className="flex items-start gap-3 mb-2">
+            <p className="text-sm font-semibold text-amber-800">
+              &#9888; {conflicts.length} créneau{conflicts.length > 1 ? "x" : ""} non affecté{conflicts.length > 1 ? "s" : ""}
+              {selectedEx ? ` à ${selectedEx.prenom} ${selectedEx.nom}` : ""}
+            </p>
+            <button
+              onClick={() => setConflicts([])}
+              className="ml-auto shrink-0 text-xs font-medium text-amber-900 underline underline-offset-2 hover:opacity-80"
+            >
+              Fermer
+            </button>
+          </div>
           <ul className="space-y-1">
             {conflicts.map((c, i) => (
               <li key={i} className="text-xs text-amber-700">

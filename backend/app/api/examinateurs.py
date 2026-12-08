@@ -14,6 +14,7 @@ from app.models.examinateur_indisponibilite import ExaminateurIndisponibilite
 from app.models.examinateur_planning import ExaminateurPlanning
 from app.models.epreuve import Epreuve
 from app.models.demi_journee import DemiJournee
+from app.models.planning import Planning
 from app.schemas.examinateur import (
     ExaminateurCreate, ExaminateurCreatedOut, ExaminateurOut, ExaminateurUpdate, AssignerExaminateurIn,
     IndisponibiliteCreate, IndisponibiliteUpdate, IndisponibiliteOut,
@@ -195,11 +196,19 @@ def _epreuve_au_meme_moment(db: Session, examinateur_id: int, e: Epreuve, dj: De
     )
 
 
-def _message_meme_moment(autre: Epreuve) -> str:
+def _message_meme_moment(autre: Epreuve, db: Optional[Session] = None, planning_id: Optional[int] = None) -> str:
+    """Raison d'un refus ; nomme le planning de l'autre épreuve quand ce n'est pas `planning_id`
+    (l'écran d'affectation n'affiche qu'un planning)."""
     salle = f", salle {autre.salle.intitule}" if autre.salle else ""
+    ailleurs = ""
+    if db is not None:
+        dj = db.get(DemiJournee, autre.demi_journee_id)
+        if dj and dj.planning_id != planning_id:
+            pl = db.get(Planning, dj.planning_id)
+            ailleurs = f" — planning « {pl.nom} »" if pl else " — autre planning"
     return (
         f"Déjà examinateur à cette heure : {autre.matiere} "
-        f"{str(autre.heure_debut)[:5]}–{str(autre.heure_fin)[:5]}{salle}"
+        f"{str(autre.heure_debut)[:5]}–{str(autre.heure_fin)[:5]}{salle}{ailleurs}"
     )
 
 
@@ -216,7 +225,7 @@ def verifier_examinateurs_libres(db: Session, e: Epreuve, examinateur_ids) -> No
         if autre is not None:
             ex = db.get(Examinateur, ex_id)
             nom = f"{ex.prenom} {ex.nom}" if ex else "Cet examinateur"
-            raise HTTPException(status_code=409, detail=f"{nom} — {_message_meme_moment(autre)}.")
+            raise HTTPException(status_code=409, detail=f"{nom} — {_message_meme_moment(autre, db, dj.planning_id)}.")
 
 
 @router.post("/epreuves/{epreuve_id}/assigner")
@@ -237,7 +246,7 @@ def assigner_examinateur(epreuve_id: int, body: AssignerExaminateurIn, db: Sessi
         dj = db.get(DemiJournee, e.demi_journee_id)
         autre = _epreuve_au_meme_moment(db, body.examinateur_id, e, dj) if dj else None
         if autre is not None:
-            raise HTTPException(status_code=409, detail=f"{ex.prenom} {ex.nom} — {_message_meme_moment(autre)}.")
+            raise HTTPException(status_code=409, detail=f"{ex.prenom} {ex.nom} — {_message_meme_moment(autre, db, dj.planning_id)}.")
         if body.slot == 2:
             e.examinateur2_id = body.examinateur_id
         else:
@@ -327,7 +336,7 @@ def assign_bulk(body: AssignBulkIn, db: Session = Depends(get_db)):
         if autre is not None:
             conflicts.append(ConflictItem(
                 epreuve_id=epreuve_id,
-                reason=_message_meme_moment(autre),
+                reason=_message_meme_moment(autre, db, dj.planning_id),
                 date=date_str,
                 heure=heure_str,
             ))
@@ -350,6 +359,32 @@ def assign_bulk(body: AssignBulkIn, db: Session = Depends(get_db)):
 
     db.commit()
     return AssignBulkOut(assigned=assigned, conflicts=conflicts)
+
+
+@router.get("/{examinateur_id}/occupations")
+def occupations(examinateur_id: int, hors_planning: Optional[int] = None, db: Session = Depends(get_db)):
+    """Épreuves où l'examinateur est affecté (1er ou 2nd), tous plannings sauf `hors_planning` :
+    l'écran d'affectation, qui ne charge qu'un planning, s'en sert pour griser à l'avance les
+    créneaux qu'il ne peut pas prendre (même règle que _epreuve_au_meme_moment)."""
+    q = (
+        db.query(Epreuve, DemiJournee.date, DemiJournee.planning_id)
+        .join(DemiJournee, Epreuve.demi_journee_id == DemiJournee.id)
+        .filter(
+            or_(Epreuve.examinateur_id == examinateur_id, Epreuve.examinateur2_id == examinateur_id),
+        )
+    )
+    if hors_planning is not None:
+        q = q.filter(DemiJournee.planning_id != hors_planning)
+    rows = q.all()
+    noms = {p.id: p.nom for p in db.query(Planning).filter(Planning.id.in_({r[2] for r in rows})).all()} if rows else {}
+    return [
+        {
+            "id": e.id, "date": d.isoformat(), "heure_debut": str(e.heure_debut)[:5], "heure_fin": str(e.heure_fin)[:5],
+            "matiere": e.matiere, "salle_intitule": e.salle.intitule if e.salle else None,
+            "planning_id": pid, "planning_nom": noms.get(pid),
+        }
+        for e, d, pid in rows
+    ]
 
 
 # ── Indisponibilités ──────────────────────────────────────────────────────────
