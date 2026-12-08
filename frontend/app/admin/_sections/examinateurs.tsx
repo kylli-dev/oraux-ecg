@@ -175,7 +175,8 @@ function AffectationTab({ planningId, examinateurs, filtresInitiaux, onOuvrirExa
     const autre = dejaOccupe(ep);
     if (autre) {
       return {
-        court: autre.planning_nom ? `Déjà pris à cette heure (${autre.planning_nom})` : "Déjà pris à cette heure",
+        // L'épreuve qui bloque, visible sans survoler : matière, horaire, salle (et planning)
+        court: `Déjà pris : ${autre.matiere} ${autre.heure_debut.slice(0, 5)}–${autre.heure_fin.slice(0, 5)}${autre.salle_intitule ? ` · salle ${autre.salle_intitule}` : ""}${autre.planning_nom ? ` (${autre.planning_nom})` : ""}`,
         detail: `Déjà examinateur à cette heure : ${autre.matiere} ${autre.heure_debut.slice(0, 5)}–${autre.heure_fin.slice(0, 5)}${autre.salle_intitule ? `, salle ${autre.salle_intitule}` : ""}${autre.planning_nom ? ` — planning « ${autre.planning_nom} »` : ""}`,
       };
     }
