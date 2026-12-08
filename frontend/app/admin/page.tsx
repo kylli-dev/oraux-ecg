@@ -376,7 +376,7 @@ export default function AdminPage() {
         <main ref={zoneDefilement} className="flex-1 min-h-0 overflow-auto">
           <NavAffectationContext.Provider value={allerAffecter}>
           <NavFicheCandidatContext.Provider value={ouvrirFicheCandidat}>
-          <div key={cleNavigation} className={`${(section === "plannings" && selectedPlanning) || section === "salles" || section === "candidats" || section === "examinateurs" || section === "planches" ? "max-w-none" : "max-w-6xl"} mx-auto px-4 md:px-8 py-8`}>
+          <div key={cleNavigation} className={`${(section === "plannings" && selectedPlanning) || section === "salles" || section === "candidats" || section === "examinateurs" || section === "planches" || section === "notes" ? "max-w-none" : "max-w-6xl"} mx-auto px-4 md:px-8 py-8`}>
             {section === "plannings" && !selectedPlanning && (
               <PlanningsSection onSelect={setSelectedPlanning} />
             )}

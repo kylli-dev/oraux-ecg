@@ -356,7 +356,7 @@ export function NotesSection() {
   }
 
   return (
-    <div className="max-w-6xl mx-auto">
+    <div>
       {/* Header */}
       <div className="flex items-center justify-between mb-6">
         <div>
@@ -488,19 +488,19 @@ export function NotesSection() {
               <table className="text-xs border-collapse min-w-full">
                 <thead>
                   {/* Row 1 : fixed cols + matière headers */}
-                  <tr className="bg-[#1A237E]">
+                  <tr className="bg-gray-100">
                     {["Nom", "Prénom", "N° Cand.", "Date"].map((h) => (
-                      <th key={h} rowSpan={2} className="px-3 py-2.5 text-left text-white font-semibold border border-[#283593] align-bottom whitespace-nowrap">{h}</th>
+                      <th key={h} rowSpan={2} className="px-3 py-2.5 text-left text-gray-900 font-semibold border border-gray-300 align-bottom whitespace-nowrap">{h}</th>
                     ))}
                     {matieresVisibles.map((mat) => (
-                      <th key={mat} colSpan={3} className="px-3 py-2 text-center text-white font-semibold border border-[#283593] whitespace-nowrap">{mat}</th>
+                      <th key={mat} colSpan={3} className="px-3 py-2 text-center text-gray-900 font-semibold border border-gray-300 whitespace-nowrap">{mat}</th>
                     ))}
                   </tr>
                   {/* Row 2 : sub-headers */}
-                  <tr className="bg-[#E8EAF6]">
+                  <tr className="bg-[#FAFAFA]">
                     {matieresVisibles.flatMap((mat) => (
                       ["Note", "Harm.", "Écart"].map((sub) => (
-                        <th key={`${mat}-${sub}`} className="px-2 py-1.5 text-center text-[#1A237E] font-semibold border border-[#C5CAE9] whitespace-nowrap">{sub}</th>
+                        <th key={`${mat}-${sub}`} className="px-2 py-1.5 text-center text-gray-800 font-semibold border border-gray-300 whitespace-nowrap">{sub}</th>
                       ))
                     ))}
                   </tr>
@@ -542,19 +542,19 @@ export function NotesSection() {
                                       if (e.key === "Enter") saveHarm(n.note_id, editHarm[n.note_id]);
                                       if (e.key === "Escape") setEditHarm((prev) => { const next = { ...prev }; delete next[n.note_id]; return next; });
                                     }}
-                                    className="w-16 px-1 py-0.5 rounded border border-blue-300 text-xs text-center"
+                                    className="w-16 px-1 py-0.5 rounded border border-gray-400 text-xs text-center"
                                   />
-                                  {savingHarm[n.note_id] && <Loader2 className="h-3 w-3 animate-spin text-blue-500 shrink-0" />}
+                                  {savingHarm[n.note_id] && <Loader2 className="h-3 w-3 animate-spin text-gray-700 shrink-0" />}
                                 </div>
                               ) : (
                                 <button
                                   onClick={() => setEditHarm((prev) => ({ ...prev, [n.note_id]: n.note_harmonisee !== null ? String(n.note_harmonisee) : "" }))}
-                                  className="w-full text-center hover:bg-blue-50 rounded px-1 py-0.5 transition group"
+                                  className="w-full text-center hover:bg-gray-100 rounded px-1 py-0.5 transition group"
                                   title="Cliquer pour saisir la note harmonisée"
                                 >
                                   {n.note_harmonisee !== null
-                                    ? <span className="font-semibold text-blue-700">{fmtNote(n.note_harmonisee)}</span>
-                                    : <span className="text-gray-700 group-hover:text-blue-400">—</span>}
+                                    ? <span className="font-semibold text-gray-900">{fmtNote(n.note_harmonisee)}</span>
+                                    : <span className="text-gray-700 group-hover:text-gray-900">—</span>}
                                 </button>
                               )}
                             </td>
@@ -604,7 +604,7 @@ export function NotesSection() {
             <div className="overflow-x-auto rounded-xl border bg-white shadow-sm">
               <table className="text-sm border-collapse min-w-full">
                 <thead>
-                  <tr className="bg-[#1A237E] text-white text-xs">
+                  <tr className="bg-gray-100 text-gray-900 text-xs border-b border-gray-300">
                     {["Date", "Matière", "Prép.", "Passage", "Candidat", "Note /20", "Commentaire", "Statut", ""].map((h) => (
                       <th key={h} className="px-3 py-2.5 text-left font-semibold whitespace-nowrap">{h}</th>
                     ))}
@@ -634,7 +634,7 @@ export function NotesSection() {
                             value={draft.valeur}
                             onChange={(e) => setSaisieDraft((prev) => ({ ...prev, [row.epreuve_id]: { ...draft, valeur: e.target.value } }))}
                             placeholder="—"
-                            className="w-16 px-2 py-1 rounded border border-black/15 text-sm text-center focus:outline-none focus:border-[#1A237E]"
+                            className="w-16 px-2 py-1 rounded border border-black/15 text-sm text-center focus:outline-none focus:border-gray-700"
                           />
                         </td>
                         <td className="px-2 py-1.5 border border-black/8">
@@ -643,7 +643,7 @@ export function NotesSection() {
                             value={draft.commentaire}
                             onChange={(e) => setSaisieDraft((prev) => ({ ...prev, [row.epreuve_id]: { ...draft, commentaire: e.target.value } }))}
                             placeholder="Commentaire…"
-                            className="w-48 px-2 py-1 rounded border border-black/15 text-sm focus:outline-none focus:border-[#1A237E]"
+                            className="w-48 px-2 py-1 rounded border border-black/15 text-sm focus:outline-none focus:border-gray-700"
                           />
                         </td>
                         <td className="px-3 py-2 border border-black/8 text-xs">
@@ -659,7 +659,7 @@ export function NotesSection() {
                           <button
                             onClick={() => saveSaisie(row.epreuve_id)}
                             disabled={saving || !row.candidat_id}
-                            className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg bg-[#1A237E] text-white font-semibold hover:bg-[#283593] transition disabled:opacity-40 whitespace-nowrap"
+                            className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg bg-gray-900 text-white font-semibold hover:bg-gray-700 transition disabled:opacity-40 whitespace-nowrap"
                             title={!row.candidat_id ? "Aucun candidat assigné à cette épreuve" : "Enregistrer"}
                           >
                             {saving ? <Loader2 className="h-3 w-3 animate-spin" /> : <Save className="h-3 w-3" />}
