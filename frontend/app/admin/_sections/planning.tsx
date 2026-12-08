@@ -1121,7 +1121,8 @@ function PlanningTableauView({ planningId, planning }: { planningId: number; pla
                     <tr key={key} className="group">
                       {/* Statut et horaires — figés */}
                       <td className={`sticky left-0 z-10 w-[92px] min-w-[92px] max-w-[92px] whitespace-nowrap ${cellule}`}>
-                        {/* Un seul statut : son badge ; plusieurs : chacun avec son nombre, cumulés */}
+                        {/* Un seul statut : son badge ; plusieurs : un badge par statut présent, l'un
+                            sous l'autre (le nombre de chacun au survol) */}
                         {(() => {
                           const cumul = cumulStatuts(row.byMat);
                           if (cumul.length <= 1) return <div className={ligne}>{statutBadgeCell(cumul[0]?.[0] ?? rs)}</div>;
@@ -1130,11 +1131,8 @@ function PlanningTableauView({ planningId, planning }: { planningId: number; pla
                               className="flex flex-col items-start gap-0.5 py-0.5"
                               title={cumul.map(([st, nb]) => `${nb} × ${st}`).join(" · ")}
                             >
-                              {cumul.map(([st, nb]) => (
-                                <span key={st} className="inline-flex items-center gap-1 leading-none">
-                                  {statutBadgeCell(st)}
-                                  <span className="text-[11px] font-semibold text-gray-900 tabular-nums">×{nb}</span>
-                                </span>
+                              {cumul.map(([st]) => (
+                                <span key={st} className="leading-none">{statutBadgeCell(st)}</span>
                               ))}
                             </div>
                           );
