@@ -57,8 +57,30 @@ def list_plannings(db: Session = Depends(get_db)):
     return plannings
 
 
+def _planning_qui_chevauche(db: Session, debut, fin, sauf_id: Optional[int] = None) -> Optional[Planning]:
+    """Autre planning ayant au moins un jour en commun avec [debut, fin] (bornes incluses).
+    Deux plannings sur les mêmes jours se partagent examinateurs, salles et surveillants sans
+    que les écrans (qui n'en affichent qu'un) le montrent : c'est interdit."""
+    q = db.query(Planning).filter(Planning.date_debut <= fin, Planning.date_fin >= debut)
+    if sauf_id is not None:
+        q = q.filter(Planning.id != sauf_id)
+    return q.order_by(Planning.date_debut).first()
+
+
+def _message_chevauchement(autre: Planning) -> str:
+    fr = lambda d: d.strftime("%d/%m/%Y")
+    return (
+        f"Ces dates chevauchent le planning « {autre.nom} » (du {fr(autre.date_debut)} au "
+        f"{fr(autre.date_fin)}). Deux plannings ne peuvent pas avoir de jours en commun : "
+        f"choisissez d'autres dates ou modifiez celles de « {autre.nom} »."
+    )
+
+
 @router.post("/", response_model=PlanningOut, status_code=201)
 def create_planning(body: PlanningCreate, db: Session = Depends(get_db)):
+    autre = _planning_qui_chevauche(db, body.date_debut, body.date_fin)
+    if autre is not None:
+        raise HTTPException(status_code=409, detail=_message_chevauchement(autre))
     planning = Planning(**body.model_dump())
     db.add(planning)
     db.commit()
@@ -81,8 +103,17 @@ def update_planning(planning_id: int, body: PlanningUpdate, db: Session = Depend
     if not p:
         raise HTTPException(status_code=404, detail="Planning not found")
     ancien_statut = p.statut
+    anciennes_dates = (p.date_debut, p.date_fin)
     for field, value in body.model_dump(exclude_none=True).items():
         setattr(p, field, value)
+    # Dates changées : pas de jour en commun avec un autre planning (un chevauchement déjà
+    # existant n'empêche pas de modifier le reste du planning)
+    if (p.date_debut, p.date_fin) != anciennes_dates:
+        autre = _planning_qui_chevauche(db, p.date_debut, p.date_fin, sauf_id=p.id)
+        if autre is not None:
+            detail = _message_chevauchement(autre)
+            db.rollback()
+            raise HTTPException(status_code=409, detail=detail)
     # Délai de fermeture : null envoyé explicitement = plus de fermeture automatique
     if "delai_fermeture_jours" in body.model_fields_set:
         p.delai_fermeture_jours = body.delai_fermeture_jours
