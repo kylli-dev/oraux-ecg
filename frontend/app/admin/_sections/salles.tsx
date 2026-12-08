@@ -645,6 +645,16 @@ export function SallesSection() {
   // Réinitialisation : vide les champs cochés sur tout le planning ou sur les créneaux
   // affichés (filtres), en une requête, et vide si demandé le tableau des salles par défaut
   const epreuvesAffichees = groupsAffiches.flatMap((g) => g.epreuves);
+  // « Tout sélectionner » de la fourchette de dates : tous les créneaux affichés
+  const clesAffichees = groupsAffiches.map((g) => `${g.date}||${g.matiere}||${g.heure_debut}`);
+  const toutAfficheSelectionne = clesAffichees.length > 0 && clesAffichees.every((k) => selected.has(k));
+  function basculerToutAffiche(coche: boolean) {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      clesAffichees.forEach((k) => (coche ? next.add(k) : next.delete(k)));
+      return next;
+    });
+  }
   const ciblesReinit = reinitPortee === "tout" ? epreuves : epreuvesAffichees;
   const champsReinit = (Object.keys(reinitChamps) as (keyof typeof reinitChamps)[]).filter((c) => reinitChamps[c]);
   async function reinitialiser() {
@@ -967,6 +977,12 @@ export function SallesSection() {
                     {joursPlanning.map((d) => <option key={d} value={d} disabled={!!filterDateDu && d < filterDateDu}>{libJour(d)}</option>)}
                   </select>
                 </div>
+                {(filterDateDu || filterDateAu) && clesAffichees.length > 0 && (
+                  <label className="mt-1.5 flex items-center gap-1.5 text-xs text-gray-800 cursor-pointer w-fit" title="Coche tous les créneaux affichés (fourchette et autres filtres appliqués) pour l'affectation groupée">
+                    <input type="checkbox" checked={toutAfficheSelectionne} onChange={(e) => basculerToutAffiche(e.target.checked)} className="cursor-pointer" />
+                    Tout sélectionner ({clesAffichees.length} créneau{clesAffichees.length > 1 ? "x" : ""})
+                  </label>
+                )}
               </div>
             )}
             {heures.length > 0 && (
