@@ -14,7 +14,6 @@ import {
   RED,
   Select,
   Spinner,
-  formatDateCourte,
   get,
   memoriserPlanning,
   patch,
@@ -22,6 +21,12 @@ import {
   post,
   useFiltre,
 } from "./commun";
+
+// Date affichée en jj-mm-aaaa (« 2026-12-02 » → « 02-12-2026 ») ; autre format : tel quel
+const jjmmaaaa = (d: string | null | undefined) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d ?? "");
+  return m ? `${m[3]}-${m[2]}-${m[1]}` : (d ?? "");
+};
 
 // ── NotesSection ───────────────────────────────────────────────────────────────
 
@@ -431,7 +436,7 @@ export function NotesSection() {
                 <Field label="Date">
                   <Select value={tDate} onChange={(e) => setTDate(e.target.value)}>
                     <option value="">Toutes</option>
-                    {datesTableau.map((d) => <option key={d} value={d}>{/^\d{4}-\d{2}-\d{2}/.test(d) ? formatDateCourte(d) : d}</option>)}
+                    {datesTableau.map((d) => <option key={d} value={d}>{jjmmaaaa(d)}</option>)}
                   </Select>
                 </Field>
                 <Field label="Matière">
@@ -511,7 +516,7 @@ export function NotesSection() {
                       <td className="px-3 py-2 font-semibold border border-black/8 whitespace-nowrap">{cand.nom.toUpperCase()}</td>
                       <td className="px-3 py-2 border border-black/8 whitespace-nowrap">{cand.prenom}</td>
                       <td className="px-3 py-2 text-gray-800 border border-black/8">{cand.code_candidat ?? "—"}</td>
-                      <td className="px-3 py-2 text-gray-800 border border-black/8 whitespace-nowrap">{cand.date}</td>
+                      <td className="px-3 py-2 text-gray-800 border border-black/8 whitespace-nowrap tabular-nums">{jjmmaaaa(cand.date)}</td>
                       {matieresVisibles.map((mat) => {
                         const n = cand.notes[mat];
                         if (!n) {
@@ -616,7 +621,7 @@ export function NotesSection() {
                     const saving = saisieSaving[row.epreuve_id] ?? false;
                     return (
                       <tr key={row.epreuve_id} className={ri % 2 === 0 ? "bg-white" : "bg-[#FAFAFA]"}>
-                        <td className="px-3 py-2 border border-black/8 whitespace-nowrap text-xs text-gray-800">{row.date}</td>
+                        <td className="px-3 py-2 border border-black/8 whitespace-nowrap text-xs text-gray-800 tabular-nums">{jjmmaaaa(row.date)}</td>
                         <td className="px-3 py-2 border border-black/8 font-medium whitespace-nowrap">{row.matiere}</td>
                         <td className="px-3 py-2 border border-black/8 text-xs text-gray-800 whitespace-nowrap">
                           {row.preparation_minutes ? `${row.heure_debut.slice(0,5)} (−${row.preparation_minutes}′)` : "—"}
