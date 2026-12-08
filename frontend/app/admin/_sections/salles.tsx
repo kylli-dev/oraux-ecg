@@ -113,7 +113,7 @@ function SyncedScrollX({ children }: { children: React.ReactNode }) {
         onPointerUp={endDrag}
         onPointerLeave={endDrag}
         className={deborde
-          ? `overflow-auto max-h-[calc(100vh-6rem)] ${dragging ? "cursor-grabbing select-none" : "cursor-grab"}`
+          ? `overflow-auto max-h-[calc(100vh-6rem-var(--h-filtres,0px))] [--decal-thead:0px] ${dragging ? "cursor-grabbing select-none" : "cursor-grab"}`
           : "overflow-x-clip"}
       >
         {children}
@@ -178,6 +178,17 @@ export function SallesSection() {
   const [savingDefaults, setSavingDefaults] = useState(false);
   const [surveillants, setSurveillants] = useState<SurveillantItem[]>([]);
   const [toutesIncoherences, setToutesIncoherences] = useState(false);
+  // Barre de filtres figée en haut à la descente : sa hauteur (variable selon le retour
+  // à la ligne des filtres) décale les bandeaux de date et les en-têtes de tableau
+  const barreFigeeRef = useRef<HTMLDivElement>(null);
+  const [hFiltres, setHFiltres] = useState(0);
+  useEffect(() => {
+    const el = barreFigeeRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setHFiltres(Math.ceil(el.getBoundingClientRect().height)));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   const reloadSalles = useCallback(() => {
     get<Salle[]>("parametrages/salles/").then(setSalles).catch(() => {});
@@ -734,7 +745,10 @@ export function SallesSection() {
         </div>
 
         {/* Panneau épreuves */}
-        <div className="w-full min-w-0 space-y-4">
+        <div
+          className="w-full min-w-0 space-y-4"
+          style={{ "--h-filtres": `${hFiltres}px`, "--decal-thead": `${hFiltres + 40}px` } as React.CSSProperties}
+        >
 
           {/* Salles par défaut */}
           {planningId !== "" && (
@@ -890,6 +904,8 @@ export function SallesSection() {
             </div>
           </Modal>
 
+          {/* Filtres et barre de sélection groupée : figés en haut à la descente */}
+          <div ref={barreFigeeRef} className="sticky top-0 z-30 bg-[#F5F5F5] -mx-1 px-1 py-2 -mt-2 space-y-3">
           {/* Sélection planning + filtre matière */}
           <div className="bg-white rounded-2xl border border-black/5 shadow-sm p-4 flex gap-3 flex-wrap">
             <div className="flex-1 min-w-[180px]">
@@ -1100,6 +1116,8 @@ export function SallesSection() {
             </div>
           )}
 
+          </div>
+
           {/* Alerte : incohérences sur tout le planning */}
           {planningId !== "" && !loading && incoherences.length > 0 && (
             <div className="rounded-2xl border border-red-300 bg-red-50 px-4 py-3">
@@ -1164,7 +1182,7 @@ export function SallesSection() {
                 const dayGroups = groupsAffiches.filter((g) => g.date === date);
                 return (
                   <div key={date} className="bg-white rounded-2xl border border-black/5 shadow-sm overflow-clip">
-                    <div className="px-4 py-2.5 bg-black/[0.02] border-b border-black/5">
+                    <div className="sticky top-[var(--h-filtres,0px)] z-20 h-10 px-4 flex items-center bg-[#FAFAFA] shadow-[0_1px_0_rgba(0,0,0,0.06)]">
                       <span className="text-xs font-semibold text-gray-800">
                         {new Date(date + "T12:00:00").toLocaleDateString("fr-FR", {
                           weekday: "long", day: "numeric", month: "long",
@@ -1175,7 +1193,7 @@ export function SallesSection() {
                     <table className="w-full text-xs min-w-[820px]">
                       <thead className="[&_th]:shadow-[inset_0_-1px_0_rgba(0,0,0,0.08)]">
                         <tr>
-                          <th className="sticky top-0 z-20 bg-white h-9 px-4 py-2 w-8">
+                          <th className="sticky top-[var(--decal-thead,0px)] z-20 bg-white h-9 px-4 py-2 w-8">
                             <input
                               type="checkbox"
                               checked={dayGroups.every((g) => selected.has(`${g.date}||${g.matiere}||${g.heure_debut}`))}
@@ -1192,14 +1210,14 @@ export function SallesSection() {
                               className="cursor-pointer"
                             />
                           </th>
-                          <th className="sticky top-0 z-20 bg-white h-9 text-left px-4 py-2 text-gray-700 font-medium w-20" title="Triplet de la matrice de la journée type">Triplet</th>
-                          <th className="sticky top-0 z-20 bg-white h-9 text-left px-4 py-2 text-gray-700 font-medium w-36">Matière</th>
-                          <th className="sticky top-0 z-20 bg-white h-9 text-left px-4 py-2 text-gray-700 font-medium w-40">Horaire (prépa → oral)</th>
-                          <th className="sticky top-0 z-20 bg-white h-9 text-left px-4 py-2 text-gray-700 font-medium w-20">Salles</th>
-                          <th className="sticky top-0 z-20 bg-white h-9 text-left px-4 py-2 text-gray-800 font-semibold">Salle d'examen</th>
-                          <th className="sticky top-0 z-20 bg-white h-9 text-left px-4 py-2 text-gray-700 font-medium">Salle de préparation</th>
-                          <th className="sticky top-0 z-20 bg-white h-9 text-left px-4 py-2 text-gray-700 font-medium">Surveillant</th>
-                          <th className="sticky top-0 z-20 bg-white h-9 text-left px-4 py-2 text-gray-700 font-medium">Surveillant 2</th>
+                          <th className="sticky top-[var(--decal-thead,0px)] z-20 bg-white h-9 text-left px-4 py-2 text-gray-700 font-medium w-20" title="Triplet de la matrice de la journée type">Triplet</th>
+                          <th className="sticky top-[var(--decal-thead,0px)] z-20 bg-white h-9 text-left px-4 py-2 text-gray-700 font-medium w-36">Matière</th>
+                          <th className="sticky top-[var(--decal-thead,0px)] z-20 bg-white h-9 text-left px-4 py-2 text-gray-700 font-medium w-40">Horaire (prépa → oral)</th>
+                          <th className="sticky top-[var(--decal-thead,0px)] z-20 bg-white h-9 text-left px-4 py-2 text-gray-700 font-medium w-20">Salles</th>
+                          <th className="sticky top-[var(--decal-thead,0px)] z-20 bg-white h-9 text-left px-4 py-2 text-gray-800 font-semibold">Salle d'examen</th>
+                          <th className="sticky top-[var(--decal-thead,0px)] z-20 bg-white h-9 text-left px-4 py-2 text-gray-700 font-medium">Salle de préparation</th>
+                          <th className="sticky top-[var(--decal-thead,0px)] z-20 bg-white h-9 text-left px-4 py-2 text-gray-700 font-medium">Surveillant</th>
+                          <th className="sticky top-[var(--decal-thead,0px)] z-20 bg-white h-9 text-left px-4 py-2 text-gray-700 font-medium">Surveillant 2</th>
                         </tr>
                       </thead>
                       <tbody>
