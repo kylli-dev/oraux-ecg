@@ -1,5 +1,6 @@
 "use client";
 
+import { contientMots } from "../../rechercheTexte";
 import React, { useState, useEffect, useCallback } from "react";
 import { useToast, useConfirm } from "../Toast";
 import {
@@ -314,7 +315,7 @@ export function SurveillantsSection() {
     if (filterActif === "inactif" && s.actif) return false;
     if (search.trim()) {
       const q = search.toLowerCase();
-      if (!`${s.nom} ${s.prenom} ${s.email}`.toLowerCase().includes(q)) return false;
+      if (!contientMots(`${s.nom} ${s.prenom} ${s.email}`, q)) return false;
     }
     return true;
   });

@@ -1,5 +1,6 @@
 "use client";
 
+import { contientMots } from "../rechercheTexte";
 import { API_ESPACE } from "../_espace/api";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
@@ -358,7 +359,7 @@ export function PlanningNotes({ mode }: { mode: ModeExaminateur }) {
     if (searchCandidat.trim()) {
       const q = searchCandidat.trim().toLowerCase();
       const nom = `${e.candidat_prenom ?? ""} ${e.candidat_nom ?? ""}`.toLowerCase();
-      if (!nom.includes(q)) return false;
+      if (!contientMots(nom, q)) return false;
     }
     return true;
   });

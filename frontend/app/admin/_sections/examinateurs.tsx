@@ -1,5 +1,6 @@
 "use client";
 
+import { contientMots } from "../../rechercheTexte";
 import { useState, useEffect, useCallback, useRef, useContext } from "react";
 import { useToast, useConfirm } from "../Toast";
 import {
@@ -850,7 +851,7 @@ function CreneauxExaminateur({
   if (epreuves.length === 0)
     return <p className="text-sm text-gray-700 text-center py-4">Aucun créneau dans ce planning pour ces matières.</p>;
 
-  const contient = (texte: string, q: string) => texte.toLowerCase().includes(q.trim().toLowerCase());
+  const contient = (texte: string, q: string) => contientMots(texte, q);
   const jours = [...new Set(epreuves.map((e) => e.date))].sort();
   const matieresCreneaux = [...new Set(epreuves.map((e) => e.matiere))].sort();
   const matiere = matieresCreneaux.includes(fMatiere) ? fMatiere : "";
@@ -1434,7 +1435,7 @@ export function ExaminateursSection() {
     else if (filterEtabEx && ex.etablissement !== filterEtabEx) return false;
     if (!searchEx.trim()) return true;
     const q = searchEx.trim().toLowerCase();
-    return `${ex.nom} ${ex.prenom} ${ex.email} ${ex.etablissement ?? ""}`.toLowerCase().includes(q);
+    return contientMots(`${ex.nom} ${ex.prenom} ${ex.email} ${ex.etablissement ?? ""}`, q);
   });
 
   // Sélection multiple pour la suppression groupée

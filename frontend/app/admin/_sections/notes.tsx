@@ -1,5 +1,6 @@
 "use client";
 
+import { contientMots } from "../../rechercheTexte";
 import React, { useState, useEffect, useCallback } from "react";
 import { useToast, useConfirm } from "../Toast";
 import { Loader2, Download, CheckCircle2, FileSpreadsheet, Send, Save, Undo2 } from "lucide-react";
@@ -399,7 +400,7 @@ export function NotesSection() {
         const matieresVisibles = tableau ? tableau.matieres.filter((m) => !tMatiere || m === tMatiere) : [];
         const q = tRecherche.trim().toLowerCase();
         const candidatsFiltres = (tableau?.candidats ?? []).filter((c) => {
-          if (q && !`${c.nom} ${c.prenom} ${c.code_candidat ?? ""}`.toLowerCase().includes(q)) return false;
+          if (q && !contientMots(`${c.nom} ${c.prenom} ${c.code_candidat ?? ""}`, q)) return false;
           if (tDate && c.date !== tDate) return false;
           const cellules = matieresVisibles.map((m) => c.notes[m]);
           if (tStatut === "MANQUANTE" && !cellules.some((n) => !n || n.valeur === null)) return false;
@@ -687,7 +688,7 @@ export function NotesSection() {
         const visibles = notes
           .filter((n) => pubVue === "tout" || categorie(n) === pubVue)
           .filter((n) => !pubExaminateur || (n.examinateurs ?? []).includes(pubExaminateur))
-          .filter((n) => !q || `${n.candidat_nom} ${n.candidat_prenom} ${n.matiere} ${(n.examinateurs ?? []).join(" ")}`.toLowerCase().includes(q));
+          .filter((n) => !q || contientMots(`${n.candidat_nom} ${n.candidat_prenom} ${n.matiere} ${(n.examinateurs ?? []).join(" ")}`, q));
         const examinateursPub = [...new Set(notes.flatMap((n) => n.examinateurs ?? []))].sort((a, b) => a.localeCompare(b, "fr"));
         const VUES = [
           { k: "tout", label: "Tout", n: notes.length },

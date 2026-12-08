@@ -1,5 +1,6 @@
 "use client";
 
+import { contientMots } from "../../rechercheTexte";
 import { useState, useEffect, useCallback, useContext } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useToast, useConfirm } from "../Toast";
@@ -270,7 +271,7 @@ export function CandidatsSection() {
 
   const candidatsFiltres = candidats.filter((c) => {
     const q = searchCand.trim().toLowerCase();
-    if (q && !c.nom.toLowerCase().includes(q) && !c.prenom.toLowerCase().includes(q)) return false;
+    if (q && !contientMots(`${c.nom} ${c.prenom}`, q)) return false;
     if (filterProfil) {
       const p = c.profil?.toUpperCase() ||
         ((c.classe || "").toUpperCase().includes("ESH") ? "ESH" :
@@ -1649,11 +1650,11 @@ function CompactageTab({
     .filter(e => !fSession || e.session === fSession)
     .filter(e => !fMotif || e.statut === fMotif)
     .filter(e => !fAbsents || e.statut === "ABSENT")
-    .filter(e => !q || `${e.candidat_nom ?? ""} ${e.candidat_prenom ?? ""}`.toLowerCase().includes(q));
+    .filter(e => !q || contientMots(`${e.candidat_nom ?? ""} ${e.candidat_prenom ?? ""}`, q));
 
   // Un candidat est gardé s'il a au moins une épreuve correspondant à la matière / session
   const inscritsFiltres = inscrits
-    .filter(c => !q || `${c.candidat_nom} ${c.candidat_prenom} ${c.candidat_code ?? ""}`.toLowerCase().includes(q))
+    .filter(c => !q || contientMots(`${c.candidat_nom} ${c.candidat_prenom} ${c.candidat_code ?? ""}`, q))
     .filter(c => !fProfil || profilDe(c) === fProfil)
     .filter(c => !fAbsents || c.epreuves.some(ep => ep.statut === "ABSENT"))
     .filter(c => c.epreuves.some(ep =>
@@ -2029,7 +2030,7 @@ function ListeAttenteTab({ planningId, candidatInitial = null }: { planningId: n
 
   const filtered = liste.filter(c => {
     const q = search.toLowerCase();
-    return !q || `${c.nom} ${c.prenom} ${c.email} ${c.code_candidat ?? ""}`.toLowerCase().includes(q);
+    return !q || contientMots(`${c.nom} ${c.prenom} ${c.email} ${c.code_candidat ?? ""}`, q);
   });
 
   if (loading) return <div className="flex justify-center py-16 text-gray-700"><Spinner /></div>;
@@ -2287,7 +2288,7 @@ function GestionCandidatsTab({ planningId }: { planningId: number }) {
     if (filterStatut === "attente" && !c.is_liste_attente) return false;
     if (filterProfil && c.profil !== filterProfil) return false;
     const q = search.toLowerCase();
-    return !q || `${c.nom} ${c.prenom} ${c.email} ${c.code_candidat ?? ""} ${c.commentaire ?? ""}`.toLowerCase().includes(q);
+    return !q || contientMots(`${c.nom} ${c.prenom} ${c.email} ${c.code_candidat ?? ""} ${c.commentaire ?? ""}`, q);
   });
 
   // Filtre par profil candidat (ESH n'inscrit pas en HGG et vice-versa)

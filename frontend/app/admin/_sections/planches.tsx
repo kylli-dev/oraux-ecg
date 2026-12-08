@@ -1,5 +1,6 @@
 "use client";
 
+import { contientMots } from "../../rechercheTexte";
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useToast, useConfirm } from "../Toast";
 import {
@@ -391,7 +392,7 @@ function HistoriquePlanches() {
     .filter((h) => !fAction || h.action === fAction)
     .filter((h) => !fMatiere || h.matiere === fMatiere)
     .filter((h) => !fDate || h.date_epreuve === fDate)
-    .filter((h) => !q || `${h.planche_nom ?? ""} ${h.ancienne_planche_nom ?? ""} ${h.candidat_nom ?? ""} ${h.examinateur_nom ?? ""}`.toLowerCase().includes(q));
+    .filter((h) => !q || contientMots(`${h.planche_nom ?? ""} ${h.ancienne_planche_nom ?? ""} ${h.candidat_nom ?? ""} ${h.examinateur_nom ?? ""}`, q));
   const matieres = [...new Set(items.map((h) => h.matiere).filter((m): m is string => !!m))].sort((a, b) => a.localeCompare(b, "fr"));
   const dates = [...new Set(items.map((h) => h.date_epreuve).filter((d): d is string => !!d))].sort();
   const actifs = !!(recherche || fAction || fMatiere || fDate);
@@ -891,8 +892,7 @@ export function PlanchesSection() {
       : String(e.examinateur_id) === filterExamAss || String(e.examinateur2_id) === filterExamAss)
     .filter((e) =>
       !rechAss ||
-      `${e.matiere} ${e.candidat_nom ?? ""} ${e.candidat_prenom ?? ""} ${e.planche_nom ?? ""} ${formatDateCourte(e.date)} ${hm(e.heure_debut)} ${e.examinateur_nom ?? ""} ${e.examinateur_prenom ?? ""} ${e.examinateur2_nom ?? ""} ${e.examinateur2_prenom ?? ""}`
-        .toLowerCase().includes(rechAss))
+      contientMots(`${e.matiere} ${e.candidat_nom ?? ""} ${e.candidat_prenom ?? ""} ${e.planche_nom ?? ""} ${formatDateCourte(e.date)} ${hm(e.heure_debut)} ${e.examinateur_nom ?? ""} ${e.examinateur_prenom ?? ""} ${e.examinateur2_nom ?? ""} ${e.examinateur2_prenom ?? ""}`, rechAss))
     .sort((a, b) => a.date.localeCompare(b.date) || hm(a.heure_debut).localeCompare(hm(b.heure_debut)) || a.matiere.localeCompare(b.matiere, "fr"));
 
   // Seules les épreuves cochées ET visibles avec les filtres actuels sont concernées
