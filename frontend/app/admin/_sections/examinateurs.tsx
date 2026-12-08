@@ -90,6 +90,8 @@ function AffectationTab({ planningId, examinateurs, filtresInitiaux, onOuvrirExa
   const [filterHeure, setFilterHeure] = useFiltre("affectation:heure", filtresInitiaux?.heure ?? "", planningId, !!filtresInitiaux);
   // "" = tous, "__sans" = épreuves sans numéro de matrice, sinon « T5 »
   const [filterTriplet, setFilterTriplet] = useFiltre("affectation:triplet", "", planningId, !!filtresInitiaux);
+  // Salle d'examen : "" = toutes, "__sans" = sans salle, sinon l'intitulé
+  const [filterSalle, setFilterSalle] = useFiltre("affectation:salle", "", planningId, !!filtresInitiaux);
   const [filterEtat, setFilterEtat] = useFiltre<"" | "sans" | "avec" | "lui">("affectation:etat", filtresInitiaux ? (filtresInitiaux.affectee ? "avec" : "sans") : "", planningId, !!filtresInitiaux);
   // 2ᵉ examinateur : "" = tous, "__avec" / "__sans", ou l'id d'un examinateur précis
   const [filterEx2, setFilterEx2] = useFiltre("affectation:ex2", "", planningId, !!filtresInitiaux);
@@ -208,6 +210,8 @@ function AffectationTab({ planningId, examinateurs, filtresInitiaux, onOuvrirExa
     if (filterHeure && ep.heure_debut !== filterHeure) return false;
     if (filterTriplet === "__sans" && ep.triplet) return false;
     if (filterTriplet && filterTriplet !== "__sans" && ep.triplet !== filterTriplet) return false;
+    if (filterSalle === "__sans" && ep.salle_intitule) return false;
+    if (filterSalle && filterSalle !== "__sans" && ep.salle_intitule !== filterSalle) return false;
     const aExaminateur = ep.examinateur_id != null || ep.examinateur2_id != null;
     if (filterEtat === "sans" && aExaminateur) return false;
     if (filterEtat === "avec" && !aExaminateur) return false;
@@ -278,7 +282,7 @@ function AffectationTab({ planningId, examinateurs, filtresInitiaux, onOuvrirExa
   // Affiche la journée concernée, filtres vidés (les épreuves en cause sont en rouge)
   function voirIncoherenceEx(date: string) {
     setSelectedExId("");
-    setFilterMatiere(""); setFilterSession(""); setFilterHeure(""); setFilterTriplet("");
+    setFilterMatiere(""); setFilterSession(""); setFilterHeure(""); setFilterTriplet(""); setFilterSalle("");
     setFilterEtat(""); setFilterEx2(""); setFilterDoublon("");
     setFilterDate(date);
   }
@@ -460,6 +464,21 @@ function AffectationTab({ planningId, examinateurs, filtresInitiaux, onOuvrirExa
             </select>
           </div>
           <div>
+            <label className="block text-xs font-medium text-gray-800 mb-1">Salle</label>
+            <select
+              value={filterSalle}
+              onChange={(e) => setFilterSalle(e.target.value)}
+              title="Salle d'examen du créneau"
+              className="w-full border rounded-lg px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#C62828]/30"
+            >
+              <option value="">Toutes les salles</option>
+              {Array.from(new Set(epreuves.flatMap((e) => (e.salle_intitule ? [e.salle_intitule] : []))))
+                .sort((a, b) => a.localeCompare(b, "fr", { numeric: true }))
+                .map((sa) => <option key={sa} value={sa}>{sa}</option>)}
+              {epreuves.some((e) => !e.salle_intitule) && <option value="__sans">Sans salle</option>}
+            </select>
+          </div>
+          <div>
             <label className="block text-xs font-medium text-gray-800 mb-1">Session</label>
             <select
               value={filterSession}
@@ -527,11 +546,11 @@ function AffectationTab({ planningId, examinateurs, filtresInitiaux, onOuvrirExa
             </select>
           </div>
         </div>
-        {(filterMatiere || filterDate || filterSession || filterHeure || filterTriplet || filterEtat || filterEx2 || filterDoublon) && (
+        {(filterMatiere || filterDate || filterSession || filterHeure || filterTriplet || filterSalle || filterEtat || filterEx2 || filterDoublon) && (
           <div className="flex items-center gap-3 text-xs text-gray-800">
             <span>{filtered.length} épreuve{filtered.length > 1 ? "s" : ""} affichée{filtered.length > 1 ? "s" : ""} sur {epreuves.length}</span>
             <button
-              onClick={() => { setFilterMatiere(""); setFilterDate(""); setFilterSession(""); setFilterHeure(""); setFilterTriplet(""); setFilterEtat(""); setFilterEx2(""); setFilterDoublon(""); }}
+              onClick={() => { setFilterMatiere(""); setFilterDate(""); setFilterSession(""); setFilterHeure(""); setFilterTriplet(""); setFilterSalle(""); setFilterEtat(""); setFilterEx2(""); setFilterDoublon(""); }}
               className="text-[#C62828] hover:underline"
             >
               Réinitialiser les filtres
@@ -686,6 +705,7 @@ function AffectationTab({ planningId, examinateurs, filtresInitiaux, onOuvrirExa
                       </th>
                       <th className="text-left px-4 py-2 font-medium text-gray-700 text-xs">Horaire</th>
                       <th className="text-left px-4 py-2 font-medium text-gray-700 text-xs">Matière</th>
+                      <th className="text-left px-4 py-2 font-medium text-gray-700 text-xs">Salle</th>
                       <th className="text-left px-4 py-2 font-medium text-gray-700 text-xs">Candidat</th>
                       <th className="text-left px-4 py-2 font-medium text-gray-700 text-xs">Exam. 1</th>
                       <th className="text-left px-4 py-2 font-medium text-gray-700 text-xs">Exam. 2</th>
@@ -748,9 +768,13 @@ function AffectationTab({ planningId, examinateurs, filtresInitiaux, onOuvrirExa
                                 title={`Créneau dédoublé : jury ${rangJury.get(ep.id)} sur ${tailleCreneau.get(cleCreneau(ep))}${ep.salle_intitule ? `, salle ${ep.salle_intitule}` : ", salle non affectée"}`}
                               >
                                 Jury #{rangJury.get(ep.id)}
-                                <span className="font-normal">· {ep.salle_intitule ? `salle ${ep.salle_intitule}` : "sans salle"}</span>
                               </span>
                             )}
+                          </td>
+                          <td className="px-4 py-3 text-xs whitespace-nowrap">
+                            {ep.salle_intitule
+                              ? <span className="font-semibold text-gray-900">{ep.salle_intitule}</span>
+                              : <span className="text-gray-700" title="Salle à affecter dans Salles & surveillants">—</span>}
                           </td>
                           <td className="px-4 py-3 text-xs text-gray-800" onClick={(e) => e.stopPropagation()}>
                             {ep.candidat_id ? (
