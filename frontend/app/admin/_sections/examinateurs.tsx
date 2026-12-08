@@ -84,7 +84,11 @@ function AffectationTab({ planningId, examinateurs, filtresInitiaux, onOuvrirExa
   const [epreuves, setEpreuves] = useState<EpreuveFlat[]>([]);
   const [loading, setLoading] = useState(false);
   const [selectedExId, setSelectedExId] = useState<number | "">("");
-  const [filterDate, setFilterDate] = useFiltre("affectation:date", filtresInitiaux?.date ?? "", planningId, !!filtresInitiaux);
+  // Fourchette de dates (du … au …, bornes incluses ; "" = pas de borne)
+  const [filterDateDu, setFilterDateDu] = useFiltre("affectation:dateDu", filtresInitiaux?.date ?? "", planningId, !!filtresInitiaux);
+  const [filterDateAu, setFilterDateAu] = useFiltre("affectation:dateAu", filtresInitiaux?.date ?? "", planningId, !!filtresInitiaux);
+  const filterDate = filterDateDu || filterDateAu;
+  const setFilterDate = (d: string) => { setFilterDateDu(d); setFilterDateAu(d); };
   const [filterMatiere, setFilterMatiere] = useFiltre("affectation:matiere", filtresInitiaux?.matiere ?? "", planningId, !!filtresInitiaux);
   const [filterSession, setFilterSession] = useFiltre<"" | "MATIN" | "APRES_MIDI">("affectation:session", "", planningId, !!filtresInitiaux);
   const [filterHeure, setFilterHeure] = useFiltre("affectation:heure", filtresInitiaux?.heure ?? "", planningId, !!filtresInitiaux);
@@ -205,7 +209,8 @@ function AffectationTab({ planningId, examinateurs, filtresInitiaux, onOuvrirExa
     if (filterDoublon === "__simples" && estDoublon(ep)) return false;
     if (filterDoublon && !filterDoublon.startsWith("__") && (!estDoublon(ep) || rangJury.get(ep.id) !== Number(filterDoublon))) return false;
     if (filterMatiere && ep.matiere !== filterMatiere) return false;
-    if (filterDate && ep.date !== filterDate) return false;
+    if (filterDateDu && ep.date < filterDateDu) return false;
+    if (filterDateAu && ep.date > filterDateAu) return false;
     if (filterSession && ep.demi_journee_type !== filterSession) return false;
     if (filterHeure && ep.heure_debut !== filterHeure) return false;
     if (filterTriplet === "__sans" && ep.triplet) return false;
@@ -225,6 +230,8 @@ function AffectationTab({ planningId, examinateurs, filtresInitiaux, onOuvrirExa
   });
 
   const dates = Array.from(new Set(filtered.map((e) => e.date))).sort();
+  const joursPlanning = Array.from(new Set(epreuves.map((e) => e.date))).sort();
+  const libJour = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric" });
 
   // ── Incohérences : examinateur sur deux épreuves en même temps ───────────────
   // Cherchées sur tout le planning, quels que soient les filtres (mêmes règles que l'encadré
@@ -393,6 +400,11 @@ function AffectationTab({ planningId, examinateurs, filtresInitiaux, onOuvrirExa
     }
   }
 
+  // « Tout sélectionner » de la fourchette de dates : mêmes règles que la case d'une journée
+  const peutToutCocher = selectedExId === ""
+    ? filtered.some(aUnExaminateur)
+    : filtered.some((ep) => !isIndispo(ep) && !dejaOccupe(ep));
+  const toutCoche = filtered.some((e) => selected.has(e.id));
   const assigned = filtered.filter((e) => e.examinateur_id !== null || e.examinateur2_id !== null).length;
 
   return (
@@ -432,19 +444,39 @@ function AffectationTab({ planningId, examinateurs, filtresInitiaux, onOuvrirExa
             </select>
           </div>
           <div>
-            <label className="block text-xs font-medium text-gray-800 mb-1">Date</label>
-            <select
-              value={filterDate}
-              onChange={(e) => setFilterDate(e.target.value)}
-              className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#C62828]/30"
-            >
-              <option value="">Toutes les dates</option>
-              {Array.from(new Set(epreuves.map((e) => e.date))).sort().map((d) => (
-                <option key={d} value={d}>
-                  {new Date(d + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" })}
-                </option>
-              ))}
-            </select>
+            <label className="block text-xs font-medium text-gray-800 mb-1">Fourchette de dates</label>
+            <div className="flex items-center gap-1.5">
+              <select
+                value={filterDateDu}
+                onChange={(e) => { const v = e.target.value; setFilterDateDu(v); if (v && filterDateAu && filterDateAu < v) setFilterDateAu(v); }}
+                className="flex-1 min-w-0 border rounded-lg px-2 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#C62828]/30"
+                title="Premier jour inclus"
+              >
+                <option value="">Du début</option>
+                {joursPlanning.map((d) => <option key={d} value={d}>{libJour(d)}</option>)}
+              </select>
+              <span className="text-xs text-gray-800">au</span>
+              <select
+                value={filterDateAu}
+                onChange={(e) => { const v = e.target.value; setFilterDateAu(v); if (v && filterDateDu && filterDateDu > v) setFilterDateDu(v); }}
+                className="flex-1 min-w-0 border rounded-lg px-2 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#C62828]/30"
+                title="Dernier jour inclus"
+              >
+                <option value="">à la fin</option>
+                {joursPlanning.map((d) => <option key={d} value={d} disabled={!!filterDateDu && d < filterDateDu}>{libJour(d)}</option>)}
+              </select>
+            </div>
+            {filterDate && peutToutCocher && (
+              <label
+                className="mt-1.5 flex items-center gap-1.5 text-xs text-gray-800 cursor-pointer w-fit"
+                title={selectedExId === ""
+                  ? "Coche tous les créneaux affichés qui ont un examinateur (pour les retirer)"
+                  : "Coche tous les créneaux affichés disponibles pour cet examinateur (un seul par horaire)"}
+              >
+                <input type="checkbox" checked={toutCoche} onChange={() => toggleAll(filtered.map((e) => e.id))} className="h-3.5 w-3.5 rounded accent-[#C62828] cursor-pointer" />
+                Tout sélectionner ({filtered.length} créneau{filtered.length > 1 ? "x" : ""} affiché{filtered.length > 1 ? "s" : ""})
+              </label>
+            )}
           </div>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-3">
