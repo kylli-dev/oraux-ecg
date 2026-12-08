@@ -294,8 +294,16 @@ export function NotesSection() {
     statut: string | null;
   };
 
-  const [saisiePlanningId, setSaisiePlanningId] = useState<number | "">("");
-  const [saisieExamId, setSaisieExamId] = useState<number | "">("");
+  // Planning et examinateur retenus d'une visite à l'autre ; filtres des lignes à côté
+  const [saisiePlanningId, setSaisiePlanningId] = useFiltre<number | "">("notes:saisie:planning", "");
+  const [saisieExamId, setSaisieExamId] = useFiltre<number | "">("notes:saisie:examinateur", "");
+  const [sRecherche, setSRecherche] = useState("");
+  const [sDate, setSDate] = useFiltre("notes:saisie:date", "");
+  const [sMatiere, setSMatiere] = useFiltre("notes:saisie:matiere", "");
+  // "" = toutes, "a_saisir" = candidat sans note, "BROUILLON" / "VALIDE" / "HARMONISE" /
+  // "PUBLIE", "sans_candidat" = créneau libre
+  const [sEtat, setSEtat] = useFiltre("notes:saisie:etat", "");
+  const [sMasquerLibres, setSMasquerLibres] = useFiltre("notes:saisie:masquer-libres", false);
   const [saisieExams, setSaisieExams] = useState<Examinateur[]>([]);
   const [saisieRows, setSaisieRows] = useState<SaisieEpreuve[]>([]);
   const [saisieLoading, setSaisieLoading] = useState(false);
@@ -580,24 +588,93 @@ export function NotesSection() {
       })()}
 
       {/* ── Saisie admin ──────────────────────────────────────────────────────── */}
-      {tab === "saisie" && (
+      {tab === "saisie" && (() => {
+        // État d'une ligne, pour le filtre (même vocabulaire que le Tableau des notes)
+        const etatLigne = (r: SaisieEpreuve) =>
+          !r.candidat_id ? "sans_candidat" : r.valeur === null || !r.statut ? "a_saisir" : r.statut;
+        const lignesSaisie = saisieRows
+          .filter((r) => !sMasquerLibres || r.candidat_id)
+          .filter((r) => !sDate || r.date === sDate)
+          .filter((r) => !sMatiere || r.matiere === sMatiere)
+          .filter((r) => !sEtat || etatLigne(r) === sEtat)
+          .filter((r) => !sRecherche.trim() || contientMots(`${r.candidat_nom ?? ""} ${r.candidat_prenom ?? ""} ${r.commentaire ?? ""}`, sRecherche));
+        const datesSaisie = [...new Set(saisieRows.map((r) => r.date))].sort();
+        const matieresSaisie = [...new Set(saisieRows.map((r) => r.matiere))].sort((a, b) => a.localeCompare(b, "fr"));
+        const nbASaisir = saisieRows.filter((r) => etatLigne(r) === "a_saisir").length;
+        const filtresSaisieActifs = !!(sRecherche || sDate || sMatiere || sEtat || sMasquerLibres);
+        const resetFiltresSaisie = () => { setSRecherche(""); setSDate(""); setSMatiere(""); setSEtat(""); setSMasquerLibres(false); };
+        const examinateursTries = [...saisieExams].sort((a, b) => `${a.nom} ${a.prenom}`.localeCompare(`${b.nom} ${b.prenom}`, "fr"));
+        return (
         <div className="space-y-5">
           <div className="flex items-end gap-4 flex-wrap">
             <Field label="Planning (optionnel)">
-              <Select value={saisiePlanningId} onChange={(e) => { setSaisiePlanningId(e.target.value === "" ? "" : Number(e.target.value)); setSaisieExamId(""); }}>
+              <Select value={saisiePlanningId} onChange={(e) => { setSaisiePlanningId(e.target.value === "" ? "" : Number(e.target.value)); setSaisieExamId(""); resetFiltresSaisie(); }}>
                 <option value="">— Tous les plannings</option>
                 {plannings.map((p) => <option key={p.id} value={p.id}>{p.nom}</option>)}
               </Select>
             </Field>
             <Field label="Examinateur">
-              <Select value={saisieExamId} onChange={(e) => setSaisieExamId(e.target.value === "" ? "" : Number(e.target.value))}>
+              <Select value={saisieExamId} onChange={(e) => { setSaisieExamId(e.target.value === "" ? "" : Number(e.target.value)); resetFiltresSaisie(); }}>
                 <option value="">— Sélectionner un examinateur</option>
-                {saisieExams.map((ex) => (
+                {examinateursTries.map((ex) => (
                   <option key={ex.id} value={ex.id}>{ex.nom.toUpperCase()} {ex.prenom}</option>
                 ))}
               </Select>
             </Field>
           </div>
+
+          {saisieExamId !== "" && !saisieLoading && saisieRows.length > 0 && (
+            <div className="bg-white rounded-xl border border-black/10 shadow-sm p-4 space-y-3">
+              <div className="grid gap-3 grid-cols-2 md:grid-cols-4">
+                <Field label="Recherche">
+                  <Input value={sRecherche} onChange={(e) => setSRecherche(e.target.value)} placeholder="Candidat, commentaire…" />
+                </Field>
+                <Field label="Date">
+                  <Select value={sDate} onChange={(e) => setSDate(e.target.value)}>
+                    <option value="">Toutes</option>
+                    {datesSaisie.map((d) => <option key={d} value={d}>{jjmmaaaa(d)}</option>)}
+                  </Select>
+                </Field>
+                <Field label="Matière">
+                  <Select value={sMatiere} onChange={(e) => setSMatiere(e.target.value)}>
+                    <option value="">Toutes</option>
+                    {matieresSaisie.map((m) => <option key={m} value={m}>{m}</option>)}
+                  </Select>
+                </Field>
+                <Field label="État de la note">
+                  <Select value={sEtat} onChange={(e) => setSEtat(e.target.value)}>
+                    <option value="">Tous</option>
+                    <option value="a_saisir">À saisir (candidat sans note)</option>
+                    <option value="BROUILLON">Brouillon</option>
+                    <option value="VALIDE">Validée</option>
+                    <option value="HARMONISE">Harmonisée</option>
+                    <option value="PUBLIE">Publiée</option>
+                    <option value="sans_candidat">Créneau sans candidat</option>
+                  </Select>
+                </Field>
+              </div>
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+                <label className="inline-flex items-center gap-2 text-sm text-gray-900 cursor-pointer">
+                  <input type="checkbox" checked={sMasquerLibres} onChange={(e) => setSMasquerLibres(e.target.checked)} className="h-4 w-4 rounded accent-black" />
+                  Masquer les créneaux sans candidat
+                </label>
+                <span className="text-sm text-gray-900">
+                  <span className="font-semibold">{lignesSaisie.length}</span> créneau{lignesSaisie.length > 1 ? "x" : ""}
+                  {filtresSaisieActifs && <> sur {saisieRows.length}</>}
+                  {nbASaisir > 0 && (
+                    <button onClick={() => { setSEtat("a_saisir"); }} className="ml-2 font-medium text-amber-800 hover:underline">
+                      · {nbASaisir} note{nbASaisir > 1 ? "s" : ""} à saisir
+                    </button>
+                  )}
+                </span>
+                {filtresSaisieActifs && (
+                  <button onClick={resetFiltresSaisie} className="ml-auto text-sm font-medium hover:underline" style={{ color: RED }}>
+                    Réinitialiser les filtres
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
 
           {!saisieExamId ? (
             <Empty message="Sélectionnez un examinateur" sub="Choisissez éventuellement un planning pour filtrer la liste." />
@@ -605,6 +682,8 @@ export function NotesSection() {
             <div className="flex justify-center py-12 text-gray-700"><Spinner /></div>
           ) : saisieRows.length === 0 ? (
             <Empty message="Aucune épreuve trouvée pour cet examinateur" />
+          ) : lignesSaisie.length === 0 ? (
+            <Empty message="Aucun créneau ne correspond aux filtres" />
           ) : (
             <div className="overflow-x-auto rounded-xl border bg-white shadow-sm">
               <table className="text-sm border-collapse min-w-full">
@@ -616,7 +695,7 @@ export function NotesSection() {
                   </tr>
                 </thead>
                 <tbody>
-                  {saisieRows.map((row, ri) => {
+                  {lignesSaisie.map((row, ri) => {
                     const draft = saisieDraft[row.epreuve_id] ?? { valeur: "", commentaire: "" };
                     const saving = saisieSaving[row.epreuve_id] ?? false;
                     return (
@@ -656,6 +735,10 @@ export function NotesSection() {
                             <span className="bg-green-100 text-green-700 rounded-full px-2 py-0.5 font-medium">Publiée</span>
                           ) : row.statut === "BROUILLON" ? (
                             <span className="bg-amber-100 text-amber-700 rounded-full px-2 py-0.5 font-medium">Brouillon</span>
+                          ) : row.statut === "VALIDE" ? (
+                            <span className="bg-blue-50 text-blue-800 rounded-full px-2 py-0.5 font-medium">Validée</span>
+                          ) : row.statut === "HARMONISE" ? (
+                            <span className="bg-indigo-50 text-indigo-800 rounded-full px-2 py-0.5 font-medium">Harmonisée</span>
                           ) : (
                             <span className="text-gray-700">—</span>
                           )}
@@ -684,7 +767,8 @@ export function NotesSection() {
             </div>
           )}
         </div>
-      )}
+        );
+      })()}
 
       {/* ── Publication ───────────────────────────────────────────────────────── */}
       {tab === "publication" && (() => {
