@@ -661,15 +661,20 @@ export function NotesSection() {
                           )}
                         </td>
                         <td className="px-3 py-2 border border-black/8">
-                          <button
-                            onClick={() => saveSaisie(row.epreuve_id)}
-                            disabled={saving || !row.candidat_id}
-                            className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg bg-gray-900 text-white font-semibold hover:bg-gray-700 transition disabled:opacity-40 whitespace-nowrap"
-                            title={!row.candidat_id ? "Aucun candidat assigné à cette épreuve" : "Enregistrer"}
-                          >
-                            {saving ? <Loader2 className="h-3 w-3 animate-spin" /> : <Save className="h-3 w-3" />}
-                            Enregistrer
-                          </button>
+                          {/* Noir plein ; sans candidat, rien à enregistrer : pas de bouton grisé */}
+                          {row.candidat_id ? (
+                            <button
+                              onClick={() => saveSaisie(row.epreuve_id)}
+                              disabled={saving}
+                              className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg bg-black text-white font-semibold hover:bg-gray-800 transition disabled:cursor-wait whitespace-nowrap"
+                              title="Enregistrer"
+                            >
+                              {saving ? <Loader2 className="h-3 w-3 animate-spin" /> : <Save className="h-3 w-3" />}
+                              Enregistrer
+                            </button>
+                          ) : (
+                            <span className="text-xs text-gray-700" title="Aucun candidat assigné à cette épreuve">—</span>
+                          )}
                         </td>
                       </tr>
                     );
