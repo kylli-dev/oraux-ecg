@@ -479,6 +479,15 @@ export function SallesSection() {
     });
   }
   const nomSalle = (x: Salle) => x.intitule;
+  // Une même salle ne peut pas être à la fois salle d'examen et salle de préparation :
+  // la salle choisie d'un côté est rendue indisponible dans la liste de l'autre
+  function avecAutreRole(prises: Map<number, string>, id: number | null | undefined, raison: string) {
+    if (!id) return prises;
+    const m = new Map(prises);
+    if (!m.has(id)) m.set(id, raison);
+    return m;
+  }
+  const idBulk = (v: string) => (v && v !== "null" ? Number(v) : null);
   const nomSurv = (x: SurveillantItem) => `${x.nom} ${x.prenom}`;
 
   // ── Incohérences ─────────────────────────────────────────────────────────────
@@ -817,7 +826,7 @@ export function SallesSection() {
                               className="border rounded-lg px-2 py-1 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-black/15 min-w-[120px]"
                             >
                               <option value="">— Aucune —</option>
-                              {activeSalles.map((s) => <option key={s.id} value={s.id}>{s.intitule}</option>)}
+                              {activeSalles.map((s) => <option key={s.id} value={s.id} disabled={s.id === d?.salle_preparation_id}>{s.intitule}{s.id === d?.salle_preparation_id ? " — déjà salle de préparation" : ""}</option>)}
                             </select>
                           </td>
                           <td className="py-2 pr-3">
@@ -827,7 +836,7 @@ export function SallesSection() {
                               className="border rounded-lg px-2 py-1 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-black/15 min-w-[120px]"
                             >
                               <option value="">— Aucune —</option>
-                              {activeSalles.map((s) => <option key={s.id} value={s.id}>{s.intitule}</option>)}
+                              {activeSalles.map((s) => <option key={s.id} value={s.id} disabled={s.id === d?.salle_id}>{s.intitule}{s.id === d?.salle_id ? " — déjà salle d'examen" : ""}</option>)}
                             </select>
                           </td>
                           <td className="py-2 pr-3">
@@ -1080,7 +1089,7 @@ export function SallesSection() {
               >
                 <option value="">— Salle d'examen —</option>
                 <option value="null">Aucune</option>
-                {optionsOccupees(activeSalles, nomSalle, occBulk.salles, null, chevauchementBulk)}
+                {optionsOccupees(activeSalles, nomSalle, avecAutreRole(occBulk.salles, idBulk(bulkSallePrepId), "déjà salle de préparation"), null, chevauchementBulk)}
               </select>
               <select
                 value={bulkSallePrepId}
@@ -1089,7 +1098,7 @@ export function SallesSection() {
               >
                 <option value="">— Salle de préparation —</option>
                 <option value="null">Aucune</option>
-                {optionsOccupees(activeSalles, nomSalle, occBulk.prepas, null)}
+                {optionsOccupees(activeSalles, nomSalle, avecAutreRole(occBulk.prepas, idBulk(bulkSalleId), "déjà salle d'examen"), null)}
               </select>
               <select
                 value={bulkSurvId}
@@ -1344,7 +1353,7 @@ export function SallesSection() {
                                   className={`border rounded-lg px-2 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-black/15 min-w-[120px] ${bordure(conflit(occ.salles, ep.salle_id))}`}
                                 >
                                   <option value="">— Aucune —</option>
-                                  {optionsOccupees(activeSalles, nomSalle, occ.salles, ep.salle_id)}
+                                  {optionsOccupees(activeSalles, nomSalle, avecAutreRole(occ.salles, ep.salle_preparation_id, "salle de préparation de ce créneau"), ep.salle_id)}
                                 </select>
                               </td>
                               <td className="px-4 py-2.5">
@@ -1356,7 +1365,7 @@ export function SallesSection() {
                                   className={`border rounded-lg px-2 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-black/15 min-w-[120px] ${bordure(conflit(occ.prepas, ep.salle_preparation_id))}`}
                                 >
                                   <option value="">— Aucune —</option>
-                                  {optionsOccupees(activeSalles, nomSalle, occ.prepas, ep.salle_preparation_id)}
+                                  {optionsOccupees(activeSalles, nomSalle, avecAutreRole(occ.prepas, ep.salle_id, "salle d'examen de ce créneau"), ep.salle_preparation_id)}
                                 </select>
                               </td>
                               <td className="px-4 py-2.5">
