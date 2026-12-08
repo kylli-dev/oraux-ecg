@@ -138,8 +138,12 @@ export function SallesSection() {
   const [addingS, setAddingS] = useState(false);
   const [addErr, setAddErr] = useState("");
   const [filterMatiere, setFilterMatiere] = useFiltre("salles:matiere", intention?.matiere ?? "", planningId, !!intention);
-  const [filterDate, setFilterDate] = useFiltre("salles:date", intention?.date ?? "", planningId, !!intention);
-  const [filterHeure, setFilterHeure] = useFiltre("salles:heure", intention?.heure ?? "", planningId, !!intention);
+  // Fourchette de dates (du … au …) et fenêtre horaire (début du créneau de … à …),
+  // bornes incluses ; "" = pas de borne. Une intention cible un jour / une heure précis.
+  const [filterDateDu, setFilterDateDu] = useFiltre("salles:dateDu", intention?.date ?? "", planningId, !!intention);
+  const [filterDateAu, setFilterDateAu] = useFiltre("salles:dateAu", intention?.date ?? "", planningId, !!intention);
+  const [filterHeureDe, setFilterHeureDe] = useFiltre("salles:heureDe", intention?.heure ?? "", planningId, !!intention);
+  const [filterHeureA, setFilterHeureA] = useFiltre("salles:heureA", intention?.heure ?? "", planningId, !!intention);
   // "" = toutes, "none" = non affectée, sinon l'id de la salle (en string)
   const [filterSalle, setFilterSalle] = useFiltre("salles:salle", intentionSalle && !intentionSalle.affectee ? "none" : "", planningId, !!intention);
   // "" = tous, "none" = sans surveillant (ni 1er ni 2ᵉ), sinon l'id du surveillant
@@ -559,8 +563,8 @@ export function SallesSection() {
     setFilterSalle("");
     setFilterSurvSalle("");
     setFilterAVerifier(false);
-    setFilterDate(i.date);
-    setFilterHeure(i.heure);
+    setFilterDateDu(i.date); setFilterDateAu(i.date);
+    setFilterHeureDe(i.heure); setFilterHeureA(i.heure);
   }
 
   // Barre d'affectation groupée : épreuves visées et ce qui est pris autour d'elles
@@ -572,13 +576,15 @@ export function SallesSection() {
 
   const matieres = Array.from(new Set(epreuves.map((e) => e.matiere))).sort();
   const heures = Array.from(new Set(epreuves.map((e) => e.heure_debut))).sort();
+  const joursPlanning = Array.from(new Set(epreuves.map((e) => e.date))).sort();
+  const libJour = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric" });
   const triplets = Array.from(new Set(epreuves.flatMap((e) => (e.triplet ? [e.triplet] : []))))
     .sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)));
   const filtered = epreuves
     .filter((e) => !filterTriplet || (filterTriplet === "__sans" ? !e.triplet : e.triplet === filterTriplet))
     .filter((e) => !filterMatiere || e.matiere === filterMatiere)
-    .filter((e) => !filterDate || e.date === filterDate)
-    .filter((e) => !filterHeure || e.heure_debut === filterHeure)
+    .filter((e) => (!filterDateDu || e.date >= filterDateDu) && (!filterDateAu || e.date <= filterDateAu))
+    .filter((e) => (!filterHeureDe || e.heure_debut >= filterHeureDe) && (!filterHeureA || e.heure_debut <= filterHeureA))
     .filter((e) => {
       if (!filterSalle) return true;
       if (filterSalle === "none") return e.salle_id == null;
@@ -926,36 +932,46 @@ export function SallesSection() {
                 </select>
               </div>
             )}
-            {dates.length > 0 && (
-              <div className="flex-1 min-w-[160px]">
-                <label className="text-xs text-gray-700 mb-1 block">Filtrer par journée</label>
-                <select
-                  value={filterDate}
-                  onChange={(e) => setFilterDate(e.target.value)}
-                  className="w-full border rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-1 focus:ring-black/15"
-                >
-                  <option value="">Toutes</option>
-                  {Array.from(new Set(epreuves.map((e) => e.date))).sort().map((d) => (
-                    <option key={d} value={d}>
-                      {new Date(d + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" })}
-                    </option>
-                  ))}
-                </select>
+            {joursPlanning.length > 0 && (
+              <div className="min-w-[260px]">
+                <label className="text-xs text-gray-700 mb-1 block flex items-center gap-2">
+                  Fourchette de dates
+                  {(filterDateDu || filterDateAu) && (
+                    <button type="button" onClick={() => { setFilterDateDu(""); setFilterDateAu(""); }} className="text-gray-700 underline hover:text-black">effacer</button>
+                  )}
+                </label>
+                <div className="flex items-center gap-1.5">
+                  <select value={filterDateDu} onChange={(e) => { const v = e.target.value; setFilterDateDu(v); if (v && filterDateAu && filterDateAu < v) setFilterDateAu(v); }} className="flex-1 border rounded-lg px-2 py-2 text-sm bg-white focus:outline-none focus:ring-1 focus:ring-black/15" title="Premier jour inclus">
+                    <option value="">Du début</option>
+                    {joursPlanning.map((d) => <option key={d} value={d}>{libJour(d)}</option>)}
+                  </select>
+                  <span className="text-xs text-gray-700">au</span>
+                  <select value={filterDateAu} onChange={(e) => { const v = e.target.value; setFilterDateAu(v); if (v && filterDateDu && filterDateDu > v) setFilterDateDu(v); }} className="flex-1 border rounded-lg px-2 py-2 text-sm bg-white focus:outline-none focus:ring-1 focus:ring-black/15" title="Dernier jour inclus">
+                    <option value="">à la fin</option>
+                    {joursPlanning.map((d) => <option key={d} value={d} disabled={!!filterDateDu && d < filterDateDu}>{libJour(d)}</option>)}
+                  </select>
+                </div>
               </div>
             )}
             {heures.length > 0 && (
-              <div className="flex-1 min-w-[140px]">
-                <label className="text-xs text-gray-700 mb-1 block">Filtrer par heure</label>
-                <select
-                  value={filterHeure}
-                  onChange={(e) => setFilterHeure(e.target.value)}
-                  className="w-full border rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-1 focus:ring-black/15"
-                >
-                  <option value="">Toutes</option>
-                  {heures.map((h) => (
-                    <option key={h} value={h}>{h.slice(0, 5)}</option>
-                  ))}
-                </select>
+              <div className="min-w-[220px]">
+                <label className="text-xs text-gray-700 mb-1 block flex items-center gap-2">
+                  Fenêtre horaire (début du créneau)
+                  {(filterHeureDe || filterHeureA) && (
+                    <button type="button" onClick={() => { setFilterHeureDe(""); setFilterHeureA(""); }} className="text-gray-700 underline hover:text-black">effacer</button>
+                  )}
+                </label>
+                <div className="flex items-center gap-1.5">
+                  <select value={filterHeureDe} onChange={(e) => { const v = e.target.value; setFilterHeureDe(v); if (v && filterHeureA && filterHeureA < v) setFilterHeureA(v); }} className="flex-1 border rounded-lg px-2 py-2 text-sm bg-white focus:outline-none focus:ring-1 focus:ring-black/15" title="Heure de début minimale (incluse)">
+                    <option value="">De —</option>
+                    {heures.map((h) => <option key={h} value={h}>{h.slice(0, 5)}</option>)}
+                  </select>
+                  <span className="text-xs text-gray-700">à</span>
+                  <select value={filterHeureA} onChange={(e) => { const v = e.target.value; setFilterHeureA(v); if (v && filterHeureDe && filterHeureDe > v) setFilterHeureDe(v); }} className="flex-1 border rounded-lg px-2 py-2 text-sm bg-white focus:outline-none focus:ring-1 focus:ring-black/15" title="Heure de début maximale (incluse)">
+                    <option value="">à —</option>
+                    {heures.map((h) => <option key={h} value={h} disabled={!!filterHeureDe && h < filterHeureDe}>{h.slice(0, 5)}</option>)}
+                  </select>
+                </div>
               </div>
             )}
             {epreuves.length > 0 && (
