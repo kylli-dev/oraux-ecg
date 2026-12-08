@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 from app.core.admin_guard import require_admin
@@ -244,6 +244,32 @@ def assigner_examinateur(epreuve_id: int, body: AssignerExaminateurIn, db: Sessi
             e.examinateur_id = body.examinateur_id
     db.commit()
     return {"epreuve_id": epreuve_id, "examinateur_id": e.examinateur_id, "examinateur2_id": e.examinateur2_id}
+
+
+class DesaffecterBulkIn(BaseModel):
+    epreuve_ids: List[int] = Field(min_length=1, max_length=2000)
+    # Retirer seulement cet examinateur (1er ou 2nd) ; None = retirer les deux examinateurs
+    examinateur_id: Optional[int] = None
+
+
+@router.post("/desaffecter-bulk")
+def desaffecter_bulk(body: DesaffecterBulkIn, db: Session = Depends(get_db)):
+    """Retire des épreuves sélectionnées un examinateur précis, ou tous leurs examinateurs.
+    Retourne le nombre d'épreuves modifiées."""
+    modifiees = 0
+    for e in db.query(Epreuve).filter(Epreuve.id.in_(body.epreuve_ids)).all():
+        avant = (e.examinateur_id, e.examinateur2_id)
+        if body.examinateur_id is None:
+            e.examinateur_id = e.examinateur2_id = None
+        else:
+            if e.examinateur_id == body.examinateur_id:
+                e.examinateur_id = None
+            if e.examinateur2_id == body.examinateur_id:
+                e.examinateur2_id = None
+        if (e.examinateur_id, e.examinateur2_id) != avant:
+            modifiees += 1
+    db.commit()
+    return {"retirees": modifiees}
 
 
 @router.post("/assign-bulk", response_model=AssignBulkOut)

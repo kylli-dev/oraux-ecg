@@ -72,6 +72,7 @@ function AffectationTab({ planningId, examinateurs, filtresInitiaux, onOuvrirExa
   onOuvrirExaminateur?: (id: number) => void;
 }) {
   const toast = useToast();
+  const confirm = useConfirm();
   // Clic sur le nom d'un candidat : Candidats > Liste, fenêtre latérale du candidat
   const ouvrirFicheCandidat = useContext(NavFicheCandidatContext);
   const lienNom = "underline decoration-dotted underline-offset-2 hover:opacity-80 text-left";
@@ -141,7 +142,8 @@ function AffectationTab({ planningId, examinateurs, filtresInitiaux, onOuvrirExa
     return epreuves.find((o) => o.id !== ep.id && estAffecteA(o) && chevauche(o, ep)) ?? null;
   }
   function chevaucheSelection(ep: EpreuveFlat): boolean {
-    if (selected.has(ep.id)) return false;
+    // Sans examinateur choisi, la sélection sert à retirer : pas de contrainte d'horaire
+    if (selectedExId === "" || selected.has(ep.id)) return false;
     return epreuves.some((o) => o.id !== ep.id && selected.has(o.id) && chevauche(o, ep));
   }
   // Raison pour laquelle le créneau ne peut pas être coché (null = possible)
@@ -277,6 +279,17 @@ function AffectationTab({ planningId, examinateurs, filtresInitiaux, onOuvrirExa
   // Cocher toute la journée : un seul créneau par horaire (les salles en parallèle au même
   // moment sont sautées) ; si des créneaux de la journée sont déjà cochés, on les décoche
   function toggleAll(ids: number[]) {
+    // Sans examinateur choisi : tous les créneaux de la journée qui ont un examinateur (à retirer)
+    if (selectedExId === "") {
+      const avecEx = ids.filter((id) => { const ep = epreuves.find((e) => e.id === id); return !!ep && aUnExaminateur(ep); });
+      const dejaCoches = avecEx.some((id) => selected.has(id));
+      setSelected((prev) => {
+        const next = new Set(prev);
+        for (const id of avecEx) { if (dejaCoches) next.delete(id); else next.add(id); }
+        return next;
+      });
+      return;
+    }
     const candidats = ids
       .map((id) => epreuves.find((e) => e.id === id))
       .filter((ep): ep is EpreuveFlat => !!ep && !isIndispo(ep) && !dejaOccupe(ep));
@@ -314,6 +327,36 @@ function AffectationTab({ planningId, examinateurs, filtresInitiaux, onOuvrirExa
       toast.error(e instanceof Error ? e.message : String(e));
     } finally {
       setAssigning(false);
+    }
+  }
+
+  // Retrait groupé : l'examinateur choisi des créneaux cochés où il est affecté, ou, sans
+  // examinateur choisi, tous les examinateurs des créneaux cochés
+  const aUnExaminateur = (e: EpreuveFlat) => e.examinateur_id != null || e.examinateur2_id != null;
+  const aRetirer = epreuves.filter((e) => selected.has(e.id) && (selectedExId === "" ? aUnExaminateur(e) : estAffecteA(e)));
+  const [retrait, setRetrait] = useState(false);
+  async function handleRetirer() {
+    if (aRetirer.length === 0) return;
+    const qui = selectedEx ? `${selectedEx.prenom} ${selectedEx.nom}` : "les examinateurs";
+    const ok = await confirm(
+      `Retirer ${qui} de ${aRetirer.length} créneau${aRetirer.length > 1 ? "x" : ""} ?`
+        + (aRetirer.some((e) => e.candidat_id) ? " Certains créneaux ont déjà un candidat." : ""),
+      { confirmLabel: "Retirer", danger: true },
+    );
+    if (!ok) return;
+    setRetrait(true);
+    try {
+      const res = await post<{ retirees: number }>(`examinateurs/desaffecter-bulk`, {
+        epreuve_ids: aRetirer.map((e) => e.id),
+        examinateur_id: selectedExId === "" ? null : selectedExId,
+      });
+      toast.success(`${res.retirees} créneau${res.retirees > 1 ? "x" : ""} libéré${res.retirees > 1 ? "s" : ""}`);
+      setSelected(new Set());
+      await load();
+    } catch (e: unknown) {
+      toast.error(e instanceof Error ? e.message : String(e));
+    } finally {
+      setRetrait(false);
     }
   }
 
@@ -487,7 +530,26 @@ function AffectationTab({ planningId, examinateurs, filtresInitiaux, onOuvrirExa
                 <div className="bg-[#C62828] h-1.5 rounded-full" style={{ width: `${filtered.length ? (assigned / filtered.length) * 100 : 0}%` }} />
               </div>
             </div>
-            {selectedExId && selected.size > 0 && (
+            {selected.size > 0 && (
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                onClick={() => setSelected(new Set())}
+                className="px-3 py-1.5 text-sm font-medium text-gray-800 rounded-lg hover:bg-black/5 transition"
+              >
+                Désélectionner
+              </button>
+              <button
+                onClick={handleRetirer}
+                disabled={retrait || aRetirer.length === 0}
+                title={aRetirer.length === 0
+                  ? (selectedEx ? `${selectedEx.prenom} ${selectedEx.nom} n'est affecté à aucun des créneaux cochés` : "Aucun examinateur sur les créneaux cochés")
+                  : undefined}
+                className="flex items-center gap-1.5 px-4 py-1.5 border border-red-300 bg-white text-red-800 text-sm font-semibold rounded-lg hover:bg-red-50 transition disabled:opacity-50"
+              >
+                {retrait ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+                {selectedEx ? `Retirer ${selectedEx.nom}` : "Retirer les examinateurs"} ({aRetirer.length})
+              </button>
+            {selectedExId && (
               <button
                 onClick={handleAssign}
                 disabled={assigning}
@@ -496,6 +558,8 @@ function AffectationTab({ planningId, examinateurs, filtresInitiaux, onOuvrirExa
                 {assigning ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
                 Affecter {selected.size} créneau{selected.size > 1 ? "x" : ""}
               </button>
+            )}
+            </div>
             )}
           </div>
         )}
@@ -564,12 +628,12 @@ function AffectationTab({ planningId, examinateurs, filtresInitiaux, onOuvrirExa
             const ep = eps.find((e) => e.id === id)!;
             return !isIndispo(ep) && !dejaOccupe(ep);
           });
-          const allChecked = selectableIds.length > 0 && selectableIds.some((id) => selected.has(id));
+          const allChecked = allIds.some((id) => selected.has(id));
 
           return (
             <div key={date}>
               <div className="flex items-center gap-2 mb-2">
-                {selectedExId && selectableIds.length > 0 && (
+                {(selectedExId ? selectableIds.length > 0 : eps.some(aUnExaminateur)) && (
                   <input
                     type="checkbox"
                     checked={allChecked}
@@ -585,7 +649,7 @@ function AffectationTab({ planningId, examinateurs, filtresInitiaux, onOuvrirExa
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b bg-black/[0.02]">
-                      {selectedExId && <th className="w-8 px-3 py-2" />}
+                      <th className="w-8 px-3 py-2" />
                       <th
                         className="text-left px-4 py-2 font-medium text-gray-700 text-xs"
                         title="Triplet de la matrice de la journée type (Journée-types > Matrice oraux)"
@@ -612,14 +676,15 @@ function AffectationTab({ planningId, examinateurs, filtresInitiaux, onOuvrirExa
                       return (
                         <tr
                           key={ep.id}
-                          onClick={() => selectedExId && toggle(ep.id, indispo)}
+                          onClick={() => (selectedExId || aUnExaminateur(ep)) && toggle(ep.id, indispo)}
                           className={`border-b last:border-0 transition cursor-default ${
                             motifsEx.has(ep.id) ? "bg-red-50" : isChecked ? "bg-red-50/60" : i % 2 === 0 ? "" : "bg-black/[0.01]"
-                          } ${selectedExId && !indispo ? "hover:bg-black/[0.02] cursor-pointer" : ""}`}
+                          } ${(selectedExId || aUnExaminateur(ep)) && !indispo ? "hover:bg-black/[0.02] cursor-pointer" : ""}`}
                         >
-                          {selectedExId && (
+                            {/* Case à cocher : pour affecter (examinateur choisi) ou retirer (sans
+                                examinateur choisi : seulement les créneaux qui en ont un) */}
                             <td className="px-3 py-3 text-center" onClick={(e) => e.stopPropagation()}>
-                              {indispo ? (
+                              {!selectedExId && !aUnExaminateur(ep) ? null : indispo ? (
                                 <span title={bloque?.detail} className="text-amber-600 text-xs">&#9888;</span>
                               ) : (
                                 <input
@@ -630,7 +695,6 @@ function AffectationTab({ planningId, examinateurs, filtresInitiaux, onOuvrirExa
                                 />
                               )}
                             </td>
-                          )}
                           <td className="px-4 py-3 whitespace-nowrap">
                             {ep.triplet ? (
                               <span className="text-xs font-bold px-2 py-0.5 rounded bg-gray-100 text-gray-900 tabular-nums">{ep.triplet}</span>
