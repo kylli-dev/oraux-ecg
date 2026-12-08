@@ -1770,17 +1770,18 @@ function CompactageTab({
               </div>
             )
           ) : (
-            <div className="rounded-xl border border-gray-300 bg-white shadow-sm overflow-hidden">
+            // overflow-clip (et non hidden / auto) : en-têtes figés en haut de la page au défilement
+            <div className="rounded-xl border border-gray-300 bg-white shadow-sm overflow-clip">
               <div className="px-4 py-2.5 bg-gray-100 border-b border-gray-300 text-sm text-gray-900 flex flex-wrap gap-x-4 gap-y-1">
                 <span className="font-semibold">{trous.length} créneau{trous.length > 1 ? "x" : ""} vide{trous.length > 1 ? "s" : ""}</span>
                 {nbAbsents > 0 && <span>dont {nbAbsents} absence{nbAbsents > 1 ? "s" : ""}</span>}
                 {filtresActifs && <span>{trousFiltres.length} affiché{trousFiltres.length > 1 ? "s" : ""}</span>}
                 <span>{freeTriplets.length} triplet{freeTriplets.length > 1 ? "s" : ""} complet{freeTriplets.length > 1 ? "s" : ""} libre{freeTriplets.length > 1 ? "s" : ""}</span>
               </div>
-              <div className="overflow-x-auto">
+              <div className="overflow-x-clip">
                 <table className="w-full text-sm">
-                  <thead>
-                    <tr className="text-left border-b">
+                  <thead className="sticky top-0 z-10 bg-white shadow-[0_1px_0_rgba(0,0,0,0.10)]">
+                    <tr className="text-left">
                       {["Heure", "Matière", "Session", "Salle", "Motif", ""].map(h => (
                         <th key={h} className="px-4 py-2 text-xs font-semibold text-gray-900">{h}</th>
                       ))}
@@ -1839,10 +1840,10 @@ function CompactageTab({
                 <span className="font-medium text-gray-800 capitalize">{fmt_date(selectedDate)}</span>
               </p>
 
-              <div className="rounded-xl border bg-white shadow-sm overflow-hidden">
+              <div className="rounded-xl border bg-white shadow-sm overflow-clip">
                 <table className="w-full text-sm">
-                  <thead>
-                    <tr className="bg-gray-50 text-left border-b">
+                  <thead className="sticky top-0 z-10 bg-gray-50 shadow-[0_1px_0_rgba(0,0,0,0.08)]">
+                    <tr className="bg-gray-50 text-left">
                       <th className="px-4 py-3 text-xs font-semibold text-gray-700">Candidat</th>
                       {allMatieres.map(m => (
                         <th key={m} className="px-4 py-3 text-xs font-semibold text-gray-700">{m}</th>
