@@ -2152,8 +2152,10 @@ function ListeAttenteTab({ planningId, candidatInitial = null }: { planningId: n
                 const allMatieres = [...new Set(trips.flatMap(t => t.epreuves.map(e => e.matiere)))].sort();
                 const dejaPrevenu = prevenus.has(`${selected.id}|${date}`);
                 return (
-                  <div key={date} className="rounded-xl border bg-white shadow-sm overflow-hidden">
-                    <div className="px-4 py-2.5 border-b bg-gray-50 flex items-center justify-between gap-3 flex-wrap">
+                  // Barre du jour puis en-têtes figés en haut de la colonne (qui défile) tant qu'on
+                  // est dans cette journée ; overflow-clip pour ne pas casser le figé
+                  <div key={date} className="rounded-xl border bg-white shadow-sm overflow-clip">
+                    <div className="sticky top-0 z-20 h-11 px-4 border-b bg-gray-50 flex items-center justify-between gap-3">
                       <p className="text-xs font-semibold capitalize">{fmt_date(date)}</p>
                       <button
                         onClick={() => doPrevenir(selected, date)}
@@ -2165,10 +2167,10 @@ function ListeAttenteTab({ planningId, candidatInitial = null }: { planningId: n
                         {dejaPrevenu ? "Prévenu ✓ — renvoyer" : "Prévenir par e-mail"}
                       </button>
                     </div>
-                    <div className="overflow-x-auto">
+                    <div className="overflow-x-clip">
                     <table className="w-full text-xs">
-                      <thead>
-                        <tr className="text-left border-b">
+                      <thead className="sticky top-11 z-10 bg-white shadow-[0_1px_0_rgba(0,0,0,0.08)]">
+                        <tr className="text-left">
                           <th className="px-4 py-2 text-gray-700 font-semibold">Heure</th>
                           {allMatieres.map(m => (
                             <th key={m} className="px-4 py-2 text-gray-700 font-semibold">{m}</th>
