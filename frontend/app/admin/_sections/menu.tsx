@@ -307,7 +307,7 @@ function ProfilMenu() {
           <button
             onClick={handleLogout}
             disabled={loading}
-            className="w-full flex items-center gap-2 px-4 py-2.5 text-sm font-medium hover:bg-red-50 transition disabled:opacity-60"
+            className="w-full flex items-center gap-2 px-4 py-2.5 text-sm font-medium hover:bg-red-50 transition disabled:opacity-60 outline-none focus-visible:bg-red-50"
             style={{ color: RED }}
           >
             <LogOut className="h-4 w-4" />
@@ -320,7 +320,8 @@ function ProfilMenu() {
         aria-haspopup="menu"
         aria-expanded={ouvert}
         title="Mon profil"
-        className={`w-full flex items-center gap-3 px-2 py-2 rounded-lg transition text-left ${
+        // Pas de contour du navigateur au clic ; liseré blanc seulement au clavier (Tab)
+        className={`w-full flex items-center gap-3 px-2 py-2 rounded-lg transition text-left outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${
           ouvert ? "bg-white/15" : "hover:bg-black/10"
         }`}
       >
