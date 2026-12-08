@@ -497,9 +497,9 @@ export function NotesSection() {
           ) : candidatsFiltres.length === 0 ? (
             <Empty message="Aucun candidat ne correspond aux filtres" />
           ) : (
-            <div className="overflow-x-auto rounded-xl border bg-white shadow-sm">
+            <div className="overflow-auto max-h-[calc(100vh-9rem)] rounded-xl border bg-white shadow-sm">
               <table className="text-xs border-collapse min-w-full">
-                <thead>
+                <thead className="sticky top-0 z-10 shadow-[0_1px_0_rgba(0,0,0,0.15)]">
                   {/* Row 1 : fixed cols + matière headers */}
                   <tr className="bg-gray-100">
                     {["Nom", "Prénom", "N° Cand.", "Date"].map((h) => (
@@ -685,9 +685,9 @@ export function NotesSection() {
           ) : lignesSaisie.length === 0 ? (
             <Empty message="Aucun créneau ne correspond aux filtres" />
           ) : (
-            <div className="overflow-x-auto rounded-xl border bg-white shadow-sm">
+            <div className="overflow-auto max-h-[calc(100vh-9rem)] rounded-xl border bg-white shadow-sm">
               <table className="text-sm border-collapse min-w-full">
-                <thead>
+                <thead className="sticky top-0 z-10 shadow-[0_1px_0_rgba(0,0,0,0.15)]">
                   <tr className="bg-gray-100 text-gray-900 text-xs border-b border-gray-300">
                     {["Date", "Matière", "Prép.", "Passage", "Candidat", "Note /20", "Commentaire", "Statut", ""].map((h) => (
                       <th key={h} className="px-3 py-2.5 text-left font-semibold whitespace-nowrap">{h}</th>
@@ -855,9 +855,9 @@ export function NotesSection() {
               Aucune note dans cette catégorie{(q || pubExaminateur) ? " pour ces filtres" : ""}.
             </div>
           ) : (
-            <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-x-auto">
+            <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-auto max-h-[calc(100vh-9rem)]">
               <table className="w-full text-sm">
-                <thead>
+                <thead className="sticky top-0 z-10 shadow-[0_1px_0_rgba(0,0,0,0.10)]">
                   <tr className="bg-gray-50 text-left">
                     {["Candidat", "Matière", "Note", "Jury (examinateurs)", "Commentaire", "Statut", ""].map((h) => (
                       <th key={h} className="px-4 py-2.5 text-xs font-semibold text-gray-900 whitespace-nowrap">{h}</th>
