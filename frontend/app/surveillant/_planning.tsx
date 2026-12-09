@@ -138,8 +138,9 @@ export function PlanningSurveillant({ vue }: { vue: "liste" | "edt" }) {
 
   // Au premier chargement : journée la plus proche (aujourd'hui, sinon la prochaine, sinon
   // la dernière passée) plutôt que tous les jours, trop lourd à afficher avec beaucoup de
-  // créneaux. « Tous les jours » reste possible. Arrivée sur un créneau précis : c'est sa
-  // journée qui est retenue (effet ci-dessus).
+  // créneaux. Pas d'option « Tous les jours » : le pointage ne se fait que le jour de
+  // l'épreuve, une journée est donc toujours sélectionnée. Arrivée sur un créneau précis :
+  // c'est sa journée qui est retenue (effet ci-dessus).
   const [dateInitialisee, setDateInitialisee] = useState(false);
   useEffect(() => {
     if (dateInitialisee || epreuves.length === 0) return;
@@ -361,7 +362,6 @@ export function PlanningSurveillant({ vue }: { vue: "liste" | "edt" }) {
                   className="border-x border-gray-300 bg-white px-3 text-sm font-medium text-gray-900 capitalize focus:outline-none cursor-pointer"
                   aria-label="Jour"
                 >
-                  <option value="">Tous les jours ({dates.length})</option>
                   {dates.map((d) => (
                     <option key={d} value={d}>
                       {libelleJour(d)}{d === aujourdhui ? " — aujourd'hui" : ""}
@@ -386,15 +386,6 @@ export function PlanningSurveillant({ vue }: { vue: "liste" | "edt" }) {
                 style={{ borderColor: RED + "55", color: RED }}
               >
                 Aujourd&apos;hui
-              </button>
-            )}
-
-            {filterDate && (
-              <button
-                onClick={() => setFilterDate("")}
-                className="h-10 px-3 rounded-xl text-sm font-medium text-gray-900 hover:bg-gray-100 transition"
-              >
-                Tous les jours
               </button>
             )}
 
