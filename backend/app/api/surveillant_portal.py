@@ -3,7 +3,8 @@ Portail surveillant : accès via code_acces, consultation planning, marquage abs
 """
 import io
 import json
-from datetime import date as Date, datetime, timezone
+from datetime import date as Date, datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 from typing import List, Optional
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Security, Request
@@ -114,6 +115,27 @@ def _de_ce_surveillant(s: Surveillant):
 
 def _lui_est_affectee(ep, s: Surveillant) -> bool:
     return bool(ep) and s.id in (ep.surveillant_id, ep.surveillant2_id)
+
+
+_PARIS = ZoneInfo("Europe/Paris")
+
+
+def _verifier_epreuve_commencee(ep: Epreuve, db: Session) -> None:
+    """Pas de pointage (présent ou absent) avant le début de l'épreuve, comme pour la note
+    côté examinateur. Le début, pour le candidat, est l'entrée en préparation s'il y en a
+    une (heure de début moins la préparation), heure de Paris."""
+    dj = db.get(DemiJournee, ep.demi_journee_id)
+    if dj is None:
+        return
+    debut = datetime.combine(dj.date, ep.heure_debut, tzinfo=_PARIS) - timedelta(
+        minutes=ep.preparation_minutes or 0
+    )
+    if datetime.now(tz=_PARIS) < debut:
+        raise HTTPException(
+            status_code=403,
+            detail=f"La présence pourra être pointée à partir du début de l'épreuve, "
+                   f"le {debut.strftime('%d/%m/%Y')} à {debut.strftime('%H:%M')}.",
+        )
 
 
 class IncidentIn(BaseModel):
@@ -461,6 +483,7 @@ def marquer_absent(
         return
     if ep.statut != "ATTRIBUEE":
         raise HTTPException(status_code=400, detail=f"Statut actuel : {ep.statut}")
+    _verifier_epreuve_commencee(ep, db)
     ep.statut = "ABSENT"
     ep.presence_le = None
     db.commit()
@@ -495,6 +518,7 @@ def marquer_present(
         raise HTTPException(status_code=404, detail="Épreuve introuvable")
     if not ep.candidat_id:
         raise HTTPException(status_code=400, detail="Aucun candidat assigné")
+    _verifier_epreuve_commencee(ep, db)
     if ep.statut == "ABSENT":
         ep.statut = "ATTRIBUEE"
     ep.presence_le = datetime.now(timezone.utc).replace(tzinfo=None)

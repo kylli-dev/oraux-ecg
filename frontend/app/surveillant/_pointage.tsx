@@ -6,8 +6,8 @@
 // Et le signalement d'un incident sur le créneau (BlocIncident), transmis aux admins.
 
 import { API_ESPACE } from "../_espace/api";
-import { useState } from "react";
-import { AlertTriangle, Loader2, UserCheck, UserX } from "lucide-react";
+import { useEffect, useState } from "react";
+import { AlertTriangle, Clock, Loader2, UserCheck, UserX } from "lucide-react";
 import { RED, inputClass, inputStyle } from "./_ui";
 
 const API = API_ESPACE;
@@ -19,7 +19,19 @@ export type EpreuvePointable = {
   presence_le?: string | null; // heure d'arrivée (ISO UTC)
   incident?: string | null;
   incident_le?: string | null; // ISO UTC
+  date?: string; // AAAA-MM-JJ
+  heure_debut?: string; // HH:MM
+  preparation_minutes?: number | null;
 };
+
+// Début de l'épreuve pour le candidat : entrée en préparation s'il y en a une. Pas de
+// pointage avant (même règle côté serveur). Heure du navigateur, supposée être celle de Paris.
+export function debutPointage(e: EpreuvePointable): Date | null {
+  if (!e.date || !e.heure_debut) return null;
+  const debut = new Date(`${e.date}T${e.heure_debut.slice(0, 5)}:00`);
+  debut.setMinutes(debut.getMinutes() - (e.preparation_minutes ?? 0));
+  return debut;
+}
 
 export type EtatPointage = "present" | "absent" | "attendu";
 
@@ -67,6 +79,27 @@ export function BoutonsPointage({
   grand?: boolean;
 }) {
   const etat = etatPointage(epreuve);
+  // Avant le début : pas de boutons, l'heure d'ouverture du pointage. Réaffichage à l'heure dite.
+  const debut = debutPointage(epreuve);
+  const debutMs = debut?.getTime() ?? 0;
+  const [avant, setAvant] = useState(() => debutMs > Date.now());
+  useEffect(() => {
+    const reste = Math.min(Math.max(debutMs - Date.now() + 500, 0), 2 ** 31 - 1);
+    const t = setTimeout(() => setAvant(debutMs > Date.now()), reste);
+    return () => clearTimeout(t);
+  }, [debutMs]);
+  if (debut && avant && etat === "attendu") {
+    const heure = debut.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+    return (
+      <div
+        className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-gray-300 bg-gray-50 px-3 text-sm text-gray-900 ${grand ? "h-12" : "h-10"}`}
+        title="Le pointage s'ouvre au début de l'épreuve"
+      >
+        <Clock className="h-4 w-4 shrink-0" />
+        Pointage à partir de <strong className="tabular-nums">{heure}</strong>
+      </div>
+    );
+  }
   const taille = grand ? "h-12 px-5 text-base" : "h-10 px-3.5 text-sm";
   const base = `inline-flex items-center justify-center gap-1.5 font-semibold border-2 transition disabled:opacity-50 ${taille}`;
   return (
