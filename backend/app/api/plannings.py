@@ -247,7 +247,10 @@ def list_epreuves_planning(
         q = q.filter(Epreuve.examinateur_id == examinateur_id)
     rows = [
         (e, djs[e.demi_journee_id])
-        for e in q.order_by(DemiJournee.date, Epreuve.heure_debut).all()
+        # Epreuve.id départage les salles parallèles d'un même créneau : sans lui, l'ordre
+        # renvoyé par Postgres change après chaque mise à jour d'une ligne, et le rang
+        # « Jury #1 / #2 » calculé côté écran (dans cet ordre) passait d'un bloc à l'autre.
+        for e in q.order_by(DemiJournee.date, Epreuve.heure_debut, Epreuve.id).all()
         if e.demi_journee_id in djs
     ]
 

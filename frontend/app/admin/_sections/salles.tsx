@@ -1367,13 +1367,25 @@ export function SallesSection() {
                                       className="cursor-pointer"
                                     />
                                   </td>
-                                  {/* Triplet de la case (le même pour toutes ses salles en parallèle) */}
+                                  {/* Triplet de la case. Des blocs parallèles (Jury #1, #2…) portent
+                                      chacun leur propre numéro : on les affiche tous, avec leur rang,
+                                      sinon seul celui du #1 apparaissait et la suite semblait sauter. */}
                                   <td className="px-4 py-2.5 align-top" rowSpan={rowSpan}>
-                                    {g.epreuves.find((e) => e.triplet)?.triplet ? (
-                                      <span className="text-xs font-bold px-2 py-0.5 rounded bg-gray-100 text-gray-900 tabular-nums">{g.epreuves.find((e) => e.triplet)!.triplet}</span>
-                                    ) : (
-                                      <span className="text-gray-700" title="Journée sans numéro de triplet">—</span>
-                                    )}
+                                    {(() => {
+                                      const distincts = Array.from(new Set(g.epreuves.flatMap((e) => (e.triplet ? [e.triplet] : []))));
+                                      if (distincts.length === 0) return <span className="text-gray-700" title="Journée sans numéro de triplet">—</span>;
+                                      if (distincts.length === 1) return <span className="text-xs font-bold px-2 py-0.5 rounded bg-gray-100 text-gray-900 tabular-nums">{distincts[0]}</span>;
+                                      return (
+                                        <div className="flex flex-col gap-1">
+                                          {g.epreuves.map((e) => (
+                                            <span key={e.id} className="whitespace-nowrap">
+                                              <span className="text-[9px] text-gray-700 font-mono mr-1">#{rangParallele.get(e.id)}</span>
+                                              <span className="text-xs font-bold px-2 py-0.5 rounded bg-gray-100 text-gray-900 tabular-nums">{e.triplet ?? "—"}</span>
+                                            </span>
+                                          ))}
+                                        </div>
+                                      );
+                                    })()}
                                   </td>
                                   <td className="px-4 py-2.5 align-top font-medium text-gray-900" rowSpan={rowSpan}>{g.matiere}</td>
                                   <td className="px-4 py-2.5 align-top font-mono text-xs whitespace-nowrap" rowSpan={rowSpan}>
