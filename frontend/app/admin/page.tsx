@@ -136,6 +136,17 @@ export default function AdminPage() {
   useEffect(() => {
     const saved = localStorage.getItem("admin_section") as SectionKey;
     if (saved) setSection(saved);
+    // Entrée d'historique de l'écran ouvert : point de départ des flèches ← → du navigateur
+    // (on garde les données de Next.js dans l'entrée : sans elles, il recharge la page au retour)
+    window.history.replaceState({ ...window.history.state, adminSection: saved || "dashboard" }, "");
+  }, []);
+
+  // Changement d'écran : nouvelle entrée dans l'historique du navigateur, pour que ses
+  // flèches ← → passent d'un écran de l'admin à l'autre au lieu de quitter l'admin
+  const changerSection = useCallback((k: SectionKey) => {
+    setSection(k);
+    localStorage.setItem("admin_section", k);
+    if (window.history.state?.adminSection !== k) window.history.pushState({ ...window.history.state, adminSection: k }, "");
   }, []);
   const [selectedPlanning, setSelectedPlanning] = useState<Planning | null>(null);
   useEffect(() => memoriserPlanning(selectedPlanning?.id), [selectedPlanning]);
@@ -158,14 +169,28 @@ export default function AdminPage() {
   }, []);
 
   const switchSection = (k: SectionKey) => {
-    setSection(k);
-    localStorage.setItem("admin_section", k);
+    changerSection(k);
     setSelectedPlanning(null);
     setMobileSidebar(false);
   };
 
   // Lien « manque … » : ouvre l'écran d'affectation (remonté pour qu'il lise ses filtres)
   const [cleNavigation, setCleNavigation] = useState(0);
+
+  // Flèches ← → du navigateur : rouvre l'écran de l'entrée d'historique, sans en ajouter
+  useEffect(() => {
+    const retour = (e: PopStateEvent) => {
+      const k = e.state?.adminSection as SectionKey | undefined;
+      if (!k) return;
+      setSection(k);
+      localStorage.setItem("admin_section", k);
+      setSelectedPlanning(null);
+      setMobileSidebar(false);
+      setCleNavigation((c) => c + 1);
+    };
+    window.addEventListener("popstate", retour);
+    return () => window.removeEventListener("popstate", retour);
+  }, []);
 
   // Pastille « Créneaux à compléter » : recalculée au changement d'écran — au plus toutes les
   // 30 s (moins de requêtes vers Render), sauf sur l'écran « Créneaux à compléter » lui-même
@@ -187,8 +212,7 @@ export default function AdminPage() {
   // Notification « liste d'attente » : Candidats > Liste d'attente du planning, candidat présélectionné
   const ouvrirNotification = useCallback((n: NotificationAdmin) => {
     if (n.type === "ACTIVITE") {
-      setSection("monitoring");
-      localStorage.setItem("admin_section", "monitoring");
+      changerSection("monitoring");
       setSelectedPlanning(null);
       setMobileSidebar(false);
       setCleNavigation((c) => c + 1);
@@ -196,8 +220,7 @@ export default function AdminPage() {
     }
     // Conflit d'établissement : écran Conflits (et compteur du menu remis à jour)
     if (n.type === "CONFLIT") {
-      setSection("conflits");
-      localStorage.setItem("admin_section", "conflits");
+      changerSection("conflits");
       setSelectedPlanning(null);
       setMobileSidebar(false);
       setCleNavigation((c) => c + 1);
@@ -208,8 +231,7 @@ export default function AdminPage() {
     if (n.type === "CRENEAUX_INCOMPLETS" && n.planning_id) {
       memoriserPlanning(n.planning_id);
       intentions.publication = { urgents: true };
-      setSection("publication");
-      localStorage.setItem("admin_section", "publication");
+      changerSection("publication");
       setSelectedPlanning(null);
       setMobileSidebar(false);
       setCleNavigation((c) => c + 1);
@@ -222,8 +244,7 @@ export default function AdminPage() {
     if (n.type === "INCOHERENCE_EXAMINATEUR" && n.planning_id) {
       memoriserPlanning(n.planning_id);
       intentions.affectation = { manque: "examinateur", planningId: n.planning_id, affectee: true };
-      setSection("examinateurs");
-      localStorage.setItem("admin_section", "examinateurs");
+      changerSection("examinateurs");
       setSelectedPlanning(null);
       setMobileSidebar(false);
       setCleNavigation((c) => c + 1);
@@ -232,8 +253,7 @@ export default function AdminPage() {
     if ((n.type === "INCOHERENCE" || n.type === "PROBLEME") && n.planning_id) {
       memoriserPlanning(n.planning_id);
       intentions.affectation = { manque: "salle", planningId: n.planning_id, affectee: true };
-      setSection("salles");
-      localStorage.setItem("admin_section", "salles");
+      changerSection("salles");
       setSelectedPlanning(null);
       setMobileSidebar(false);
       setCleNavigation((c) => c + 1);
@@ -243,8 +263,7 @@ export default function AdminPage() {
     if (n.type === "INCIDENT" && n.planning_id && n.candidat_id) {
       memoriserPlanning(n.planning_id);
       intentions.candidats = { planningId: n.planning_id, tab: "liste", candidatId: n.candidat_id };
-      setSection("candidats");
-      localStorage.setItem("admin_section", "candidats");
+      changerSection("candidats");
       setSelectedPlanning(null);
       setMobileSidebar(false);
       setCleNavigation((c) => c + 1);
@@ -252,12 +271,11 @@ export default function AdminPage() {
     }
     if (n.type !== "LISTE_ATTENTE" || !n.planning_id) return;
     intentions.candidats = { planningId: n.planning_id, tab: "liste_attente", candidatId: n.candidat_id };
-    setSection("candidats");
-    localStorage.setItem("admin_section", "candidats");
+    changerSection("candidats");
     setSelectedPlanning(null);
     setMobileSidebar(false);
     setCleNavigation((c) => c + 1);
-  }, []);
+  }, [changerSection]);
   // ── Recherche globale (Ctrl+K / Cmd+K) ──
   const [rechercheOuverte, setRechercheOuverte] = useState(false);
   useEffect(() => {
@@ -271,12 +289,11 @@ export default function AdminPage() {
     return () => document.removeEventListener("keydown", touche);
   }, []);
   const allerSection = useCallback((k: SectionKey) => {
-    setSection(k);
-    localStorage.setItem("admin_section", k);
+    changerSection(k);
     setSelectedPlanning(null);
     setMobileSidebar(false);
     setCleNavigation((c) => c + 1);
-  }, []);
+  }, [changerSection]);
   const allerRecherche = useCallback(async (r: ResultatRecherche) => {
     setRechercheOuverte(false);
     if (r.type === "section") { allerSection(r.key as SectionKey); return; }
@@ -300,21 +317,19 @@ export default function AdminPage() {
   const ouvrirFicheCandidat = useCallback((planningId: number, candidatId: number) => {
     memoriserPlanning(planningId);
     intentions.candidats = { planningId, tab: "liste", candidatId };
-    setSection("candidats");
-    localStorage.setItem("admin_section", "candidats");
+    changerSection("candidats");
     setSelectedPlanning(null);
     setMobileSidebar(false);
     setCleNavigation((c) => c + 1);
-  }, []);
+  }, [changerSection]);
 
   const allerAffecter = useCallback((i: IntentionAffectation) => {
     intentions.affectation = i;
     const k = SECTION_AFFECTATION[i.manque];
-    setSection(k);
-    localStorage.setItem("admin_section", k);
+    changerSection(k);
     setSelectedPlanning(null);
     setCleNavigation((c) => c + 1);
-  }, []);
+  }, [changerSection]);
 
   return (
     <ToastProvider>
