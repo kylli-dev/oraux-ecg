@@ -153,11 +153,39 @@ def preparer_convocation(db, candidat, epreuves) -> Optional[tuple]:
     """
     if candidat is None or not candidat.email or not epreuves:
         return None
-    from datetime import datetime as _dt, timedelta as _td
     from app.models.demi_journee import DemiJournee
     dj = db.get(DemiJournee, epreuves[0].demi_journee_id)
     if dj is None:
         return None
+    message = build_from_template(db, "CONVOCATION", {
+        "prenom": candidat.prenom, "nom": candidat.nom, "date": date_fr(dj.date),
+        "epreuves": tableau_epreuves(dj.date, epreuves), "url": f"{SITE_URL.rstrip('/')}/candidat",
+    })
+    return (candidat.email, *message) if message else None
+
+
+def preparer_rappel(db, candidat, epreuves, jours: int) -> Optional[tuple]:
+    """
+    (destinataire, sujet, corps) de l'email RAPPEL (Message-type éditable dans Paramétrages),
+    envoyé J-2 et J-1 à 12 h (services/rappels.py) — ou None sans adresse ni épreuve.
+    Mêmes variables que la convocation, plus {jours}.
+    """
+    if candidat is None or not candidat.email or not epreuves:
+        return None
+    from app.models.demi_journee import DemiJournee
+    dj = db.get(DemiJournee, epreuves[0].demi_journee_id)
+    if dj is None:
+        return None
+    message = build_from_template(db, "RAPPEL", {
+        "prenom": candidat.prenom, "nom": candidat.nom, "date": date_fr(dj.date), "jours": jours,
+        "epreuves": tableau_epreuves(dj.date, epreuves), "url": f"{SITE_URL.rstrip('/')}/candidat",
+    })
+    return (candidat.email, *message) if message else None
+
+
+def tableau_epreuves(jour, epreuves) -> str:
+    """Tableau HTML matière / préparation / examen / salles des épreuves d'un triplet."""
+    from datetime import datetime as _dt, timedelta as _td
 
     def hm(t) -> str:
         return str(t)[:5]
@@ -165,7 +193,7 @@ def preparer_convocation(db, candidat, epreuves) -> Optional[tuple]:
     def prepa(e) -> str:
         if not e.preparation_minutes:
             return "—"
-        debut = _dt.combine(dj.date, e.heure_debut) - _td(minutes=e.preparation_minutes)
+        debut = _dt.combine(jour, e.heure_debut) - _td(minutes=e.preparation_minutes)
         return debut.strftime("%H:%M")
 
     cell = 'style="padding:6px 10px;border:1px solid #ddd"'
@@ -181,12 +209,7 @@ def preparer_convocation(db, candidat, epreuves) -> Optional[tuple]:
         f'<th style="padding:6px 10px;border:1px solid #ddd;background:#f5f5f5;text-align:left">{h}</th>'
         for h in ("Matière", "Préparation", "Examen", "Salle de préparation", "Salle d'examen")
     )
-    tableau = f'<table style="border-collapse:collapse;font-size:14px"><tr>{entete}</tr>{lignes}</table>'
-    message = build_from_template(db, "CONVOCATION", {
-        "prenom": candidat.prenom, "nom": candidat.nom, "date": date_fr(dj.date),
-        "epreuves": tableau, "url": f"{SITE_URL.rstrip('/')}/candidat",
-    })
-    return (candidat.email, *message) if message else None
+    return f'<table style="border-collapse:collapse;font-size:14px"><tr>{entete}</tr>{lignes}</table>'
 
 
 def preparer_desinscription(db, candidat, epreuves) -> Optional[tuple]:

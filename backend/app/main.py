@@ -69,6 +69,9 @@ async def _cycle_de_vie(_app):
     if engine is not None:
         import threading
         threading.Thread(target=_init_db, daemon=True).start()
+        # Emails RAPPEL J-2 / J-1 (12 h, heure de Paris) : vérification toutes les 10 min
+        from app.services.rappels import demarrer_boucle_rappels
+        demarrer_boucle_rappels()
     yield
 
 
