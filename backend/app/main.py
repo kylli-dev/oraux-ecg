@@ -162,6 +162,47 @@ class SuiviMemoireMiddleware:
 
 app.add_middleware(SuiviMemoireMiddleware)
 
+
+class DelestageMiddleware:
+    """Refuse tout de suite (503 « surcharge ») les requêtes au-delà de MAX_EN_COURS en cours.
+
+    Panne du 2026-12-09 : des lectures lentes (> 8 s) étaient coupées par le relais Vercel
+    puis renvoyées par l'écran admin toutes les quelques secondes, sans que le serveur
+    abandonne les précédentes. Les requêtes se sont empilées (1 600 en cours), toutes en
+    attente d'une des 15 connexions à la base, et même /health ne répondait plus. Une
+    réponse immédiate garde le serveur disponible ; l'écran affiche l'erreur sans réessayer
+    (pas de code backend_waking_up). /health et / ne sont jamais refusés.
+    """
+    MAX_EN_COURS = int(os.getenv("MAX_REQUETES_SIMULTANEES", "40"))
+    EXEMPTES = {"/health", "/"}
+
+    def __init__(self, app):
+        self.app = app
+        self.en_cours = 0
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or scope.get("path") in self.EXEMPTES:
+            return await self.app(scope, receive, send)
+        if self.en_cours >= self.MAX_EN_COURS:
+            print(f"[délestage] {scope.get('method')} {scope.get('path')} refusée : {self.en_cours} requêtes en cours", flush=True)
+            corps = b'{"detail":"Le serveur est surcharg\\u00e9, r\\u00e9essayez dans quelques secondes.","code":"surcharge"}'
+            await send({
+                "type": "http.response.start",
+                "status": 503,
+                "headers": [(b"content-type", b"application/json"), (b"content-length", str(len(corps)).encode()), (b"retry-after", b"5")],
+            })
+            await send({"type": "http.response.body", "body": corps})
+            return
+        self.en_cours += 1
+        try:
+            await self.app(scope, receive, send)
+        finally:
+            self.en_cours -= 1
+
+
+# Ajouté en dernier : s'exécute en premier, avant tout autre traitement de la requête
+app.add_middleware(DelestageMiddleware)
+
 _extra_origins = [o.strip() for o in os.getenv("CORS_ORIGINS", "").split(",") if o.strip()]
 app.add_middleware(
     CORSMiddleware,
@@ -204,8 +245,10 @@ def root():
     return {"service": "oraux-ecg", "status": "ok"}
 
 
+# async : répond depuis la boucle principale, même quand toutes les tâches de fond sont
+# occupées (sinon /health attendait derrière les requêtes bloquées sur la base)
 @app.api_route("/health", methods=["GET", "HEAD"])
-def health():
+async def health():
     return {"status": "ok"}
 
 

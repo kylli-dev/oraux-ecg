@@ -24,10 +24,55 @@ const BACKEND_TIMEOUT_ECRITURE_MS = 55000;
 // renvoyé dans le même délai (app/api/_render.ts) ; s'il persiste, réponse « le serveur
 // redémarre » (503 backend_waking_up) que le client admin réessaie lui-même.
 async function fetchBackend(url: string, init: RequestInit): Promise<Response> {
-  const delai = !init.method || init.method === "GET" ? BACKEND_TIMEOUT_MS : BACKEND_TIMEOUT_ECRITURE_MS;
-  const r = await fetchRender(url, init, { budgetMs: delai, essaiMs: delai });
+  if (!init.method || init.method === "GET") return fetchLecture(url, init);
+  const r = await fetchRender(url, init, { budgetMs: BACKEND_TIMEOUT_ECRITURE_MS, essaiMs: BACKEND_TIMEOUT_ECRITURE_MS });
   if (estReveilRender(r)) throw Object.assign(new Error("Réveil de Render"), { name: "AbortError" });
   return r;
+}
+
+// Lecture : sans réponse en 8 s, on vérifie si le serveur est éveillé (/health). Endormi →
+// « le serveur redémarre » (le client réessaie). Éveillé → la requête est juste longue : on
+// continue de l'attendre. Avant, elle était coupée puis renvoyée par l'écran toutes les
+// quelques secondes alors que le serveur la traitait toujours : les copies s'empilaient
+// jusqu'à le bloquer (panne du 2026-12-09, 1 600 requêtes en cours).
+const LECTURE_ATTENTE_MAX_MS = 50000;
+const reveil = () => Object.assign(new Error("Réveil de Render"), { name: "AbortError" });
+const pause = (ms: number) => new Promise<null>((r) => setTimeout(() => r(null), ms));
+
+async function serveurEveille(): Promise<boolean> {
+  try {
+    const r = await fetch(`${BASE}/health`, { cache: "no-store", signal: AbortSignal.timeout(3000) });
+    return r.ok && !estReveilRender(r);
+  } catch {
+    return false;
+  }
+}
+
+async function fetchLecture(url: string, init: RequestInit): Promise<Response> {
+  const controleur = new AbortController();
+  const minuteur = setTimeout(() => controleur.abort(), LECTURE_ATTENTE_MAX_MS);
+  const requete = fetch(url, { ...init, signal: controleur.signal });
+  requete.catch(() => {}); // rejet traité plus bas : évite une erreur « non gérée »
+  let eveille = false;
+  try {
+    let r = await Promise.race([requete, pause(BACKEND_TIMEOUT_MS)]);
+    if (r === null) {
+      if (!(await serveurEveille())) { controleur.abort(); throw reveil(); }
+      eveille = true;
+      r = await requete;
+    }
+    if (estReveilRender(r)) throw reveil();
+    return r;
+  } catch (e) {
+    // Serveur éveillé mais réponse au-delà de 50 s : erreur affichée, jamais renvoyée
+    // automatiquement (la renvoyer referait le même calcul en double)
+    if (eveille) throw Object.assign(new Error("Réponse trop longue"), { name: "TropLong" });
+    // Connexion coupée : traité comme un redémarrage
+    if (e instanceof Error && e.name !== "AbortError") throw reveil();
+    throw e;
+  } finally {
+    clearTimeout(minuteur);
+  }
 }
 
 // Toute requête vers l'API admin doit venir d'un admin connecté (cookie de session valide).
@@ -100,6 +145,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ path
     return new NextResponse(body, { status: r.status, headers: resHeaders });
   } catch (e) {
     if (e instanceof Error && e.name === "AbortError") return wakingUpResponse();
+    if (e instanceof Error && e.name === "TropLong") {
+      return NextResponse.json({ detail: "Le serveur a mis trop de temps à répondre. Réessayez dans un moment." }, { status: 504 });
+    }
     return NextResponse.json({ detail: String(e) }, { status: 502 });
   }
 }

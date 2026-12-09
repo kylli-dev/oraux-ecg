@@ -489,7 +489,9 @@ async function apiCall<T = unknown>(
     if (res.status === 503 && data?.code === "backend_waking_up") {
       if (attempt < FAST_ATTEMPTS || (isProd && Date.now() - debut < WAKE_WINDOW_MS)) {
         notifyBackendWaking();
-        await sleep(Math.min(attempt * 2500, 4000));
+        // Attente doublée à chaque essai (2,5 s, 5 s, 10 s, 20 s…) : un serveur lent ou
+        // surchargé n'est pas bombardé de copies de la même requête (panne du 2026-12-09)
+        await sleep(Math.min(2500 * 2 ** (attempt - 1), 20000) + Math.random() * 1000);
         continue;
       }
       if (isProd && !longRetryFait) {

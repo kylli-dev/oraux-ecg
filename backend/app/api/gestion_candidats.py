@@ -773,7 +773,7 @@ def _triplets_inscription(all_epreuves: list, date, seen_global: set) -> list:
 
 
 @router.get("/{planning_id}/triplets", response_model=List[TripletOut])
-def get_triplets_admin(planning_id: int, tous: bool = False, db: Session = Depends(get_db)):
+def get_triplets_admin(planning_id: int, tous: bool = False, date: Optional[Date] = None, db: Session = Depends(get_db)):
     """
     Retourne les triplets du planning (admin : sans cutoff de date).
 
@@ -787,13 +787,14 @@ def get_triplets_admin(planning_id: int, tous: bool = False, db: Session = Depen
 
     Si la journée contient ESH et HGG, génère des triplets séparés par profil
     (sans combiner les deux) pour correspondre à ce que voit chaque candidat.
+
+    `date` : limite le calcul à cette journée (écran Compactage, qui n'affiche qu'un jour :
+    calculer tout le planning à chaque changement de date coûtait ~60 Mo par appel).
     """
-    djs = (
-        db.query(DemiJournee)
-        .filter_by(planning_id=planning_id)
-        .order_by(DemiJournee.date, DemiJournee.heure_debut)
-        .all()
-    )
+    q_djs = db.query(DemiJournee).filter_by(planning_id=planning_id)
+    if date is not None:
+        q_djs = q_djs.filter(DemiJournee.date == date)
+    djs = q_djs.order_by(DemiJournee.date, DemiJournee.heure_debut).all()
 
     djs_by_date: dict = defaultdict(list)
     for dj in djs:

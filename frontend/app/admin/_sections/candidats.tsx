@@ -1605,7 +1605,8 @@ function CompactageTab({
     const dateParam = selectedDate ? `?date=${selectedDate}` : "";
     Promise.all([
       get<JourneeInscritItem[]>(`gestion-candidats/${planningId}/journee${dateParam}`),
-      get<TripletDisponible[]>(`gestion-candidats/${planningId}/triplets`),
+      // Seulement la journée affichée : tout le planning coûtait ~60 Mo au serveur par appel
+      get<TripletDisponible[]>(`gestion-candidats/${planningId}/triplets${dateParam}`),
       selectedDate
         ? get<DayViewData>(`plannings/${planningId}/day?date=${selectedDate}`)
         : Promise.resolve(null),
