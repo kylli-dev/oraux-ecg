@@ -1725,11 +1725,13 @@ function TripletsAdminView({ planningId, planningNom }: { planningId: number; pl
   const [filterDate, setFilterDate] = useState("");
   const [filterEtat, setFilterEtat] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
+  // Triplets Libres cochés, à préréserver d'un coup (clé tripletKey)
+  const [selection, setSelection] = useState<Set<string>>(new Set());
 
   const load = useCallback(() => {
     setLoading(true);
     get<TripletDisponible[]>(`gestion-candidats/${planningId}/triplets?tous=1`)
-      .then(setTriplets)
+      .then((t) => { setTriplets(t); setSelection(new Set()); })
       .catch(() => setTriplets([]))
       .finally(() => setLoading(false));
   }, [planningId]);
@@ -1751,6 +1753,32 @@ function TripletsAdminView({ planningId, planningNom }: { planningId: number; pl
       load();
     } catch (e: unknown) {
       toast.error(e instanceof Error ? e.message : "Erreur");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const basculerSelection = (cles: string[], cocher: boolean) =>
+    setSelection((prev) => {
+      const next = new Set(prev);
+      cles.forEach((k) => (cocher ? next.add(k) : next.delete(k)));
+      return next;
+    });
+
+  // Préréserve tous les triplets cochés en une requête : tout ou rien (refus si l'une des
+  // épreuves n'est plus libre, ex. prise entre-temps par un candidat)
+  const prereserverSelection = async () => {
+    const choisis = triplets.filter((t) => t.type_slot === "LIBRE" && selection.has(tripletKey(t)));
+    if (choisis.length === 0) return;
+    setBusy("selection");
+    try {
+      const ids = [...new Set(choisis.flatMap((t) => t.epreuves.map((e) => e.id)))];
+      await post(`gestion-candidats/${planningId}/triplets/prereserver`, { epreuve_ids: ids });
+      toast.success(`${choisis.length} triplet(s) préréservé(s)`);
+      load();
+    } catch (e: unknown) {
+      toast.error(e instanceof Error ? e.message : "Erreur");
+      load();
     } finally {
       setBusy(null);
     }
@@ -1853,12 +1881,45 @@ function TripletsAdminView({ planningId, planningNom }: { planningId: number; pl
         })}
       </div>
 
+      {selection.size > 0 && (
+        <div className="sticky top-0 z-20 flex flex-wrap items-center gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 shadow-sm">
+          <span className="text-sm font-semibold text-gray-900">{selection.size} triplet(s) libre(s) sélectionné(s)</span>
+          <button
+            onClick={prereserverSelection}
+            disabled={busy !== null}
+            className="text-xs px-3 py-1.5 rounded-lg font-medium text-white hover:opacity-90 transition disabled:opacity-50"
+            style={{ backgroundColor: RED }}
+          >
+            {busy === "selection" ? "…" : "Préréserver la sélection"}
+          </button>
+          <button
+            onClick={() => setSelection(new Set())}
+            disabled={busy !== null}
+            className="text-xs px-3 py-1.5 rounded-lg font-medium border border-black/15 bg-white text-gray-900 hover:bg-black/[0.03] transition disabled:opacity-50"
+          >
+            Tout désélectionner
+          </button>
+        </div>
+      )}
+
       {filtered.length === 0 ? (
         <Empty message="Aucun triplet" sub="Aucun créneau généré pour cette date, ou filtre trop restrictif." />
       ) : (
-        [...byDate.entries()].map(([date, trips]) => (
+        [...byDate.entries()].map(([date, trips]) => {
+          const libresDuJour = trips.filter((t) => t.type_slot === "LIBRE").map(tripletKey);
+          const tousCoches = libresDuJour.length > 0 && libresDuJour.every((k) => selection.has(k));
+          return (
           <div key={date} className="bg-white rounded-2xl border border-black/5 shadow-sm overflow-hidden">
             <div className="px-4 py-2.5 bg-black/[0.02] border-b border-black/5 flex flex-wrap items-center gap-2">
+              {libresDuJour.length > 0 && (
+                <input
+                  type="checkbox"
+                  checked={tousCoches}
+                  onChange={(e) => basculerSelection(libresDuJour, e.target.checked)}
+                  title="Sélectionner tous les triplets libres affichés de cette journée"
+                  className="cursor-pointer"
+                />
+              )}
               <span className="text-xs font-semibold text-gray-800">{formatDate(date)}</span>
               <span className="text-xs text-gray-700">{trips.length} triplet(s)</span>
               {aDesPrereservees(date) && (
@@ -1882,6 +1943,19 @@ function TripletsAdminView({ planningId, planningNom }: { planningId: number; pl
                   return (
                     <div key={key} className="px-4 py-2.5">
                       <div className="flex items-center gap-4">
+                        {libresDuJour.length > 0 && (
+                          <span className="w-4 shrink-0">
+                            {t.type_slot === "LIBRE" && (
+                              <input
+                                type="checkbox"
+                                checked={selection.has(key)}
+                                onChange={(e) => basculerSelection([key], e.target.checked)}
+                                title="Sélectionner pour préréserver plusieurs triplets d'un coup"
+                                className="cursor-pointer"
+                              />
+                            )}
+                          </span>
+                        )}
                         {trips.some((x) => x.numero != null) && (
                           <span className="text-xs font-semibold text-gray-900 w-9" title="Numéro du triplet dans la matrice de la journée type">
                             {t.numero != null ? `T${t.numero}` : ""}
@@ -1968,7 +2042,8 @@ function TripletsAdminView({ planningId, planningNom }: { planningId: number; pl
                 })}
             </div>
           </div>
-        ))
+          );
+        })
       )}
     </div>
   );

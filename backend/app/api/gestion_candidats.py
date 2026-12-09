@@ -859,9 +859,14 @@ def _load_triplet_epreuves(planning_id: int, epreuve_ids: List[int], db: Session
     eps = db.query(Epreuve).filter(Epreuve.id.in_(epreuve_ids)).all()
     if len(eps) != len(set(epreuve_ids)):
         raise HTTPException(status_code=404, detail="Une ou plusieurs épreuves introuvables")
+    # Demi-journées lues en une requête (préréservation groupée : des dizaines d'épreuves)
+    planning_de = dict(
+        db.query(DemiJournee.id, DemiJournee.planning_id)
+        .filter(DemiJournee.id.in_({e.demi_journee_id for e in eps}))
+        .all()
+    )
     for e in eps:
-        dj = db.get(DemiJournee, e.demi_journee_id)
-        if not dj or dj.planning_id != planning_id:
+        if planning_de.get(e.demi_journee_id) != planning_id:
             raise HTTPException(status_code=403, detail=f"Épreuve {e.id} n'appartient pas à ce planning")
     return eps
 
