@@ -289,7 +289,9 @@ export function PlanningNotes({ mode }: { mode: ModeExaminateur }) {
 
   // Au premier chargement : journée la plus proche (aujourd'hui, sinon la prochaine, sinon la
   // dernière passée) plutôt que toutes les dates, trop lourd à afficher avec beaucoup de
-  // créneaux. Une seule fois : les rechargements après une note gardent la journée choisie.
+  // créneaux. Pas d'option « Toutes les dates » : on n'agit que le jour de l'épreuve, une
+  // journée est donc toujours sélectionnée. Une seule fois : les rechargements après une
+  // note gardent la journée choisie.
   // Arrivée sur un créneau précis (?ep=) : c'est sa journée qui est retenue (effet ci-dessus).
   const dateInitialisee = useRef(false);
   useEffect(() => {
@@ -486,13 +488,6 @@ export function PlanningNotes({ mode }: { mode: ModeExaminateur }) {
             </div>
             {dates.length > 1 && (
               <div className="flex flex-wrap gap-2">
-                <button
-                  onClick={() => setFilterDate("")}
-                  className={pastille(!filterDate)}
-                  style={!filterDate ? { backgroundColor: RED, borderColor: RED } : undefined}
-                >
-                  Toutes les dates
-                </button>
                 {dates.map((d) => {
                   const actif = filterDate === d;
                   return (
@@ -508,9 +503,9 @@ export function PlanningNotes({ mode }: { mode: ModeExaminateur }) {
                 })}
               </div>
             )}
-            {(filterDate || searchCandidat || filtreNote) && (
+            {(searchCandidat || filtreNote) && (
               <button
-                onClick={() => { setFilterDate(""); setSearchCandidat(""); setFiltreNote(""); }}
+                onClick={() => { setSearchCandidat(""); setFiltreNote(""); }}
                 className="text-sm font-medium hover:underline underline-offset-2"
                 style={{ color: RED }}
               >
