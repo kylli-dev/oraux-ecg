@@ -512,10 +512,30 @@ def get_dates_triplets(
             condition_publiable(planning.exigence_publication),
         )
     )
-    matiere_exclue = _PROFIL_EXCLUSION.get(_profil_effectif(c))
+    profil = _profil_effectif(c)
+    matiere_exclue = _PROFIL_EXCLUSION.get(profil)
     if matiere_exclue:
         q = q.filter(func.upper(Epreuve.matiere) != matiere_exclue)
-    return [d for (d,) in q.distinct().order_by(DemiJournee.date).all()]
+    dates = [d for (d,) in q.distinct().order_by(DemiJournee.date).all()]
+    if not matiere_exclue or not dates:
+        return dates
+    # Même règle que get_triplets : une journée qui a la matière de l'autre profil sans
+    # avoir celle du candidat (ex. journée ESH pour un HGG) ne lui propose aucun triplet,
+    # même s'il y reste des épreuves communes libres. Sans ce filtre, la page choisissait
+    # par défaut une date où le candidat ne peut pas s'inscrire.
+    matieres_par_date: dict = {}
+    for d, m in (
+        db.query(DemiJournee.date, func.upper(Epreuve.matiere))
+        .join(Epreuve, Epreuve.demi_journee_id == DemiJournee.id)
+        .filter(DemiJournee.planning_id == c.planning_id, DemiJournee.date.in_(dates))
+        .distinct()
+        .all()
+    ):
+        matieres_par_date.setdefault(d, set()).add(m)
+    return [
+        d for d in dates
+        if not (matiere_exclue in matieres_par_date.get(d, set()) and profil not in matieres_par_date.get(d, set()))
+    ]
 
 
 @router.get("/me/triplets", response_model=List[TripletOut])
