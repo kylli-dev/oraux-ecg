@@ -284,8 +284,12 @@ export default function SurveillantAujourdhuiPage() {
             {/* ── Toute la journée ── */}
             <section>
               <h2 className="text-sm font-bold uppercase tracking-wide text-gray-900 mb-3">Toute la journée</h2>
+              {avecCandidat.length === 0 && (
+                <p className="text-sm text-gray-900">Aucun candidat attendu aujourd&apos;hui sur vos créneaux.</p>
+              )}
               <div className="bg-white rounded-2xl border border-black/5 shadow-sm divide-y divide-gray-100 overflow-hidden">
-                {duJour.map((e) => {
+                {/* Seulement les créneaux avec candidat : rien à pointer sur un créneau libre */}
+                {avecCandidat.map((e) => {
                   const phase = phaseDe(e, minutes);
                   const passe = phase === "passe";
                   const actif = phase === "preparation" || phase === "epreuve";

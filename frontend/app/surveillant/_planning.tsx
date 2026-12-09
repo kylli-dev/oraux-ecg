@@ -109,8 +109,10 @@ export function PlanningSurveillant({ vue }: { vue: "liste" | "edt" }) {
   const [error, setError] = useState("");
   const [filterDate, setFilterDate] = useState("");
   const [searchCandidat, setSearchCandidat] = useState("");
-  // Créneaux avec un candidat assigné, ou encore libres
-  const [filtreCandidat, setFiltreCandidat] = useState<"" | "avec" | "sans">("");
+  // Créneaux avec un candidat assigné, ou encore libres. Liste de pointage : seulement ceux
+  // avec candidat par défaut (rien à pointer sur un créneau libre) ; l'emploi du temps
+  // montre tout, les créneaux libres y donnent la vue de la journée.
+  const [filtreCandidat, setFiltreCandidat] = useState<"" | "avec" | "sans">(vue === "liste" ? "avec" : "");
   const [toggling, setToggling] = useState<Set<number>>(new Set());
   const [exporting, setExporting] = useState(false);
   // Créneau mis en évidence à l'arrivée depuis l'emploi du temps (?creneau=ID)
@@ -256,7 +258,6 @@ export function PlanningSurveillant({ vue }: { vue: "liste" | "edt" }) {
   const attendus = epreuves.filter((e) => e.candidat_id).length;
   const absents = epreuves.filter((e) => e.candidat_id && e.statut === "ABSENT").length;
   const presents = epreuves.filter((e) => e.candidat_id && etatPointage(e) === "present").length;
-  const libres = epreuves.length - attendus;
 
   // Filtre par jour : une liste déroulante avec jour précédent / suivant, plutôt qu'une
   // rangée de pastilles qui s'allongeait avec le nombre de dates
@@ -307,12 +308,11 @@ export function PlanningSurveillant({ vue }: { vue: "liste" | "edt" }) {
 
         {/* ── Résumé ── */}
         {!loading && epreuves.length > 0 && (
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div className="grid grid-cols-3 gap-3">
             {[
               { label: "Candidats attendus", valeur: attendus, cls: "text-gray-900" },
               { label: "Présents", valeur: presents, cls: presents ? "text-green-800" : "text-gray-900" },
               { label: "Absents", valeur: absents, cls: absents ? "text-amber-800" : "text-gray-900" },
-              { label: "Créneaux libres", valeur: libres, cls: "text-gray-900" },
             ].map((r) => (
               <div key={r.label} className="bg-white rounded-2xl border border-black/5 shadow-sm px-4 py-3">
                 <p className="text-[11px] font-medium uppercase tracking-wide text-gray-700">{r.label}</p>
