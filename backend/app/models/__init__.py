@@ -29,6 +29,10 @@ from app.models.incoherence_signalee import IncoherenceSignalee
 from app.core.mot_de_passe import installer_suivi_provisoire
 installer_suivi_provisoire()
 
+# Lien examinateur/surveillant ↔ planning posé dès qu'une épreuve leur est affectée
+from app.services.liens_planning import installer_liens_planning
+installer_liens_planning()
+
 __all__ = [
     "Planning",
     "DemiJournee",

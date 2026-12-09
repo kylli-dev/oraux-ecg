@@ -470,10 +470,24 @@ def _init_messages_types():
         db.close()
 
 
+def _rattraper_liens_planning():
+    """Lien examinateur/surveillant ↔ planning des affectations faites avant l'écouteur
+    (services/liens_planning) : sans lui, ils restaient « Non associé »."""
+    from app.services.liens_planning import SQL_RATTRAPAGE
+    with engine.connect() as conn:
+        total = 0
+        for sql in SQL_RATTRAPAGE:
+            total += conn.execute(text(sql)).rowcount or 0
+        conn.commit()
+    if total:
+        print(f"[startup] {total} lien(s) intervenant ↔ planning ajouté(s) d'après les affectations", flush=True)
+
+
 def _init_db():
     try:
         Base.metadata.create_all(bind=engine)
         _run_migrations()
+        _rattraper_liens_planning()
         _bootstrap_admin()
         _init_messages_types()
         _nettoyer_inscriptions_orphelines()
