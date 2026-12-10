@@ -611,6 +611,9 @@ export function PlanchesSection() {
   const [filterMatAss, setFilterMatAss] = useFiltre("planches:matiere", intention?.matiere ?? "", planningId, !!intention);
   const [filterDateAss, setFilterDateAss] = useFiltre("planches:date", intention?.date ?? "", planningId, !!intention);
   const [filterHeureAss, setFilterHeureAss] = useFiltre("planches:heure", intention?.heure ? hm(intention.heure) : "", planningId, !!intention);
+  // Fourchettes : date « du … au … » et horaire « de … à … » (vide = sans borne)
+  const [filterDateFinAss, setFilterDateFinAss] = useFiltre("planches:date-fin", intention?.date ?? "", planningId, !!intention);
+  const [filterHeureFinAss, setFilterHeureFinAss] = useFiltre("planches:heure-fin", intention?.heure ? hm(intention.heure) : "", planningId, !!intention);
   // "" = tous, "avec" / "sans" candidat, sinon l'id du candidat
   const [filterCandAss, setFilterCandAss] = useFiltre("planches:candidat", "", planningId, !!intention);
   // "" = toutes, "assignee" / "non_assignee", sinon le nom de la planche
@@ -874,8 +877,8 @@ export function PlanchesSection() {
   const rechAss = rechercheAss.trim().toLowerCase();
   const epreuvesFiltrees = epreuves
     .filter((e) => !filterMatAss || e.matiere === filterMatAss)
-    .filter((e) => !filterDateAss || e.date === filterDateAss)
-    .filter((e) => !filterHeureAss || hm(e.heure_debut) === filterHeureAss)
+    .filter((e) => (!filterDateAss || e.date >= filterDateAss) && (!filterDateFinAss || e.date <= filterDateFinAss))
+    .filter((e) => (!filterHeureAss || hm(e.heure_debut) >= filterHeureAss) && (!filterHeureFinAss || hm(e.heure_debut) <= filterHeureFinAss))
     .filter((e) =>
       !filterCandAss ? true
       : filterCandAss === "avec" ? e.candidat_id != null
@@ -1002,9 +1005,9 @@ export function PlanchesSection() {
       ])
     ).entries()
   ).sort(([, a], [, b]) => a.localeCompare(b, "fr"));
-  const filtresAssActifs = [filterMatAss, filterDateAss, filterHeureAss, filterCandAss, filterPlancheAss, filterExamAss, rechercheAss].some(Boolean);
+  const filtresAssActifs = [filterMatAss, filterDateAss, filterDateFinAss, filterHeureAss, filterHeureFinAss, filterCandAss, filterPlancheAss, filterExamAss, rechercheAss].some(Boolean);
   const resetFiltresAss = () => {
-    setFilterMatAss(""); setFilterDateAss(""); setFilterHeureAss("");
+    setFilterMatAss(""); setFilterDateAss(""); setFilterDateFinAss(""); setFilterHeureAss(""); setFilterHeureFinAss("");
     setFilterCandAss(""); setFilterPlancheAss(""); setFilterExamAss(""); setRechercheAss("");
   };
 
@@ -1295,7 +1298,7 @@ export function PlanchesSection() {
               avec la barre d'actions groupées dès qu'une case est cochée */}
           {planningId !== "" && epreuves.length > 0 && (
             <div ref={refFiltres} className="sticky top-0 z-20 bg-white rounded-xl border border-black/10 shadow-md p-4 space-y-3">
-              <div className="grid gap-3 grid-cols-2 md:grid-cols-4 lg:grid-cols-7">
+              <div className="grid gap-3 grid-cols-2 md:grid-cols-4 lg:grid-cols-9">
                 <Field label="Recherche">
                   <Input
                     value={rechercheAss}
@@ -1303,24 +1306,58 @@ export function PlanchesSection() {
                     placeholder="Nom, planche…"
                   />
                 </Field>
-                <Field label="Date">
-                  <Select value={filterDateAss} onChange={(e) => setFilterDateAss(e.target.value)}>
-                    <option value="">Toutes</option>
-                    {dateOptionsAss.map((d) => <option key={d} value={d}>{formatDateCourte(d)}</option>)}
-                  </Select>
-                </Field>
+                <div className="col-span-2">
+                  <Field label="Dates (du … au …)">
+                    <div className="flex items-center gap-1.5">
+                      <div className="flex-1 min-w-0">
+                        <Select value={filterDateAss} onChange={(e) => {
+                          const v = e.target.value;
+                          setFilterDateAss(v);
+                          if (v && filterDateFinAss && filterDateFinAss < v) setFilterDateFinAss(v);
+                        }} aria-label="Date de début">
+                          <option value="">Début</option>
+                          {dateOptionsAss.map((d) => <option key={d} value={d}>{formatDateCourte(d)}</option>)}
+                        </Select>
+                      </div>
+                      <span className="text-sm text-gray-900" aria-hidden>→</span>
+                      <div className="flex-1 min-w-0">
+                        <Select value={filterDateFinAss} onChange={(e) => setFilterDateFinAss(e.target.value)} aria-label="Date de fin">
+                          <option value="">Fin</option>
+                          {dateOptionsAss.filter((d) => !filterDateAss || d >= filterDateAss).map((d) => <option key={d} value={d}>{formatDateCourte(d)}</option>)}
+                        </Select>
+                      </div>
+                    </div>
+                  </Field>
+                </div>
                 <Field label="Matière">
                   <Select value={filterMatAss} onChange={(e) => setFilterMatAss(e.target.value)}>
                     <option value="">Toutes</option>
                     {matiereOptions.map((m) => <option key={m} value={m}>{m}</option>)}
                   </Select>
                 </Field>
-                <Field label="Horaire">
-                  <Select value={filterHeureAss} onChange={(e) => setFilterHeureAss(e.target.value)}>
-                    <option value="">Tous</option>
-                    {heureOptionsAss.map((h) => <option key={h} value={h}>{h}</option>)}
-                  </Select>
-                </Field>
+                <div className="col-span-2">
+                  <Field label="Horaires (de … à …)">
+                    <div className="flex items-center gap-1.5">
+                      <div className="flex-1 min-w-0">
+                        <Select value={filterHeureAss} onChange={(e) => {
+                          const v = e.target.value;
+                          setFilterHeureAss(v);
+                          if (v && filterHeureFinAss && filterHeureFinAss < v) setFilterHeureFinAss(v);
+                        }} aria-label="Horaire de début">
+                          <option value="">Début</option>
+                          {heureOptionsAss.map((h) => <option key={h} value={h}>{h}</option>)}
+                        </Select>
+                      </div>
+                      <span className="text-sm text-gray-900" aria-hidden>→</span>
+                      <div className="flex-1 min-w-0">
+                        <Select value={filterHeureFinAss} onChange={(e) => setFilterHeureFinAss(e.target.value)} aria-label="Horaire de fin">
+                          <option value="">Fin</option>
+                          {heureOptionsAss.filter((h) => !filterHeureAss || h >= filterHeureAss).map((h) => <option key={h} value={h}>{h}</option>)}
+                        </Select>
+                      </div>
+                    </div>
+                  </Field>
+                </div>
                 <Field label="Examinateur">
                   <Select value={filterExamAss} onChange={(e) => setFilterExamAss(e.target.value)}>
                     <option value="">Tous</option>
