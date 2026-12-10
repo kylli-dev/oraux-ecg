@@ -387,6 +387,148 @@ def occupations(examinateur_id: int, hors_planning: Optional[int] = None, db: Se
     ]
 
 
+# ── Remplacement d'un examinateur sur une journée ─────────────────────────────
+
+def _maintenant_paris() -> datetime:
+    from zoneinfo import ZoneInfo
+    return datetime.now(tz=ZoneInfo("Europe/Paris")).replace(tzinfo=None)
+
+
+def _epreuves_a_remplacer(db: Session, examinateur_id: int, jour, planning_id: int) -> List[Epreuve]:
+    """Épreuves de l'examinateur ce jour-là dans ce planning, pas encore terminées."""
+    eps = (
+        db.query(Epreuve)
+        .join(DemiJournee, Epreuve.demi_journee_id == DemiJournee.id)
+        .filter(
+            DemiJournee.date == jour,
+            DemiJournee.planning_id == planning_id,
+            or_(Epreuve.examinateur_id == examinateur_id, Epreuve.examinateur2_id == examinateur_id),
+        )
+        .order_by(Epreuve.heure_debut, Epreuve.id)
+        .all()
+    )
+    maintenant = _maintenant_paris()
+    return [e for e in eps if datetime.combine(jour, e.heure_fin) > maintenant]
+
+
+def _empechements(db: Session, candidat: Examinateur, jour, eps: List[Epreuve]) -> List[str]:
+    """Raisons pour lesquelles `candidat` ne peut pas reprendre ces épreuves (vide = possible)."""
+    raisons: List[str] = []
+    ids = {e.id for e in eps}
+    indispos = db.query(ExaminateurIndisponibilite).filter_by(examinateur_id=candidat.id).all()
+    occupees = (
+        db.query(Epreuve)
+        .join(DemiJournee, Epreuve.demi_journee_id == DemiJournee.id)
+        .filter(
+            DemiJournee.date == jour,
+            or_(Epreuve.examinateur_id == candidat.id, Epreuve.examinateur2_id == candidat.id),
+        )
+        .all()
+    )
+    for e in eps:
+        debut, fin = datetime.combine(jour, e.heure_debut), datetime.combine(jour, e.heure_fin)
+        h = f"{str(e.heure_debut)[:5]}–{str(e.heure_fin)[:5]}"
+        if any(debut < i.fin and fin > i.debut for i in indispos):
+            raisons.append(f"indisponible à {h}")
+            continue
+        autre = next((o for o in occupees if o.id not in ids
+                      and o.heure_debut < e.heure_fin and o.heure_fin > e.heure_debut), None)
+        if autre is not None:
+            raisons.append(f"déjà examinateur à {h} ({autre.matiere}"
+                           f"{', salle ' + autre.salle.intitule if autre.salle else ''})")
+    # Dédoublé avec l'absent sur une même épreuve : le remplaçant y serait deux fois
+    if any(candidat.id in (e.examinateur_id, e.examinateur2_id) for e in eps):
+        raisons.append("déjà dans le même jury ce jour-là")
+    return sorted(set(raisons), key=raisons.index)
+
+
+@router.get("/{examinateur_id}/remplacants")
+def remplacants(examinateur_id: int, date: str, planning_id: int, db: Session = Depends(get_db)):
+    """
+    Remplaçants possibles d'un examinateur pour une journée : examinateurs actifs qui
+    enseignent TOUTES les matières de ses épreuves restantes ce jour-là. Pour chacun, ce qui
+    l'empêche de les reprendre (indisponibilité, autre épreuve au même moment) — liste vide =
+    libre et disponible —, s'il est rattaché au planning et les conflits d'établissement
+    (même UAI qu'un candidat) à signaler.
+    """
+    from datetime import date as _date
+    from app.models.candidat import Candidat
+    ex = db.get(Examinateur, examinateur_id)
+    if not ex:
+        raise HTTPException(status_code=404, detail="Examinateur introuvable")
+    jour = _date.fromisoformat(date)
+    eps = _epreuves_a_remplacer(db, examinateur_id, jour, planning_id)
+    matieres = sorted({e.matiere for e in eps})
+    voulues = {m.strip().upper() for m in matieres}
+    uai_candidats = {}
+    for e in eps:
+        if e.candidat_id:
+            c = db.get(Candidat, e.candidat_id)
+            if c and c.code_uai:
+                uai_candidats.setdefault(c.code_uai.strip().upper(), []).append(f"{c.prenom} {c.nom}")
+    rattaches = {
+        r.examinateur_id: r.actif
+        for r in db.query(ExaminateurPlanning).filter_by(planning_id=planning_id).all()
+    }
+    propositions = []
+    if voulues:
+        for c in db.query(Examinateur).filter(Examinateur.actif.is_(True), Examinateur.id != examinateur_id).all():
+            if not voulues <= {m.strip().upper() for m in c.matieres}:
+                continue
+            uai = (c.code_uai or "").strip().upper()
+            propositions.append({
+                "id": c.id, "nom": c.nom, "prenom": c.prenom, "matieres": c.matieres,
+                "empechements": _empechements(db, c, jour, eps),
+                "rattache": rattaches.get(c.id),  # True actif, False inactif, None non associé
+                "conflits_etablissement": uai_candidats.get(uai, []) if uai else [],
+            })
+    propositions.sort(key=lambda p: (bool(p["empechements"]), p["rattache"] is not True,
+                                     bool(p["conflits_etablissement"]), p["nom"], p["prenom"]))
+    return {
+        "epreuves": [
+            {"id": e.id, "matiere": e.matiere, "heure_debut": str(e.heure_debut)[:5],
+             "heure_fin": str(e.heure_fin)[:5], "salle_intitule": e.salle.intitule if e.salle else None,
+             "avec_candidat": e.candidat_id is not None}
+            for e in eps
+        ],
+        "matieres": matieres,
+        "remplacants": propositions,
+    }
+
+
+class RemplacerIn(BaseModel):
+    date: str
+    planning_id: int
+    remplacant_id: int
+
+
+@router.post("/{examinateur_id}/remplacer")
+def remplacer(examinateur_id: int, body: RemplacerIn, db: Session = Depends(get_db)):
+    """Réaffecte en une fois à `remplacant_id` toutes les épreuves restantes de l'examinateur
+    ce jour-là (dans ce planning), à la même place (1er ou 2nd examinateur). Tout ou rien :
+    refus (409) si le remplaçant ne peut pas reprendre l'une d'elles."""
+    from datetime import date as _date
+    jour = _date.fromisoformat(body.date)
+    rempl = db.get(Examinateur, body.remplacant_id)
+    if not rempl or not rempl.actif:
+        raise HTTPException(status_code=404, detail="Remplaçant introuvable ou inactif")
+    if rempl.id == examinateur_id:
+        raise HTTPException(status_code=400, detail="Choisissez un autre examinateur")
+    eps = _epreuves_a_remplacer(db, examinateur_id, jour, body.planning_id)
+    if not eps:
+        raise HTTPException(status_code=404, detail="Aucune épreuve à remplacer ce jour-là")
+    raisons = _empechements(db, rempl, jour, eps)
+    if raisons:
+        raise HTTPException(status_code=409, detail=f"{rempl.prenom} {rempl.nom} ne peut pas reprendre ces épreuves : {' ; '.join(raisons)}.")
+    for e in eps:
+        if e.examinateur_id == examinateur_id:
+            e.examinateur_id = rempl.id
+        if e.examinateur2_id == examinateur_id:
+            e.examinateur2_id = rempl.id
+    db.commit()
+    return {"remplacees": len(eps)}
+
+
 # ── Indisponibilités ──────────────────────────────────────────────────────────
 
 @router.get("/{examinateur_id}/indisponibilites", response_model=List[IndisponibiliteOut])

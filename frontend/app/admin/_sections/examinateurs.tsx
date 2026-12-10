@@ -14,6 +14,7 @@ import {
   CheckCircle2,
   Send,
   AlertTriangle,
+  UserCog,
 } from "lucide-react";
 import {
   BandeauTripletsSansNumero,
@@ -50,6 +51,7 @@ import {
   useMatieres,
 } from "./commun";
 import { CredentialsModal, IdentifiantsGeneres } from "./identifiants";
+import { RemplacerExaminateurModal } from "./remplacerExaminateur";
 
 type Indisponibilite = {
   id: number;
@@ -110,6 +112,8 @@ function AffectationTab({ planningId, examinateurs, filtresInitiaux, onOuvrirExa
   const [conflicts, setConflicts] = useState<{ epreuve_id: number; reason: string; date: string; heure: string }[]>([]);
 
   const selectedEx = examinateurs.find((e) => e.id === selectedExId) ?? null;
+  // « Remplacer l'examinateur » : fenêtre ouverte (journée proposée en premier)
+  const [remplacement, setRemplacement] = useState<string | null>(null);
 
   // Load all epreuves when planning changes
   const load = useCallback(async () => {
@@ -232,6 +236,11 @@ function AffectationTab({ planningId, examinateurs, filtresInitiaux, onOuvrirExa
 
   const dates = Array.from(new Set(filtered.map((e) => e.date))).sort();
   const joursPlanning = Array.from(new Set(epreuves.map((e) => e.date))).sort();
+  // Journées où l'examinateur choisi a encore des créneaux (aujourd'hui ou plus tard)
+  const aujourdhuiIso = new Date().toLocaleDateString("sv-SE");
+  const joursARemplacer = selectedExId === "" ? [] : Array.from(new Set(
+    epreuves.filter((e) => e.date >= aujourdhuiIso && (e.examinateur_id === selectedExId || e.examinateur2_id === selectedExId)).map((e) => e.date),
+  )).sort();
   const libJour = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric" });
 
   // ── Incohérences : examinateur sur deux épreuves en même temps ───────────────
@@ -410,6 +419,16 @@ function AffectationTab({ planningId, examinateurs, filtresInitiaux, onOuvrirExa
 
   return (
     <div className="space-y-4">
+      {remplacement && selectedEx && (
+        <RemplacerExaminateurModal
+          planningId={planningId}
+          examinateur={selectedEx}
+          dates={joursARemplacer}
+          dateInitiale={remplacement}
+          onClose={() => setRemplacement(null)}
+          onFait={load}
+        />
+      )}
       <BandeauTripletsSansNumero planningId={planningId} epreuves={epreuves} onFait={load} />
       {/* Controls */}
       <div className="bg-white rounded-xl border shadow-sm p-4 space-y-3">
@@ -432,6 +451,18 @@ function AffectationTab({ planningId, examinateurs, filtresInitiaux, onOuvrirExa
                 </option>
               ))}
             </select>
+            {selectedEx && joursARemplacer.length > 0 && (
+              <button
+                onClick={() => setRemplacement(
+                  filterDateDu && joursARemplacer.includes(filterDateDu) ? filterDateDu : joursARemplacer[0],
+                )}
+                className="mt-1.5 flex items-center gap-1.5 text-xs font-semibold text-[#C62828] hover:underline"
+                title="Absence imprévue : réaffecter tous ses créneaux d'une journée à un examinateur libre de la même matière"
+              >
+                <UserCog className="h-3.5 w-3.5" />
+                Remplacer l&apos;examinateur sur une journée…
+              </button>
+            )}
           </div>
           <div>
             <label className="block text-xs font-medium text-gray-800 mb-1">Matière</label>
