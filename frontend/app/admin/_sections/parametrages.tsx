@@ -175,6 +175,7 @@ const MESSAGE_LABELS: Record<string, string> = {
   CONVOCATION:       "Convocation aux oraux",
   RAPPEL:            "Rappel (J-2 et J-1)",
   DESINSCRIPTION:    "Confirmation de désinscription",
+  CHANGEMENT_CRENEAU: "Changement de créneau par le candidat",
   LISTE_ATTENTE:     "Enregistrement liste d'attente",
   PLACE_LIBEREE:     "Place libérée (liste d'attente, envoi manuel)",
   CHANGEMENT_CANDIDAT: "Changement de salle ou d'horaire (candidat)",
@@ -199,6 +200,10 @@ const MESSAGE_VARIABLES: Record<string, { vars: string[]; aide?: string }> = {
     aide: "Un seul modèle pour les surveillants et les examinateurs : {role} vaut « surveillant(e) » ou « examinateur·rice », {url} mène à l'espace correspondant.",
   },
   REINITIALISATION_MDP: { vars: ["{prenom}", "{nom}", "{login}", "{url}", "{minutes}"] },
+  CHANGEMENT_CRENEAU: {
+    vars: ["{prenom}", "{nom}", "{date}", "{ancienne_date}", "{epreuves}", "{url}"],
+    aide: "Envoyé au candidat qui change lui-même de créneau, même si l'option « Envoyer les convocations aux candidats » est décochée : {date} = nouvelle date, {ancienne_date} = date quittée, {epreuves} = tableau des nouveaux créneaux.",
+  },
   CHANGEMENT_CANDIDAT: {
     vars: ["{prenom}", "{nom}", "{date}", "{changements}", "{epreuves}", "{url}"],
     aide: "Envoyé automatiquement quand la salle ou l'horaire d'un créneau attribué change à moins de 2 jours de l'oral : {changements} = ce qui a changé, {epreuves} = tableau des créneaux à jour.",

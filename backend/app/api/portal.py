@@ -45,7 +45,8 @@ from app.core import mot_de_passe
 from app.core.captcha import verifier_captcha
 from app.core.portal_guard import require_candidat
 from app.services.email import (
-    build_from_template, build_reset_password_candidat, date_fr, preparer_convocation, preparer_desinscription, send_email,
+    build_from_template, build_reset_password_candidat, date_fr, preparer_changement_creneau, preparer_convocation, preparer_desinscription,
+    send_email,
     send_reset_password_candidat,
 )
 from app.services.inscriptions import annuler_inscriptions_orphelines, epreuves_valides
@@ -818,7 +819,13 @@ def s_inscrire_triplet(
         .filter_by(candidat_id=candidat_id, statut="ACTIVE")
         .first()
     )
+    ancienne_date = None
     if ancienne:
+        anciennes_dates = [
+            dj.date for dj in (db.get(DemiJournee, e.demi_journee_id) for e in epreuves_valides(ancienne))
+            if dj is not None
+        ]
+        ancienne_date = min(anciennes_dates) if anciennes_dates else None
         for e in epreuves_valides(ancienne):
             e.candidat_id = None
             e.statut = "LIBRE"
@@ -853,11 +860,16 @@ def s_inscrire_triplet(
     # ça, il restait affiché « en liste d'attente » côté admin alors qu'il était déjà inscrit,
     # et la liste d'attente ne peut de toute façon plus être modifiée tant qu'il l'est.
     db.query(ListeAttente).filter_by(candidat_id=candidat_id).delete()
-    # Convocation par email (Message-type CONVOCATION), si le planning l'autorise
-    # (option « Envoyer les convocations aux candidats »)
-    email_convocation = (
-        preparer_convocation(db, c, epreuves_a_attribuer) if planning.envoyer_convocations else None
-    )
+    # Changement de créneau : confirmation toujours envoyée (Message-type CHANGEMENT_CRENEAU),
+    # le candidat doit savoir que sa nouvelle place est prise. Première inscription :
+    # convocation (Message-type CONVOCATION) si le planning l'autorise (option « Envoyer les
+    # convocations aux candidats »).
+    if ancienne:
+        email_convocation = preparer_changement_creneau(db, c, epreuves_a_attribuer, ancienne_date)
+    elif planning.envoyer_convocations:
+        email_convocation = preparer_convocation(db, c, epreuves_a_attribuer)
+    else:
+        email_convocation = None
     db.commit()
     if email_convocation:
         background_tasks.add_task(send_email, *email_convocation)

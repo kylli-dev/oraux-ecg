@@ -164,6 +164,27 @@ def preparer_convocation(db, candidat, epreuves) -> Optional[tuple]:
     return (candidat.email, *message) if message else None
 
 
+def preparer_changement_creneau(db, candidat, epreuves, ancienne_date) -> Optional[tuple]:
+    """
+    (destinataire, sujet, corps) de l'email CHANGEMENT_CRENEAU (Message-type éditable dans
+    Paramétrages) pour un candidat qui vient de changer lui-même de créneau — ou None s'il
+    n'a pas d'adresse. Mêmes variables que la convocation, plus {ancienne_date}.
+    Envoyé quel que soit le réglage « Envoyer les convocations aux candidats ».
+    """
+    if candidat is None or not candidat.email or not epreuves:
+        return None
+    from app.models.demi_journee import DemiJournee
+    dj = db.get(DemiJournee, epreuves[0].demi_journee_id)
+    if dj is None:
+        return None
+    message = build_from_template(db, "CHANGEMENT_CRENEAU", {
+        "prenom": candidat.prenom, "nom": candidat.nom, "date": date_fr(dj.date),
+        "ancienne_date": date_fr(ancienne_date) if ancienne_date else "créneau précédent",
+        "epreuves": tableau_epreuves(dj.date, epreuves), "url": f"{SITE_URL.rstrip('/')}/candidat",
+    })
+    return (candidat.email, *message) if message else None
+
+
 def preparer_rappel(db, candidat, epreuves, jours: int) -> Optional[tuple]:
     """
     (destinataire, sujet, corps) de l'email RAPPEL (Message-type éditable dans Paramétrages),

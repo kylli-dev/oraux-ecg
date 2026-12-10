@@ -69,6 +69,21 @@ MESSAGE_TYPE_DEFAULTS = {
             "<p>Cordialement,<br>Le service des admissions</p>"
         ),
     },
+    # Envoyé au candidat qui change lui-même de créneau (portail), même quand l'option
+    # « Envoyer les convocations aux candidats » est décochée : sans lui, rien ne confirme
+    # sa nouvelle place alors que la désinscription, elle, est confirmée par email.
+    "CHANGEMENT_CRENEAU": {
+        "sujet": "Changement de créneau confirmé — oraux ECG du {date}",
+        "corps_html": (
+            "<p>Bonjour {prenom} {nom},</p>"
+            "<p>Votre changement de créneau est bien enregistré : vous passez désormais vos oraux "
+            "le <strong>{date}</strong> (au lieu du {ancienne_date}).</p>"
+            "<p>Vos nouveaux créneaux :</p>{epreuves}"
+            "<p>Vos anciens créneaux ont été libérés. Retrouvez votre convocation sur "
+            "<a href=\"{url}\">{url}</a>.</p>"
+            "<p>Cordialement,<br>Le service des admissions</p>"
+        ),
+    },
     "LISTE_ATTENTE": {
         "sujet": "Enregistrement sur liste d'attente — oraux ECG",
         "corps_html": (
