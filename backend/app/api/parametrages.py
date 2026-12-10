@@ -90,6 +90,27 @@ MESSAGE_TYPE_DEFAULTS = {
             "<p>Cordialement,<br>Le service des admissions</p>"
         ),
     },
+    "CHANGEMENT_CANDIDAT": {
+        "sujet": "Modification de vos oraux ECG du {date}",
+        "corps_html": (
+            "<p>Bonjour {prenom} {nom},</p>"
+            "<p>Un changement a été apporté à vos oraux du <strong>{date}</strong> :</p>"
+            "{changements}"
+            "<p>Vos créneaux à jour :</p>{epreuves}"
+            "<p>Merci d'en tenir compte. Retrouvez votre convocation sur <a href=\"{url}\">{url}</a>.</p>"
+            "<p>Cordialement,<br>Le service des admissions</p>"
+        ),
+    },
+    "CHANGEMENT_EXAMINATEUR": {
+        "sujet": "Modification de vos créneaux d'oraux ECG",
+        "corps_html": (
+            "<p>Bonjour {prenom} {nom},</p>"
+            "<p>Les créneaux suivants ont été modifiés :</p>"
+            "{changements}"
+            "<p>Votre planning à jour est disponible sur <a href=\"{url}\">{url}</a>.</p>"
+            "<p>Cordialement,<br>Le service des admissions</p>"
+        ),
+    },
     "PUBLICATION_NOTES": {
         "sujet": "Vos notes d'oraux ECG sont disponibles",
         "corps_html": (

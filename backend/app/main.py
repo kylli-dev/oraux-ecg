@@ -72,6 +72,9 @@ async def _cycle_de_vie(_app):
         # Emails RAPPEL J-2 / J-1 (12 h, heure de Paris) : vérification toutes les 10 min
         from app.services.rappels import demarrer_boucle_rappels
         demarrer_boucle_rappels()
+        # Emails de changement de salle / horaire (dernière minute), regroupés
+        from app.services.changements import demarrer_boucle_changements
+        demarrer_boucle_changements()
     yield
 
 

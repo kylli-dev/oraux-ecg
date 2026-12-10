@@ -177,6 +177,8 @@ const MESSAGE_LABELS: Record<string, string> = {
   DESINSCRIPTION:    "Confirmation de désinscription",
   LISTE_ATTENTE:     "Enregistrement liste d'attente",
   PLACE_LIBEREE:     "Place libérée (liste d'attente, envoi manuel)",
+  CHANGEMENT_CANDIDAT: "Changement de salle ou d'horaire (candidat)",
+  CHANGEMENT_EXAMINATEUR: "Changement de salle ou d'horaire (examinateur)",
   PUBLICATION_NOTES: "Publication des notes",
   IDENTIFIANTS_INTERVENANT: "Identifiants surveillants et examinateurs",
   REINITIALISATION_MDP: "Mot de passe oublié (lien de réinitialisation)",
@@ -197,6 +199,14 @@ const MESSAGE_VARIABLES: Record<string, { vars: string[]; aide?: string }> = {
     aide: "Un seul modèle pour les surveillants et les examinateurs : {role} vaut « surveillant(e) » ou « examinateur·rice », {url} mène à l'espace correspondant.",
   },
   REINITIALISATION_MDP: { vars: ["{prenom}", "{nom}", "{login}", "{url}", "{minutes}"] },
+  CHANGEMENT_CANDIDAT: {
+    vars: ["{prenom}", "{nom}", "{date}", "{changements}", "{epreuves}", "{url}"],
+    aide: "Envoyé automatiquement quand la salle ou l'horaire d'un créneau attribué change à moins de 2 jours de l'oral : {changements} = ce qui a changé, {epreuves} = tableau des créneaux à jour.",
+  },
+  CHANGEMENT_EXAMINATEUR: {
+    vars: ["{prenom}", "{nom}", "{changements}", "{url}"],
+    aide: "Envoyé automatiquement à l'examinateur des créneaux concernés : {changements} = liste des créneaux modifiés (matière, date, candidat, ce qui a changé).",
+  },
 };
 const VARIABLES_GENERIQUES = ["{prenom}", "{nom}", "{login}", "{password}", "{date}", "{epreuves}", "{journees}", "{url}", "{jours}"];
 
