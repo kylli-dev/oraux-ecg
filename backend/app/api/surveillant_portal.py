@@ -629,14 +629,23 @@ def signaler_probleme(
 
 @router.get("/me/epreuves/export")
 def export_planning(
+    ids: Optional[str] = None,
     s: Surveillant = Depends(get_current_surveillant),
     db: Session = Depends(get_db),
 ):
-    """Export Excel du planning de surveillance."""
+    """Export Excel du planning de surveillance.
+    `ids` (« 12,15,18 ») : uniquement ces créneaux — ceux qu'affiche la page avec ses
+    filtres (jour, matière, candidat…). Toujours limité aux créneaux du surveillant."""
     import openpyxl
     from openpyxl.styles import Font, PatternFill, Alignment
 
     epreuves = mes_epreuves(s=s, db=db)
+    if ids is not None:
+        try:
+            gardes = {int(x) for x in ids.split(",") if x.strip()}
+        except ValueError:
+            raise HTTPException(status_code=422, detail="Paramètre ids invalide")
+        epreuves = [ep for ep in epreuves if ep.id in gardes]
 
     wb = openpyxl.Workbook()
     ws = wb.active

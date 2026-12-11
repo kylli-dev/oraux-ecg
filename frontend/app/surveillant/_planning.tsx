@@ -219,7 +219,9 @@ export function PlanningSurveillant({ vue }: { vue: "liste" | "edt" }) {
     setExporting(true);
     const token = sessionStorage.getItem("surveillant_token") ?? "";
     try {
-      const r = await fetch(`${API}/surveillant/me/epreuves/export`, { headers: { Authorization: `Bearer ${token}` } });
+      // L'export reprend exactement les créneaux affichés (jour, matière, candidat, recherche)
+      const ids = filtered.map((e) => e.id).join(",");
+      const r = await fetch(`${API}/surveillant/me/epreuves/export?ids=${ids}`, { headers: { Authorization: `Bearer ${token}` } });
       if (!r.ok) { setError("Erreur export"); return; }
       const blob = await r.blob();
       const cd = r.headers.get("content-disposition") ?? "";
@@ -284,7 +286,8 @@ export function PlanningSurveillant({ vue }: { vue: "liste" | "edt" }) {
         actions={
           <button
             onClick={handleExport}
-            disabled={exporting || epreuves.length === 0}
+            disabled={exporting || filtered.length === 0}
+            title={`Exporter les ${filtered.length} créneau${filtered.length > 1 ? "x" : ""} affiché${filtered.length > 1 ? "s" : ""}`}
             className="flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-lg border bg-white font-medium hover:bg-red-50 transition disabled:opacity-40"
             style={{ borderColor: RED + "55", color: RED }}
           >
