@@ -66,6 +66,8 @@ class PlancheOut(BaseModel):
     examinateur_nom: Optional[str]
     statut: str
     couleur: Optional[str] = None
+    planning_id: Optional[int] = None
+    planning_nom: Optional[str] = None
     assignee: bool
     created_at: datetime
 
@@ -78,6 +80,7 @@ class PlancheUpdate(BaseModel):
     matiere_id: Optional[int] = None
     examinateur_id: Optional[int] = None
     statut: Optional[str] = None
+    planning_id: Optional[int] = None
     # "#RRGGBB" ; null explicite = retour à la couleur automatique ; absent = inchangée
     couleur: Optional[str] = None
 
@@ -104,6 +107,12 @@ def _planche_out(p: Planche, db: Session) -> PlancheOut:
         if ex:
             examinateur_nom = f"{ex.prenom} {ex.nom}".strip() if ex.prenom else ex.nom
 
+    planning_nom = None
+    if p.planning_id:
+        from app.models.planning import Planning
+        pl = db.get(Planning, p.planning_id)
+        planning_nom = pl.nom if pl else None
+
     return PlancheOut(
         id=p.id,
         nom=p.nom,
@@ -114,9 +123,17 @@ def _planche_out(p: Planche, db: Session) -> PlancheOut:
         examinateur_nom=examinateur_nom,
         statut=p.statut,
         couleur=p.couleur,
+        planning_id=p.planning_id,
+        planning_nom=planning_nom,
         assignee=_is_assigned(p.id, db),
         created_at=p.created_at,
     )
+
+
+def _verifier_planning(db: Session, planning_id: Optional[int]) -> None:
+    from app.models.planning import Planning
+    if planning_id is not None and db.get(Planning, planning_id) is None:
+        raise HTTPException(status_code=404, detail="Planning introuvable")
 
 
 def _get_pdf_bytes(db: Session, p: Planche) -> bytes:
@@ -133,9 +150,12 @@ def _get_pdf_bytes(db: Session, p: Planche) -> bytes:
 def list_planches(
     matiere_id: Optional[int] = None,
     statut: Optional[str] = None,
+    planning_id: Optional[int] = None,
     db: Session = Depends(get_db),
 ):
     q = db.query(Planche)
+    if planning_id:
+        q = q.filter(Planche.planning_id == planning_id)
     if matiere_id:
         q = q.filter(Planche.matiere_id == matiere_id)
     if statut:
@@ -149,9 +169,11 @@ async def upload_planches(
     files: List[UploadFile] = File(...),
     matiere_id: Optional[int] = Form(None),
     examinateur_id: Optional[int] = Form(None),
+    planning_id: Optional[int] = Form(None),
     db: Session = Depends(get_db),
 ):
     """Upload d'un ou plusieurs PDFs — stocke les bytes directement en base."""
+    _verifier_planning(db, planning_id)
     result = []
     for upload in files:
         if not upload.filename or not upload.filename.lower().endswith(".pdf"):
@@ -172,6 +194,7 @@ async def upload_planches(
             fichier_data=data,
             matiere_id=matiere_id,
             examinateur_id=examinateur_id,
+            planning_id=planning_id,
             statut="ACTIF",
             created_at=datetime.utcnow(),
         )
@@ -196,6 +219,23 @@ def update_planche(planche_id: int, body: PlancheUpdate, db: Session = Depends(g
         p.examinateur_id = body.examinateur_id
     if body.statut is not None:
         p.statut = body.statut.upper()
+    if body.planning_id is not None and body.planning_id != p.planning_id:
+        _verifier_planning(db, body.planning_id)
+        # Déjà assignée ailleurs : changer de planning rendrait ces assignations incohérentes
+        from app.models.demi_journee import DemiJournee
+        autre = (
+            db.query(Epreuve.id)
+            .join(DemiJournee, Epreuve.demi_journee_id == DemiJournee.id)
+            .filter(Epreuve.planche_id == p.id, DemiJournee.planning_id != body.planning_id)
+            .first()
+        )
+        if autre:
+            raise HTTPException(
+                status_code=409,
+                detail="Cette planche est assignée à des épreuves d'un autre planning : "
+                       "retirez-la de ces épreuves avant de changer son planning.",
+            )
+        p.planning_id = body.planning_id
     if "couleur" in body.model_fields_set:
         if body.couleur is None:
             p.couleur = None
@@ -249,6 +289,8 @@ def assigner_planche(epreuve_id: int, body: AssignerPlancheIn, db: Session = Dep
         raise HTTPException(status_code=404, detail="Planche introuvable")
     if ep.planche_id == body.planche_id:
         return {"epreuve_id": epreuve_id, "planche_id": body.planche_id}
+    from app.services.planches_planning import verifier_planning_planche
+    verifier_planning_planche(db, p, ep)
     ancienne = db.get(Planche, ep.planche_id) if ep.planche_id else None
     journaliser_planche(
         db, "REMPLACEE" if ancienne else "ASSIGNEE", ep, p,

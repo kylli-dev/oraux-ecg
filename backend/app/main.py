@@ -396,6 +396,8 @@ def _run_migrations():
         "ALTER TABLE note ADD COLUMN saisie_le TIMESTAMP",
         "ALTER TABLE note ADD COLUMN validee_par VARCHAR(150)",
         "ALTER TABLE note ADD COLUMN validee_le TIMESTAMP",
+        # Planche rattachée à un planning
+        "ALTER TABLE planche ADD COLUMN planning_id INTEGER REFERENCES planning(id) ON DELETE SET NULL",
     ]
     with engine.connect() as conn:
         for sql in migrations:
@@ -494,11 +496,25 @@ def _rattraper_liens_planning():
         print(f"[startup] {total} lien(s) intervenant ↔ planning ajouté(s) d'après les affectations", flush=True)
 
 
+def _rattacher_planches_planning():
+    """Planches importées avant le rattachement à un planning : on les rattache au planning
+    des épreuves où elles sont assignées (s'il est unique), ou au seul planning existant."""
+    from app.services.planches_planning import SQL_RATTACHEMENT
+    with engine.connect() as conn:
+        total = 0
+        for sql in SQL_RATTACHEMENT:
+            total += conn.execute(text(sql)).rowcount or 0
+        conn.commit()
+    if total:
+        print(f"[startup] {total} planche(s) rattachée(s) à un planning", flush=True)
+
+
 def _init_db():
     try:
         Base.metadata.create_all(bind=engine)
         _run_migrations()
         _rattraper_liens_planning()
+        _rattacher_planches_planning()
         _bootstrap_admin()
         _init_messages_types()
         _nettoyer_inscriptions_orphelines()

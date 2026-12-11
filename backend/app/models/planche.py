@@ -25,6 +25,11 @@ class Planche(Base):
     examinateur_id: Mapped[Optional[int]] = mapped_column(
         ForeignKey("examinateur.id", ondelete="SET NULL"), nullable=True
     )
+    # Planning auquel la planche est rattachée : elle n'est proposée qu'aux épreuves de ce
+    # planning. NULL = planche antérieure non encore rattachée (proposée partout).
+    planning_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("planning.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     statut: Mapped[str] = mapped_column(String(20), default="ACTIF", nullable=False)
     # Couleur choisie par l'admin (#RRGGBB) ; NULL = couleur automatique dérivée de l'id
     couleur: Mapped[Optional[str]] = mapped_column(String(7), nullable=True)

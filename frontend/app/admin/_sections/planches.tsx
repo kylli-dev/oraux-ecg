@@ -54,9 +54,18 @@ type PlancheItem = {
   statut: string;
   // Couleur choisie par l'admin (#RRGGBB) ; null = couleur automatique
   couleur?: string | null;
+  // Planning de rattachement ; null = planche antérieure « à rattacher » (proposée partout)
+  planning_id?: number | null;
+  planning_nom?: string | null;
   assignee: boolean;
   created_at: string;
 };
+
+// Planches d'un planning, plus celles encore à rattacher (planning_id vide)
+function planchesDe(planches: PlancheItem[], planningId: number | ""): PlancheItem[] {
+  if (planningId === "") return [];
+  return planches.filter((p) => !p.planning_id || p.planning_id === planningId);
+}
 
 // ── Gestion des planches ───────────────────────────────────────────────────────
 // ── Code couleur des planches ─────────────────────────────────────────────────
@@ -561,6 +570,8 @@ export function PlanchesSection() {
   const [editMatiereId, setEditMatiereId] = useState<number | "">("");
   const [editExamId, setEditExamId] = useState<number | "">("");
   const [editStatut, setEditStatut] = useState("ACTIF");
+  const [editPlanningId, setEditPlanningId] = useState<number | "">("");
+  const [uploadPlanningId, setUploadPlanningId] = useState<number | "">("");
   const [savingRow, setSavingRow] = useState(false);
 
   // Examinateurs list
@@ -686,6 +697,7 @@ export function PlanchesSection() {
       uploadFiles.forEach((f) => fd.append("files", f));
       if (uploadMatiereId !== "") fd.append("matiere_id", String(uploadMatiereId));
       if (uploadExamId !== "") fd.append("examinateur_id", String(uploadExamId));
+      if (uploadPlanningId !== "") fd.append("planning_id", String(uploadPlanningId));
       const res = await fetch("/api/backend/planches/upload", {
         method: "POST",
         body: fd,
@@ -712,6 +724,7 @@ export function PlanchesSection() {
     setEditMatiereId(p.matiere_id ?? "");
     setEditExamId(p.examinateur_id ?? "");
     setEditStatut(p.statut);
+    setEditPlanningId(p.planning_id ?? (planningId || ""));
   }
 
   async function saveEdit(id: number) {
@@ -722,6 +735,7 @@ export function PlanchesSection() {
         matiere_id: editMatiereId !== "" ? editMatiereId : null,
         examinateur_id: editExamId !== "" ? editExamId : null,
         statut: editStatut,
+        ...(editPlanningId !== "" ? { planning_id: editPlanningId } : {}),
       });
       setEditRow(null);
       loadPlanches();
@@ -842,6 +856,7 @@ export function PlanchesSection() {
     ? planches.filter(
         (p) =>
           p.statut === "ACTIF" &&
+          (!p.planning_id || p.planning_id === planningId) &&
           (assignModal.matiere
             ? p.matiere_intitule === assignModal.matiere
             : true)
@@ -852,7 +867,10 @@ export function PlanchesSection() {
   // matière, l'auteur ou le code P…), sans tenir compte des accents ni des majuscules
   const sansAccent = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   const motsSujets = sansAccent(rechSujets).split(/\s+/).filter(Boolean);
-  const planchesFiltrees = planches.filter((p) => {
+  // Gestion des sujets : planches du planning sélectionné, plus celles encore à rattacher
+  const planchesDuPlanning = planchesDe(planches, planningId);
+  const nbARattacher = planchesDuPlanning.filter((p) => !p.planning_id).length;
+  const planchesFiltrees = planchesDuPlanning.filter((p) => {
     if (fMatSujets === "__aucune" ? p.matiere_intitule : fMatSujets && p.matiere_intitule !== fMatSujets) return false;
     if (fAuteurSujets === "__aucun" ? p.examinateur_nom : fAuteurSujets && p.examinateur_nom !== fAuteurSujets) return false;
     if (fStatutSujets && p.statut !== fStatutSujets) return false;
@@ -903,7 +921,7 @@ export function PlanchesSection() {
   const toutesCochees = epreuvesFiltrees.length > 0 && selectionnees.length === epreuvesFiltrees.length;
   const matieresSelection = Array.from(new Set(selectionnees.map((e) => e.matiere)));
   const planchesMulti = matieresSelection.length === 1
-    ? planches.filter((p) => p.statut === "ACTIF" && p.matiere_intitule === matieresSelection[0])
+    ? planches.filter((p) => p.statut === "ACTIF" && (!p.planning_id || p.planning_id === planningId) && p.matiere_intitule === matieresSelection[0])
     : [];
 
   // Maj+clic : coche (ou décoche) toute la plage depuis la dernière case cliquée
@@ -1038,9 +1056,31 @@ export function PlanchesSection() {
       {/* ── Onglet Sujets ────────────────────────────────────────────────────── */}
       {tab === "sujets" && (
         <div className="space-y-4">
-          <div className="flex justify-end">
-            <Btn label="+ Injecter des sujets" icon={Upload} onClick={() => setShowUpload(true)} />
+          <div className="flex items-end justify-between gap-4 flex-wrap">
+            <Field label="Planning">
+              <Select
+                value={planningId}
+                onChange={(e) => { setPlanningId(e.target.value === "" ? "" : Number(e.target.value)); setEditRow(null); }}
+                className="min-w-[220px]"
+              >
+                <option value="">— Sélectionner un planning</option>
+                {plannings.map((p) => <option key={p.id} value={p.id}>{p.nom}</option>)}
+              </Select>
+            </Field>
+            <Btn
+              label="+ Injecter des sujets"
+              icon={Upload}
+              disabled={planningId === ""}
+              onClick={() => { setUploadPlanningId(planningId); setShowUpload(true); }}
+            />
           </div>
+          {planningId !== "" && nbARattacher > 0 && (
+            <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+              <strong>{nbARattacher} planche{nbARattacher > 1 ? "s" : ""} à rattacher</strong> : importée{nbARattacher > 1 ? "s" : ""} avant
+              le rattachement aux plannings, {nbARattacher > 1 ? "elles sont proposées" : "elle est proposée"} sur tous les plannings.
+              Cliquez sur « Modifier » pour choisir son planning.
+            </div>
+          )}
 
           {/* Upload modal */}
           <Modal open={showUpload} onClose={() => { setShowUpload(false); setUploadFiles([]); setUploadErr(""); }} title="Injecter des sujets PDF">
@@ -1073,6 +1113,12 @@ export function PlanchesSection() {
                   )}
                 </div>
               </div>
+              <Field label="Planning">
+                <Select value={uploadPlanningId} onChange={(e) => setUploadPlanningId(e.target.value === "" ? "" : Number(e.target.value))}>
+                  <option value="">— Choisir un planning</option>
+                  {plannings.map((p) => <option key={p.id} value={p.id}>{p.nom}</option>)}
+                </Select>
+              </Field>
               <Field label="Matière (optionnel)">
                 <Select value={uploadMatiereId} onChange={(e) => setUploadMatiereId(e.target.value === "" ? "" : Number(e.target.value))}>
                   <option value="">— Choisir une matière</option>
@@ -1092,7 +1138,7 @@ export function PlanchesSection() {
               {uploadErr && <ErrorMsg msg={uploadErr} />}
               <div className="flex gap-2 justify-end">
                 <button onClick={() => { setShowUpload(false); setUploadFiles([]); setUploadErr(""); }} className="text-sm text-gray-700 px-4 py-2 rounded-lg hover:bg-gray-100 transition">Annuler</button>
-                <Btn label="Injecter" disabled={uploadFiles.length === 0 || uploading} icon={uploading ? Loader2 : Upload} onClick={doUpload} />
+                <Btn label="Injecter" disabled={uploadFiles.length === 0 || uploadPlanningId === "" || uploading} icon={uploading ? Loader2 : Upload} onClick={doUpload} />
               </div>
             </div>
           </Modal>
@@ -1100,8 +1146,10 @@ export function PlanchesSection() {
           {/* Table */}
           {loadingP ? (
             <div className="flex justify-center py-12 text-gray-700"><Spinner /></div>
-          ) : planches.length === 0 ? (
-            <Empty message="Aucun sujet chargé" sub="Cliquez sur « Injecter des sujets » pour importer des PDFs." />
+          ) : planningId === "" ? (
+            <Empty message="Sélectionnez un planning" sub="Les sujets sont rattachés à un planning." />
+          ) : planchesDuPlanning.length === 0 ? (
+            <Empty message="Aucun sujet pour ce planning" sub="Cliquez sur « Injecter des sujets » pour importer des PDFs." />
           ) : (
             <>
             {/* Filtres et recherche par mots — restent visibles en haut quand on descend */}
@@ -1181,6 +1229,15 @@ export function PlanchesSection() {
                               onChange={(e) => setEditNom(e.target.value)}
                               className="w-full px-2 py-1 rounded border border-black/15 text-sm"
                             />
+                            <select
+                              value={editPlanningId}
+                              onChange={(e) => setEditPlanningId(e.target.value === "" ? "" : Number(e.target.value))}
+                              className="mt-1.5 w-full px-2 py-1 rounded border border-black/15 text-sm bg-white"
+                              aria-label="Planning"
+                            >
+                              {editPlanningId === "" && <option value="">— Planning —</option>}
+                              {plannings.map((pl) => <option key={pl.id} value={pl.id}>{pl.nom}</option>)}
+                            </select>
                           </td>
                           <td className="px-4 py-2">
                             <select
@@ -1230,6 +1287,9 @@ export function PlanchesSection() {
                             <div className="flex items-center gap-2">
                               <SelecteurCouleurPlanche planche={p} onChoisir={(c) => changerCouleur(p, c)} />
                               {p.nom}
+                              {!p.planning_id && (
+                                <span className="text-xs px-2 py-0.5 rounded-full font-medium bg-amber-100 text-amber-900 border border-amber-300">À rattacher</span>
+                              )}
                             </div>
                           </td>
                           <td className="px-4 py-3 text-sm text-gray-800">{p.matiere_intitule ?? <span className="text-gray-700 italic">—</span>}</td>
