@@ -8,7 +8,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Loader2, UserCheck, UserMinus } from "lucide-react";
 import { useConfirm, useToast } from "../Toast";
 import { Btn, Empty, EpreuveFlat, Field, Select, Spinner, get, post, useFiltre } from "./commun";
-import { MenuExport, jjmmaaaa } from "./exportTableau";
+import { DonneesExport, MenuExport, jjmmaaaa } from "./exportTableau";
 
 type SurveillantLite = {
   id: number;
@@ -22,6 +22,72 @@ const hm = (t: string) => { const [h, m] = t.split(":").map(Number); return h * 
 const jour = (d: string) =>
   new Date(d + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "short", day: "2-digit", month: "2-digit" });
 const nomComplet = (nom?: string | null, prenom?: string | null) => (nom ? `${nom} ${prenom ?? ""}`.trim() : "");
+
+// ── Décompte (export) ─────────────────────────────────────────────────────────
+// L'export sert de décompte pour les surveillants. Un créneau est « passé » quand il est
+// terminé (date + heure de fin dépassées) et que son candidat n'a pas été déclaré absent.
+// Temps surveillé d'un créneau : du début de la préparation à la fin de l'épreuve.
+// Heures cumulées : créneaux passés, en fusionnant ceux qui se recouvrent le même jour
+// (un surveillant qui suit plusieurs candidats en même temps n'est compté qu'une fois).
+
+const debutSurveillance = (e: EpreuveFlat) => hm(e.heure_debut) - (e.preparation_minutes ?? 0);
+const finie = (e: EpreuveFlat, maintenant: Date) => new Date(`${e.date}T${e.heure_fin.slice(0, 5)}:00`) <= maintenant;
+const statutPassage = (e: EpreuveFlat, maintenant: Date) =>
+  !e.candidat_id ? "Sans candidat" : e.statut === "ABSENT" ? "Absent" : finie(e, maintenant) ? "Passé" : "À venir";
+const duree = (min: number) => `${Math.floor(min / 60)}h${String(min % 60).padStart(2, "0")}`;
+
+function minutesCumulees(eps: EpreuveFlat[]): number {
+  const parJour = new Map<string, [number, number][]>();
+  for (const e of eps) {
+    const l = parJour.get(e.date) ?? [];
+    l.push([debutSurveillance(e), hm(e.heure_fin)]);
+    parJour.set(e.date, l);
+  }
+  let total = 0;
+  for (const intervalles of parJour.values()) {
+    intervalles.sort((a, b) => a[0] - b[0]);
+    let [deb, fin] = intervalles[0];
+    for (const [d, f] of intervalles.slice(1)) {
+      if (d <= fin) fin = Math.max(fin, f);
+      else { total += fin - deb; [deb, fin] = [d, f]; }
+    }
+    total += fin - deb;
+  }
+  return total;
+}
+
+function lignesDecompte(eps: EpreuveFlat[], survId: number | null): Pick<DonneesExport, "entetes" | "lignes"> {
+  const maintenant = new Date();
+  const lignes: DonneesExport["lignes"] = eps.map((e) => [
+    jjmmaaaa(e.date), `${e.heure_debut.slice(0, 5)}–${e.heure_fin.slice(0, 5)}`, e.matiere,
+    e.salle_intitule ?? "", e.salle_preparation_intitule ?? "",
+    nomComplet(e.surveillant_nom, e.surveillant_prenom), nomComplet(e.surveillant2_nom, e.surveillant2_prenom),
+    nomComplet(e.candidat_nom, e.candidat_prenom), statutPassage(e, maintenant),
+    duree(hm(e.heure_fin) - debutSurveillance(e)),
+  ]);
+  // Totaux par surveillant (le surveillant choisi, sinon tous ceux des créneaux affichés)
+  const surveillants = new Map<number, string>();
+  for (const e of eps) {
+    if (e.surveillant_id) surveillants.set(e.surveillant_id, nomComplet(e.surveillant_nom, e.surveillant_prenom));
+    if (e.surveillant2_id) surveillants.set(e.surveillant2_id, nomComplet(e.surveillant2_nom, e.surveillant2_prenom));
+  }
+  const ids = [...surveillants.keys()]
+    .filter((id) => survId == null || id === survId)
+    .sort((a, b) => (surveillants.get(a) ?? "").localeCompare(surveillants.get(b) ?? "", "fr"));
+  for (const id of ids) {
+    const passes = eps.filter((e) => (e.surveillant_id === id || e.surveillant2_id === id)
+      && statutPassage(e, maintenant) === "Passé");
+    lignes.push([
+      "TOTAL", "", "", "", "", surveillants.get(id), "", "",
+      `${passes.length} candidat(s) passé(s)`, passes.length ? duree(minutesCumulees(passes)) : "0h00",
+    ]);
+  }
+  return {
+    entetes: ["Date", "Horaire", "Matière", "Salle", "Salle de préparation", "1er surveillant", "2e surveillant",
+      "Candidat", "Passage", "Durée surveillée"],
+    lignes,
+  };
+}
 
 export function AffectationSurveillants({ planningId, surveillants }: { planningId: number; surveillants: SurveillantLite[] }) {
   const toast = useToast();
@@ -265,13 +331,7 @@ export function AffectationSurveillants({ planningId, surveillants }: { planning
                   fCandidat === "avec" ? "avec candidat" : fCandidat === "sans" ? "sans candidat" : "",
                   `${visibles.length} créneau(x)`,
                 ].filter(Boolean).join(" · "),
-                entetes: ["Date", "Horaire", "Matière", "Salle", "Salle de préparation", "1er surveillant", "2e surveillant", "Candidat"],
-                lignes: visibles.map((e) => [
-                  jjmmaaaa(e.date), `${e.heure_debut.slice(0, 5)}–${e.heure_fin.slice(0, 5)}`, e.matiere,
-                  e.salle_intitule ?? "", e.salle_preparation_intitule ?? "",
-                  nomComplet(e.surveillant_nom, e.surveillant_prenom), nomComplet(e.surveillant2_nom, e.surveillant2_prenom),
-                  nomComplet(e.candidat_nom, e.candidat_prenom),
-                ]),
+                ...lignesDecompte(visibles, surv?.id ?? null),
               })}
             />
             <Btn label={`Affecter en 1er (${cochees.length})`} icon={UserCheck} small
