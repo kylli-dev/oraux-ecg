@@ -42,7 +42,21 @@ type NoteAdmin = {
   statut: "BROUILLON" | "VALIDE" | "HARMONISE" | "PUBLIE";
   examinateurs?: string[];
   planning_id?: number | null;
+  // Traçabilité : auteur et date (ISO UTC) de la dernière saisie et de la validation
+  saisie_par?: string | null;
+  saisie_le?: string | null;
+  validee_par?: string | null;
+  validee_le?: string | null;
 };
+
+// « 12/12 à 10:32 » (heure de Paris) pour la traçabilité des notes
+function dateTrace(iso?: string | null): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  const date = d.toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", timeZone: "Europe/Paris" });
+  const heure = d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" });
+  return ` le ${date} à ${heure}`;
+}
 
 type NoteCell = {
   note_id: number;
@@ -878,6 +892,12 @@ export function NotesSection() {
                           {(note.examinateurs ?? []).length > 0
                             ? (note.examinateurs ?? []).join(", ")
                             : <span className="italic text-gray-700">—</span>}
+                          {(note.saisie_par || note.validee_par) && (
+                            <div className="mt-1 text-xs text-gray-700 space-y-0.5">
+                              {note.saisie_par && <div>Saisie : {note.saisie_par}{dateTrace(note.saisie_le)}</div>}
+                              {note.validee_par && <div>Validée : {note.validee_par}{dateTrace(note.validee_le)}</div>}
+                            </div>
+                          )}
                         </td>
                         <td className="px-4 py-2.5 text-gray-900 max-w-xs">
                           {note.commentaire ? <span className="line-clamp-2" title={note.commentaire}>{note.commentaire}</span> : <span className="text-gray-700">—</span>}

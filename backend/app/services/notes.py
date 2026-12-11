@@ -22,3 +22,24 @@ def verifier_note(valeur: Optional[float], libelle: str = "La note") -> None:
             status_code=422,
             detail=f"{libelle} ne peut pas avoir plus de deux décimales (au centième près, ex. 14,25)",
         )
+
+
+# ── Traçabilité (Note.saisie_par / validee_par) ──────────────────────────────
+
+AUTEUR_ADMIN = "Service des admissions"
+
+
+def auteur_examinateur(ex) -> str:
+    """« Prénom Nom » de l'examinateur, enregistré comme auteur de la saisie / validation."""
+    return f"{ex.prenom or ''} {ex.nom or ''}".strip() or f"Examinateur n°{ex.id}"
+
+
+def maintenant_utc():
+    """Horodatage des saisies : UTC naïf, comme les autres colonnes TIMESTAMP."""
+    from datetime import datetime, timezone
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+def iso_utc(d):
+    from datetime import timezone
+    return d.replace(tzinfo=timezone.utc).isoformat() if d else None

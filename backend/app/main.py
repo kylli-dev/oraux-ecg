@@ -391,6 +391,11 @@ def _run_migrations():
         "ALTER TABLE planning ADD COLUMN delai_fermeture_jours INTEGER",
         # Ouverture des créneaux aux candidats avant affectation complète (option de test)
         "ALTER TABLE planning ADD COLUMN exigence_publication VARCHAR(20) NOT NULL DEFAULT 'COMPLETE'",
+        # Traçabilité des notes : qui a saisi / validé, et quand
+        "ALTER TABLE note ADD COLUMN saisie_par VARCHAR(150)",
+        "ALTER TABLE note ADD COLUMN saisie_le TIMESTAMP",
+        "ALTER TABLE note ADD COLUMN validee_par VARCHAR(150)",
+        "ALTER TABLE note ADD COLUMN validee_le TIMESTAMP",
     ]
     with engine.connect() as conn:
         for sql in migrations:

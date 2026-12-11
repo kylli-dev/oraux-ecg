@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from app.core.admin_guard import require_admin
 from app.db.deps import get_db
 from app.models.note import Note
-from app.services.notes import verifier_note
+from app.services.notes import AUTEUR_ADMIN, iso_utc, maintenant_utc, verifier_note
 from app.models.candidat import Candidat
 
 router = APIRouter(
@@ -37,6 +37,11 @@ class NoteOut(BaseModel):
     # « Prénom Nom » des examinateurs du jury (principal puis 2e) — pour savoir qui relancer
     examinateurs: List[str] = []
     planning_id: Optional[int] = None
+    # Traçabilité : auteur et date (ISO UTC) de la dernière saisie et de la validation
+    saisie_par: Optional[str] = None
+    saisie_le: Optional[str] = None
+    validee_par: Optional[str] = None
+    validee_le: Optional[str] = None
 
     class Config:
         from_attributes = True
@@ -116,6 +121,7 @@ def list_notes(
             statut=note.statut,
             examinateurs=jury.get((note.candidat_id, note.matiere), []),
             planning_id=candidat.planning_id,
+            **_trace(note),
         )
         for note, candidat in rows
     ]
@@ -125,6 +131,13 @@ def list_notes(
 # [HARMONISE] → PUBLIE. Seules les notes validées (ou harmonisées) peuvent être publiées :
 # un brouillon n'a pas encore été confirmé par l'examinateur.
 STATUTS_PUBLIABLES = ("VALIDE", "HARMONISE")
+
+
+def _trace(note: Note) -> dict:
+    return {
+        "saisie_par": note.saisie_par, "saisie_le": iso_utc(note.saisie_le),
+        "validee_par": note.validee_par, "validee_le": iso_utc(note.validee_le),
+    }
 
 
 def _note_finale(note: Note) -> Optional[float]:
@@ -210,6 +223,7 @@ def valider_note(note_id: int, db: Session = Depends(get_db)):
     note.statut = "VALIDE"
     if note.note_harmonisee is None:
         note.note_harmonisee = note.valeur
+    note.validee_par, note.validee_le = AUTEUR_ADMIN, maintenant_utc()
     db.commit()
     db.refresh(note)
     candidat = db.get(Candidat, note.candidat_id)
@@ -371,6 +385,7 @@ def saisir_note(body: SaisirNoteIn, db: Session = Depends(get_db)):
             statut="BROUILLON",
         )
         db.add(note)
+    note.saisie_par, note.saisie_le = AUTEUR_ADMIN, maintenant_utc()
 
     db.commit()
     db.refresh(note)

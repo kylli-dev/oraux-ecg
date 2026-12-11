@@ -703,9 +703,14 @@ def noter(
         )
         db.add(note)
 
+    # Traçabilité : les deux membres du jury peuvent saisir la note commune
+    from app.services.notes import auteur_examinateur, maintenant_utc
+    note.saisie_par = auteur_examinateur(ex)
+    note.saisie_le = maintenant_utc()
     if body.valider:
         note.statut = "VALIDE"
         note.note_harmonisee = body.valeur  # copie automatique vers harmonisée
+        note.validee_par, note.validee_le = note.saisie_par, note.saisie_le
 
     db.commit()
     db.refresh(note)
