@@ -93,12 +93,6 @@ function avantEpreuve(ep: { date: string; heure_debut: string }): boolean {
   return new Date() < new Date(`${ep.date}T${ep.heure_debut.slice(0, 5)}:00`);
 }
 
-function heurePrepa(heure_debut: string, prep_min: number): string {
-  const [h, m] = heure_debut.split(":").map(Number);
-  const total = ((h * 60 + m - prep_min) % 1440 + 1440) % 1440;
-  return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
-}
-
 // ── Vue « Emploi du temps » (composant partagé : app/_espace/EmploiDuTemps.tsx) ──
 const TEINTES: Record<"anoter" | "brouillon" | "valide" | "absent" | "libre", TeinteEdt> = {
   anoter: { fond: "#FEFCE8", barre: "#EAB308" },
@@ -574,16 +568,11 @@ export function PlanningNotes({ mode }: { mode: ModeExaminateur }) {
                           surligne === ep.id ? "bg-red-50" : ep.conflit_etablissement ? "bg-amber-50/40" : ""
                         }`}
                       >
-                        {/* Horaires, puis état de la note juste en dessous de l'heure de préparation */}
+                        {/* Horaires, puis état de la note juste en dessous */}
                         <div className="w-[4.5rem] sm:w-20 shrink-0 self-start space-y-1.5">
                           <div className="text-center rounded-xl bg-gray-50 border border-gray-100 py-2.5 tabular-nums">
                             <p className="text-base sm:text-lg font-bold text-gray-900 leading-tight">{ep.heure_debut}</p>
                             <p className="text-xs text-gray-700">→ {ep.heure_fin}</p>
-                            {ep.preparation_minutes ? (
-                              <p className="mt-1.5 pt-1.5 border-t border-gray-200 text-[11px] text-gray-700">
-                                Prépa<br /><span className="font-semibold text-gray-900">{heurePrepa(ep.heure_debut, ep.preparation_minutes)}</span>
-                              </p>
-                            ) : null}
                           </div>
                           {ep.candidat_id && (
                             <span className={`flex items-center justify-center gap-1 text-center text-[11px] leading-tight font-semibold border rounded-lg px-1 py-1 ${statut.cls}`}>
@@ -611,12 +600,6 @@ export function PlanningNotes({ mode }: { mode: ModeExaminateur }) {
                             >
                               {ep.matiere}
                             </span>
-                            {ep.salle_preparation_intitule && (
-                              <span className="inline-flex items-center gap-1 rounded-full border border-gray-300 bg-white px-2.5 py-0.5 text-xs font-medium text-gray-900">
-                                <MapPin className="h-3 w-3" />
-                                Prépa : {ep.salle_preparation_intitule}
-                              </span>
-                            )}
                             {ep.salle_intitule && (
                               <span
                                 className="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold text-gray-900"
