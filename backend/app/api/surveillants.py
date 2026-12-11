@@ -146,6 +146,30 @@ def import_surveillants(
 
 # ── CRUD ──────────────────────────────────────────────────────────────────────
 
+class ExportPdfIn(BaseModel):
+    titre: str
+    sous_titre: Optional[str] = None
+    entetes: List[str]
+    lignes: List[List[str]]
+    nom_fichier: str = "export"
+
+
+@router.post("/export-pdf")
+def export_pdf(body: ExportPdfIn):
+    """PDF des exports de la page Surveillants (annuaire, charge) : les lignes viennent de
+    l'écran, donc des filtres affichés ; le serveur ne fait que la mise en page."""
+    from app.core.telechargement import content_disposition
+    from app.services.pdf_tableau import COLONNES_MAX, LIGNES_MAX, tableau_pdf
+    if not body.entetes or len(body.entetes) > COLONNES_MAX or len(body.lignes) > LIGNES_MAX:
+        raise HTTPException(status_code=422, detail="Export trop volumineux pour un PDF")
+    nom = re.sub(r"[^\w\-]+", "_", body.nom_fichier).strip("_") or "export"
+    return Response(
+        content=tableau_pdf(body.titre[:200], (body.sous_titre or "")[:300] or None, body.entetes, body.lignes),
+        media_type="application/pdf",
+        headers={"Content-Disposition": content_disposition(f"{nom}.pdf")},
+    )
+
+
 @router.get("/", response_model=List[SurveillantOut])
 def list_surveillants(planning_id: Optional[int] = None, db: Session = Depends(get_db)):
     """

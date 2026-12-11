@@ -12,6 +12,8 @@ import {
   Key,
   Upload,
   Download,
+  FileText,
+  Loader2,
 } from "lucide-react";
 import { CredentialsModal, IdentifiantsGeneres } from "./identifiants";
 import {
@@ -59,6 +61,71 @@ function telechargerCsv(nomFichier: string, entetes: string[], lignes: (string |
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 const jjmmaaaa = (d: string) => d.split("-").reverse().join("/");
+
+// Données d'un export : les mêmes lignes servent au CSV et au PDF
+type DonneesExport = {
+  nom: string; // nom de fichier, sans extension
+  titre: string;
+  sousTitre?: string;
+  entetes: string[];
+  lignes: (string | number | null | undefined)[][];
+};
+
+// PDF généré par le serveur à partir des lignes affichées (tableau paysage, en-tête rouge)
+async function telechargerPdf(d: DonneesExport) {
+  const res = await fetch("/api/backend/surveillants/export-pdf", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      titre: d.titre,
+      sous_titre: d.sousTitre ?? null,
+      entetes: d.entetes,
+      lignes: d.lignes.map((l) => l.map((v) => String(v ?? ""))),
+      nom_fichier: d.nom,
+    }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail ?? "Erreur lors de la génération du PDF");
+  }
+  const blob = await res.blob();
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `${d.nom}.pdf`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+// Deux boutons : Excel (CSV) et PDF, sur les mêmes données
+function BoutonsExport({ disabled, donnees, small }: { disabled?: boolean; donnees: () => DonneesExport; small?: boolean }) {
+  const toast = useToast();
+  const [pdfEnCours, setPdfEnCours] = useState(false);
+  return (
+    <>
+      <Btn
+        label="Excel"
+        icon={Download}
+        small={small}
+        variant="ghost"
+        disabled={disabled}
+        onClick={() => { const d = donnees(); telechargerCsv(`${d.nom}.csv`, d.entetes, d.lignes); }}
+      />
+      <Btn
+        label={pdfEnCours ? "PDF…" : "PDF"}
+        icon={pdfEnCours ? Loader2 : FileText}
+        small={small}
+        variant="ghost"
+        disabled={disabled || pdfEnCours}
+        onClick={async () => {
+          setPdfEnCours(true);
+          try { await telechargerPdf(donnees()); }
+          catch (e) { toast.error(e instanceof Error ? e.message : String(e)); }
+          finally { setPdfEnCours(false); }
+        }}
+      />
+    </>
+  );
+}
 
 // ── Section : Surveillants ────────────────────────────────────────────────────
 
@@ -125,13 +192,11 @@ function ChargeSurveillants({ planningId, surveillants }: { planningId: number; 
         <span className="text-sm text-gray-800">
           Moyenne : <strong>{moyenne.toFixed(1)}</strong> créneau(x) par surveillant actif
         </span>
-        <Btn
-          label="Exporter (Excel / CSV)"
-          icon={Download}
+        <span className="text-sm text-gray-800">Exporter :</span>
+        <BoutonsExport
           small
-          variant="ghost"
           disabled={lignes.length === 0}
-          onClick={() => {
+          donnees={() => {
             // Une ligne par créneau des surveillants affichés, sur la journée filtrée
             const rows: (string | number | null)[][] = [];
             for (const l of lignes) {
@@ -146,11 +211,13 @@ function ChargeSurveillants({ planningId, surveillants }: { planningId: number; 
                 ]);
               }
             }
-            telechargerCsv(
-              `charge_surveillants${filtreDate ? `_${filtreDate}` : ""}.csv`,
-              ["Nom", "Prénom", "Email", "Date", "Horaire", "Matière", "Salle", "Salle de préparation", "Rôle", "Candidat", "Total créneaux"],
-              rows,
-            );
+            return {
+              nom: `charge_surveillants${filtreDate ? `_${filtreDate}` : ""}`,
+              titre: "Charge par surveillant",
+              sousTitre: `${filtreDate ? `Journée du ${jjmmaaaa(filtreDate)}` : "Tout le planning"} · ${lignes.length} surveillant(s) · ${rows.filter((r) => r[3]).length} créneau(x)`,
+              entetes: ["Nom", "Prénom", "Email", "Date", "Horaire", "Matière", "Salle", "Salle de préparation", "Rôle", "Candidat", "Total créneaux"],
+              lignes: rows,
+            };
           }}
         />
         {sansSurveillant > 0 && (
@@ -393,21 +460,20 @@ export function SurveillantsSection() {
           </select>
           {view === "annuaire" && (
             <>
-              <Btn
-                label="Exporter"
-                icon={Download}
-                variant="ghost"
+              <BoutonsExport
                 disabled={filtered.length === 0}
-                onClick={() => {
+                donnees={() => {
                   const nomPlanning = plannings.find((p) => p.id === selectedPlanningId)?.nom;
-                  telechargerCsv(
-                    `surveillants${nomPlanning ? `_${nomPlanning.replace(/\s+/g, "_")}` : ""}.csv`,
-                    ["Nom", "Prénom", "Email", "Statut global", ...(selectedPlanningId ? [`Planning ${nomPlanning ?? ""}`.trim()] : [])],
-                    filtered.map((s) => [
+                  return {
+                    nom: `surveillants${nomPlanning ? `_${nomPlanning.replace(/\s+/g, "_")}` : ""}`,
+                    titre: "Annuaire des surveillants",
+                    sousTitre: `${nomPlanning ?? "Tous les plannings"} · ${filtered.length} surveillant(s)`,
+                    entetes: ["Nom", "Prénom", "Email", "Statut global", ...(selectedPlanningId ? [`Planning ${nomPlanning ?? ""}`.trim()] : [])],
+                    lignes: filtered.map((s) => [
                       s.nom, s.prenom, s.email, s.actif ? "Actif" : "Inactif",
                       ...(selectedPlanningId ? [s.actif_planning == null ? "Non associé" : s.actif_planning ? "Actif" : "Inactif"] : []),
                     ]),
-                  );
+                  };
                 }}
               />
               <Btn label="Importer" icon={Upload} variant="ghost" onClick={() => setShowImport(true)} />
