@@ -11,6 +11,7 @@ import {
   Shield,
   Key,
   Upload,
+  Download,
 } from "lucide-react";
 import { CredentialsModal, IdentifiantsGeneres } from "./identifiants";
 import {
@@ -44,6 +45,20 @@ type Surveillant = {
   code_acces: string;
   actif_planning?: boolean | null; // null = non associé, true/false = actif/inactif pour ce planning
 };
+
+// Export CSV (séparateur « ; » + BOM : s'ouvre directement dans Excel en français).
+// Les exports de cette page reprennent exactement ce qui est affiché (filtres compris).
+function telechargerCsv(nomFichier: string, entetes: string[], lignes: (string | number | null | undefined)[][]) {
+  const cell = (v: string | number | null | undefined) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const contenu = [entetes.map(cell).join(";"), ...lignes.map((l) => l.map(cell).join(";"))].join("\r\n");
+  const blob = new Blob(["\ufeff" + contenu], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = nomFichier;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+const jjmmaaaa = (d: string) => d.split("-").reverse().join("/");
 
 // ── Section : Surveillants ────────────────────────────────────────────────────
 
@@ -110,6 +125,34 @@ function ChargeSurveillants({ planningId, surveillants }: { planningId: number; 
         <span className="text-sm text-gray-800">
           Moyenne : <strong>{moyenne.toFixed(1)}</strong> créneau(x) par surveillant actif
         </span>
+        <Btn
+          label="Exporter (Excel / CSV)"
+          icon={Download}
+          small
+          variant="ghost"
+          disabled={lignes.length === 0}
+          onClick={() => {
+            // Une ligne par créneau des surveillants affichés, sur la journée filtrée
+            const rows: (string | number | null)[][] = [];
+            for (const l of lignes) {
+              const detail = [...l.premier.map((e) => ({ e, role: "1er surveillant" })), ...l.second.map((e) => ({ e, role: "2e surveillant" }))]
+                .sort((a, b) => a.e.date.localeCompare(b.e.date) || a.e.heure_debut.localeCompare(b.e.heure_debut));
+              if (detail.length === 0) rows.push([l.s.nom, l.s.prenom, l.s.email, "", "", "", "", "", "", "", 0]);
+              for (const { e, role } of detail) {
+                rows.push([
+                  l.s.nom, l.s.prenom, l.s.email, jjmmaaaa(e.date), `${e.heure_debut.slice(0, 5)}–${e.heure_fin.slice(0, 5)}`,
+                  e.matiere, e.salle_intitule ?? "", e.salle_preparation_intitule ?? "", role,
+                  e.candidat_nom ? `${e.candidat_nom} ${e.candidat_prenom ?? ""}`.trim() : "", l.premier.length + l.second.length,
+                ]);
+              }
+            }
+            telechargerCsv(
+              `charge_surveillants${filtreDate ? `_${filtreDate}` : ""}.csv`,
+              ["Nom", "Prénom", "Email", "Date", "Horaire", "Matière", "Salle", "Salle de préparation", "Rôle", "Candidat", "Total créneaux"],
+              rows,
+            );
+          }}
+        />
         {sansSurveillant > 0 && (
           <button
             type="button"
@@ -350,6 +393,23 @@ export function SurveillantsSection() {
           </select>
           {view === "annuaire" && (
             <>
+              <Btn
+                label="Exporter"
+                icon={Download}
+                variant="ghost"
+                disabled={filtered.length === 0}
+                onClick={() => {
+                  const nomPlanning = plannings.find((p) => p.id === selectedPlanningId)?.nom;
+                  telechargerCsv(
+                    `surveillants${nomPlanning ? `_${nomPlanning.replace(/\s+/g, "_")}` : ""}.csv`,
+                    ["Nom", "Prénom", "Email", "Statut global", ...(selectedPlanningId ? [`Planning ${nomPlanning ?? ""}`.trim()] : [])],
+                    filtered.map((s) => [
+                      s.nom, s.prenom, s.email, s.actif ? "Actif" : "Inactif",
+                      ...(selectedPlanningId ? [s.actif_planning == null ? "Non associé" : s.actif_planning ? "Actif" : "Inactif"] : []),
+                    ]),
+                  );
+                }}
+              />
               <Btn label="Importer" icon={Upload} variant="ghost" onClick={() => setShowImport(true)} />
               <Btn label="Nouveau surveillant" icon={Plus} onClick={() => setShowCreate(true)} />
             </>
