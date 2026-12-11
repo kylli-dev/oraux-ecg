@@ -1112,6 +1112,8 @@ function CreneauxExaminateur({
   const [fHeure, setFHeure] = useState("");
   const [fJour, setFJour] = useState("");
   const [fMatiere, setFMatiere] = useState("");
+  // "" = tous les créneaux, "avec" / "sans" candidat
+  const [fOccupe, setFOccupe] = useState<"" | "avec" | "sans">("");
 
   useEffect(() => {
     setLoading(true);
@@ -1140,6 +1142,8 @@ function CreneauxExaminateur({
     if (matiere && e.matiere !== matiere) return false;
     if (fJour && e.date !== fJour) return false;
     if (heure && e.heure_debut !== heure) return false;
+    if (fOccupe === "avec" && !e.candidat_id) return false;
+    if (fOccupe === "sans" && e.candidat_id) return false;
     if (fExaminateur.trim()) {
       const noms = [e.examinateur_nom, e.examinateur_prenom, e.examinateur2_nom, e.examinateur2_prenom].filter(Boolean).join(" ");
       if (!contient(noms, fExaminateur)) return false;
@@ -1147,14 +1151,14 @@ function CreneauxExaminateur({
     if (fCandidat.trim() && !contient(`${e.candidat_nom ?? ""} ${e.candidat_prenom ?? ""}`, fCandidat)) return false;
     return true;
   });
-  const filtresActifs = !!(fExaminateur.trim() || fCandidat.trim() || heure || fJour || matiere);
+  const filtresActifs = !!(fExaminateur.trim() || fCandidat.trim() || heure || fJour || matiere || fOccupe);
   const champ = "text-xs text-gray-900 border border-black/15 rounded-lg px-2.5 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-black/10";
 
   return (
     <div className="space-y-2">
       {/* Filtres de recherche */}
       <div className="rounded-xl border border-black/10 bg-black/[0.02] p-2.5 space-y-2">
-        <div className="grid grid-cols-2 lg:grid-cols-5 gap-2">
+        <div className="grid grid-cols-2 lg:grid-cols-6 gap-2">
           <select value={matiere} onChange={(e) => setFMatiere(e.target.value)} aria-label="Filtrer par matière" className={champ}>
             <option value="">Toutes les matières</option>
             {matieresCreneaux.map((m) => <option key={m} value={m}>{m}</option>)}
@@ -1163,19 +1167,24 @@ function CreneauxExaminateur({
             placeholder="Examinateur…" aria-label="Filtrer par examinateur" className={champ} />
           <input type="text" value={fCandidat} onChange={(e) => setFCandidat(e.target.value)}
             placeholder="Candidat…" aria-label="Filtrer par candidat" className={champ} />
+          <select value={fJour} onChange={(e) => setFJour(e.target.value)} aria-label="Filtrer par jour" className={champ}>
+            <option value="">Tous les jours</option>
+            {jours.map((d) => <option key={d} value={d}>{formatDate(d)}</option>)}
+          </select>
           <select value={heure} onChange={(e) => setFHeure(e.target.value)} aria-label="Filtrer par heure de passage" className={champ}>
             <option value="">Toutes les heures</option>
             {heures.map((h) => <option key={h} value={h}>{h}</option>)}
           </select>
-          <select value={fJour} onChange={(e) => setFJour(e.target.value)} aria-label="Filtrer par jour" className={champ}>
-            <option value="">Tous les jours</option>
-            {jours.map((d) => <option key={d} value={d}>{formatDate(d)}</option>)}
+          <select value={fOccupe} onChange={(e) => setFOccupe(e.target.value as "" | "avec" | "sans")} aria-label="Filtrer par candidat assigné" className={champ}>
+            <option value="">Avec et sans candidat</option>
+            <option value="avec">Avec candidat</option>
+            <option value="sans">Sans candidat</option>
           </select>
         </div>
         <div className="flex items-center justify-end gap-2 text-xs text-gray-900">
           <span><span className="font-semibold">{filtrees.length}</span> créneau{filtrees.length > 1 ? "x" : ""}{filtresActifs && <> sur {epreuves.length}</>}</span>
           {filtresActifs && (
-            <button type="button" onClick={() => { setFExaminateur(""); setFCandidat(""); setFHeure(""); setFJour(""); setFMatiere(""); }}
+            <button type="button" onClick={() => { setFExaminateur(""); setFCandidat(""); setFHeure(""); setFJour(""); setFMatiere(""); setFOccupe(""); }}
               className="font-medium text-[#C62828] hover:underline">
               Réinitialiser
             </button>
