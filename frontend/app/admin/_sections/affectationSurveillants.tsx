@@ -34,6 +34,8 @@ export function AffectationSurveillants({ planningId, surveillants }: { planning
   const [fSalle, setFSalle] = useFiltre("surv-affectation:salle", "", planningId);
   // "" = tous, "sans" = sans 1er surveillant, "avec" = avec un 1er surveillant, "lui" = où il est affecté
   const [fEtat, setFEtat] = useFiltre<"" | "sans" | "avec" | "lui">("surv-affectation:etat", "", planningId);
+  // "" = tous, "avec" / "sans" candidat assigné
+  const [fCandidat, setFCandidat] = useFiltre<"" | "avec" | "sans">("surv-affectation:candidat", "", planningId);
   const [selection, setSelection] = useState<Set<number>>(new Set());
   const [enCours, setEnCours] = useState(false);
 
@@ -79,6 +81,7 @@ export function AffectationSurveillants({ planningId, surveillants }: { planning
     .filter((e) => !fMatiere || e.matiere === fMatiere)
     .filter((e) => !fHeure || e.heure_debut.slice(0, 5) === fHeure)
     .filter((e) => !fSalle || (fSalle === "__sans" ? !e.salle_intitule : e.salle_intitule === fSalle))
+    .filter((e) => !fCandidat || (fCandidat === "avec" ? e.candidat_id != null : e.candidat_id == null))
     .filter((e) => {
       if (fEtat === "sans") return e.surveillant_id == null;
       if (fEtat === "avec") return e.surveillant_id != null;
@@ -90,7 +93,7 @@ export function AffectationSurveillants({ planningId, surveillants }: { planning
 
   const cochees = visibles.filter((e) => selection.has(e.id));
   const toutCoche = visibles.length > 0 && cochees.length === visibles.length;
-  const filtresActifs = !!(fDateDu || fDateAu || fMatiere || fHeure || fSalle || fEtat);
+  const filtresActifs = !!(fDateDu || fDateAu || fMatiere || fHeure || fSalle || fEtat || fCandidat);
 
   const basculer = (id: number) => setSelection((prev) => {
     const s = new Set(prev);
@@ -181,7 +184,7 @@ export function AffectationSurveillants({ planningId, surveillants }: { planning
 
       {/* Filtres */}
       <div className="rounded-xl border border-black/10 bg-white shadow-sm p-4 space-y-3">
-        <div className="grid gap-3 grid-cols-2 md:grid-cols-3 lg:grid-cols-6">
+        <div className="grid gap-3 grid-cols-2 md:grid-cols-4 lg:grid-cols-7">
           <Field label="Du">
             <Select className={champ} value={fDateDu} onChange={(e) => {
               const v = e.target.value; setFDateDu(v); if (v && fDateAu && fDateAu < v) setFDateAu(v);
@@ -223,6 +226,13 @@ export function AffectationSurveillants({ planningId, surveillants }: { planning
               <option value="lui" disabled={!surv}>Où il est affecté</option>
             </Select>
           </Field>
+          <Field label="Candidat">
+            <Select className={champ} value={fCandidat} onChange={(e) => setFCandidat(e.target.value as "" | "avec" | "sans")}>
+              <option value="">Avec et sans candidat</option>
+              <option value="avec">Avec candidat</option>
+              <option value="sans">Sans candidat</option>
+            </Select>
+          </Field>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-sm text-gray-900">
@@ -231,7 +241,7 @@ export function AffectationSurveillants({ planningId, surveillants }: { planning
             {filtresActifs && (
               <button
                 type="button"
-                onClick={() => { setFDateDu(""); setFDateAu(""); setFMatiere(""); setFHeure(""); setFSalle(""); setFEtat(""); }}
+                onClick={() => { setFDateDu(""); setFDateAu(""); setFMatiere(""); setFHeure(""); setFSalle(""); setFEtat(""); setFCandidat(""); }}
                 className="ml-3 font-medium text-[#C62828] hover:underline"
               >
                 Réinitialiser
