@@ -109,6 +109,7 @@ export function PlanningSurveillant({ vue }: { vue: "liste" | "edt" }) {
   const [error, setError] = useState("");
   const [filterDate, setFilterDate] = useState("");
   const [searchCandidat, setSearchCandidat] = useState("");
+  const [filtreMatiere, setFiltreMatiere] = useState("");
   // Créneaux avec un candidat assigné, ou encore libres. Liste de pointage : seulement ceux
   // avec candidat par défaut (rien à pointer sur un créneau libre) ; l'emploi du temps
   // montre tout, les créneaux libres y donnent la vue de la journée.
@@ -234,11 +235,14 @@ export function PlanningSurveillant({ vue }: { vue: "liste" | "edt" }) {
   const dates = [...new Set(epreuves.map((e) => e.date))].sort();
 
   // Compteurs du filtre « candidat » : sur la journée affichée
-  const duJourAffiche = epreuves.filter((e) => !filterDate || e.date === filterDate);
+  const matieres = [...new Set(epreuves.map((e) => e.matiere).filter(Boolean))].sort((a, b) => a.localeCompare(b, "fr"));
+  const duJourAffiche = epreuves.filter((e) =>
+    (!filterDate || e.date === filterDate) && (!filtreMatiere || e.matiere === filtreMatiere));
   const nbAvecCandidat = duJourAffiche.filter((e) => e.candidat_id).length;
 
   const filtered = epreuves.filter((e) => {
     if (filterDate && e.date !== filterDate) return false;
+    if (filtreMatiere && e.matiere !== filtreMatiere) return false;
     if (filtreCandidat === "avec" && !e.candidat_id) return false;
     if (filtreCandidat === "sans" && e.candidat_id) return false;
     if (searchCandidat.trim()) {
@@ -377,6 +381,19 @@ export function PlanningSurveillant({ vue }: { vue: "liste" | "edt" }) {
                   <ChevronRight className="h-4 w-4" />
                 </button>
               </div>
+            )}
+
+            {matieres.length > 1 && (
+              <select
+                value={filtreMatiere}
+                onChange={(e) => setFiltreMatiere(e.target.value)}
+                className="h-10 rounded-xl border border-gray-300 bg-white px-3 text-sm font-medium text-gray-900 focus:outline-none focus:ring-2 focus:border-transparent cursor-pointer"
+                style={{ "--tw-ring-color": RED } as React.CSSProperties}
+                aria-label="Matière"
+              >
+                <option value="">Toutes les matières</option>
+                {matieres.map((m) => <option key={m} value={m}>{m}</option>)}
+              </select>
             )}
 
             {dates.includes(aujourdhui) && filterDate !== aujourdhui && (

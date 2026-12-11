@@ -76,6 +76,7 @@ export default function SurveillantAujourdhuiPage() {
   const [erreur, setErreur] = useState("");
   const [enCours, setEnCours] = useState<Set<number>>(new Set());
   const [maintenant, setMaintenant] = useState(() => new Date());
+  const [filtreMatiere, setFiltreMatiere] = useState("");
 
   // Serveur momentanément indisponible (redémarrage de Render…) : nouvel essai automatique
   // rapproché, sans attendre la relecture normale de 2 minutes
@@ -135,9 +136,12 @@ export default function SurveillantAujourdhuiPage() {
     );
   }
 
-  const duJour = epreuves
+  const duJourTous = epreuves
     .filter((e) => e.date === aujourdhui)
     .sort((a, b) => a.heure_debut.localeCompare(b.heure_debut) || (a.salle_intitule ?? "").localeCompare(b.salle_intitule ?? ""));
+  const matieresJour = [...new Set(duJourTous.map((e) => e.matiere).filter(Boolean))].sort((a, b) => a.localeCompare(b, "fr"));
+  // Filtre matière : s'applique à l'avancement et aux listes (pas au signalement de problème)
+  const duJour = filtreMatiere ? duJourTous.filter((e) => e.matiere === filtreMatiere) : duJourTous;
   const avecCandidat = duJour.filter((e) => e.candidat_id);
   const maintenantCreneaux = duJour.filter((e) => e.candidat_id && ["preparation", "epreuve"].includes(phaseDe(e, minutes)));
   // Prochain passage : le plus tôt des créneaux à venir (tous ceux qui commencent alors)
@@ -218,7 +222,7 @@ export default function SurveillantAujourdhuiPage() {
       <div className="space-y-6">
         {erreur && <Alert tone="error">{erreur}</Alert>}
 
-        {duJour.length === 0 ? (
+        {duJourTous.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-gray-300 bg-white p-12 text-center">
             <Clock className="h-10 w-10 mx-auto mb-3" style={{ color: RED }} />
             <p className="text-base font-semibold text-gray-900">Aucun créneau de surveillance aujourd&apos;hui</p>
@@ -236,6 +240,19 @@ export default function SurveillantAujourdhuiPage() {
           </div>
         ) : (
           <>
+            {matieresJour.length > 1 && (
+              <select
+                value={filtreMatiere}
+                onChange={(e) => setFiltreMatiere(e.target.value)}
+                className="h-10 rounded-xl border border-gray-300 bg-white px-3 text-sm font-medium text-gray-900 focus:outline-none focus:ring-2 focus:border-transparent cursor-pointer"
+                style={{ "--tw-ring-color": RED } as React.CSSProperties}
+                aria-label="Matière"
+              >
+                <option value="">Toutes les matières</option>
+                {matieresJour.map((m) => <option key={m} value={m}>{m}</option>)}
+              </select>
+            )}
+
             {/* ── Avancement de la journée ── */}
             <div className="grid grid-cols-3 gap-3">
               {[
@@ -279,7 +296,7 @@ export default function SurveillantAujourdhuiPage() {
             )}
 
             {/* ── Problème sans candidat (salle, matériel, examinateur…) ── */}
-            <BlocProbleme date={aujourdhui} salles={sallesDe(duJour)} />
+            <BlocProbleme date={aujourdhui} salles={sallesDe(duJourTous)} />
 
             {/* ── Toute la journée ── */}
             <section>
