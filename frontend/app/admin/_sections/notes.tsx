@@ -258,7 +258,8 @@ export function NotesSection() {
     setPublishingAll(true);
     setError("");
     try {
-      await post("notes/publier-tout", {});
+      // Uniquement les notes du planning sélectionné (pas celles des autres plannings)
+      await post("notes/publier-bulk", { note_ids: aPublier.map((n) => n.id) });
       await load();
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : String(e));
@@ -271,9 +272,11 @@ export function NotesSection() {
   // Seules les notes validées / harmonisées se publient ; les brouillons attendent la
   // validation de l'examinateur.
   const noteFinale = (n: NoteAdmin) => n.note_harmonisee ?? n.valeur;
-  const aPublier = notes.filter((n) => (n.statut === "VALIDE" || n.statut === "HARMONISE") && noteFinale(n) !== null);
-  const enAttente = notes.filter((n) => n.statut === "BROUILLON");
-  const publiees = notes.filter((n) => n.statut === "PUBLIE");
+  // Onglet Publication : notes du planning sélectionné uniquement (planning du candidat)
+  const notesPlanning = planningId === "" ? [] : notes.filter((n) => n.planning_id === planningId);
+  const aPublier = notesPlanning.filter((n) => (n.statut === "VALIDE" || n.statut === "HARMONISE") && noteFinale(n) !== null);
+  const enAttente = notesPlanning.filter((n) => n.statut === "BROUILLON");
+  const publiees = notesPlanning.filter((n) => n.statut === "PUBLIE");
   // conservé sous ce nom pour le bouton « Tout publier » de l'en-tête
   const brouillons = aPublier;
 
@@ -793,13 +796,13 @@ export function NotesSection() {
           : n.statut === "BROUILLON" ? "brouillons"
           : "attente";
         const q = pubRecherche.trim().toLowerCase();
-        const visibles = notes
+        const visibles = notesPlanning
           .filter((n) => pubVue === "tout" || categorie(n) === pubVue)
           .filter((n) => !pubExaminateur || (n.examinateurs ?? []).includes(pubExaminateur))
           .filter((n) => !q || contientMots(`${n.candidat_nom} ${n.candidat_prenom} ${n.matiere} ${(n.examinateurs ?? []).join(" ")}`, q));
-        const examinateursPub = [...new Set(notes.flatMap((n) => n.examinateurs ?? []))].sort((a, b) => a.localeCompare(b, "fr"));
+        const examinateursPub = [...new Set(notesPlanning.flatMap((n) => n.examinateurs ?? []))].sort((a, b) => a.localeCompare(b, "fr"));
         const VUES = [
-          { k: "tout", label: "Tout", n: notes.length },
+          { k: "tout", label: "Tout", n: notesPlanning.length },
           { k: "brouillons", label: "Brouillons des examinateurs", n: enAttente.length },
           { k: "attente", label: "En attente de publication", n: aPublier.length },
           { k: "publiees", label: "Publiées", n: publiees.length },
@@ -812,18 +815,32 @@ export function NotesSection() {
         };
         return (
       <div className="space-y-4">
+      <div className="flex items-end gap-4">
+        <Field label="Planning">
+          <Select value={planningId} onChange={(e) => setPlanningId(e.target.value === "" ? "" : Number(e.target.value))}>
+            <option value="">— Sélectionner un planning</option>
+            {plannings.map((p) => <option key={p.id} value={p.id}>{p.nom}</option>)}
+          </Select>
+        </Field>
+      </div>
       {error && (
         <div className="rounded-lg bg-red-50 border border-red-100 px-4 py-3 text-sm text-red-600">{error}</div>
       )}
 
-      {loading ? (
+      {planningId === "" ? (
+        <div className="rounded-2xl border border-dashed border-gray-200 p-16 text-center">
+          <FileSpreadsheet className="h-10 w-10 mx-auto mb-3 text-gray-700" />
+          <p className="text-base font-medium text-gray-900">Sélectionnez un planning</p>
+          <p className="text-sm text-gray-700 mt-1">Les notes et la publication sont gérées planning par planning.</p>
+        </div>
+      ) : loading ? (
         <div className="flex items-center justify-center py-20">
           <Loader2 className="h-6 w-6 animate-spin text-gray-700" />
         </div>
-      ) : notes.length === 0 ? (
+      ) : notesPlanning.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-gray-200 p-16 text-center">
           <FileSpreadsheet className="h-10 w-10 mx-auto mb-3 text-gray-700" />
-          <p className="text-base font-medium text-gray-900">Aucune note saisie</p>
+          <p className="text-base font-medium text-gray-900">Aucune note saisie pour ce planning</p>
           <p className="text-sm text-gray-700 mt-1">Les notes apparaîtront ici dès leur saisie par les examinateurs.</p>
         </div>
       ) : (
@@ -860,7 +877,7 @@ export function NotesSection() {
           )}
           {pubVue === "attente" && (
             <p className="text-sm text-gray-900">
-              Notes validées (ou harmonisées), prêtes à être publiées. « Tout publier » publie l&apos;ensemble de ces notes.
+              Notes validées (ou harmonisées), prêtes à être publiées. « Tout publier » publie l&apos;ensemble de ces notes pour ce planning.
             </p>
           )}
 
