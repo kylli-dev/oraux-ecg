@@ -707,7 +707,7 @@ export function NotesSection() {
               <table className="text-sm border-collapse min-w-full">
                 <thead className="sticky top-0 z-10 shadow-[0_1px_0_rgba(0,0,0,0.15)]">
                   <tr className="bg-gray-100 text-gray-900 text-xs border-b border-gray-300">
-                    {["Date", "Matière", "Prép.", "Passage", "Candidat", "Note /20", "Commentaire", "Statut", ""].map((h) => (
+                    {["Date", "Matière", "Passage", "Candidat", "Note /20", "Commentaire", "Statut", ""].map((h) => (
                       <th key={h} className="px-3 py-2.5 text-left font-semibold whitespace-nowrap">{h}</th>
                     ))}
                   </tr>
@@ -720,9 +720,6 @@ export function NotesSection() {
                       <tr key={row.epreuve_id} className={ri % 2 === 0 ? "bg-white" : "bg-[#FAFAFA]"}>
                         <td className="px-3 py-2 border border-black/8 whitespace-nowrap text-xs text-gray-800 tabular-nums">{jjmmaaaa(row.date)}</td>
                         <td className="px-3 py-2 border border-black/8 font-medium whitespace-nowrap">{row.matiere}</td>
-                        <td className="px-3 py-2 border border-black/8 text-xs text-gray-800 whitespace-nowrap">
-                          {row.preparation_minutes ? `${row.heure_debut.slice(0,5)} (−${row.preparation_minutes}′)` : "—"}
-                        </td>
                         <td className="px-3 py-2 border border-black/8 text-xs font-medium whitespace-nowrap">{row.heure_debut.slice(0,5)}–{row.heure_fin.slice(0,5)}</td>
                         <td className="px-3 py-2 border border-black/8 whitespace-nowrap">
                           {row.candidat_nom
