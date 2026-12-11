@@ -596,6 +596,11 @@ def export_planning_examinateur(
     planning_id: Optional[int] = None,
     date: Optional[str] = None,
     inclure_sans_candidat: bool = True,
+    matiere: Optional[str] = None,
+    heure: Optional[str] = None,
+    candidat: Optional[str] = None,  # "avec" / "sans" : créneaux avec ou sans candidat
+    recherche_candidat: Optional[str] = None,
+    recherche_examinateur: Optional[str] = None,
     db: Session = Depends(get_db),
 ):
     """
@@ -615,8 +620,39 @@ def export_planning_examinateur(
             jour = _date.fromisoformat(date)
         except ValueError:
             raise HTTPException(status_code=422, detail="Date invalide (format AAAA-MM-JJ)")
+    # Mêmes filtres que la liste des créneaux de la fiche (l'export suit l'affichage)
+    import unicodedata
+
+    def _mots(t: Optional[str]) -> list:
+        t = unicodedata.normalize("NFD", t or "").encode("ascii", "ignore").decode().lower()
+        return t.split()
+
+    mots_cand, mots_exam = _mots(recherche_candidat), _mots(recherche_examinateur)
+    nom_ex = f"{ex.prenom or ''} {ex.nom or ''}"
+
+    def garder(ep) -> bool:
+        if matiere and ep.matiere != matiere:
+            return False
+        if heure and ep.heure_debut[:5] != heure[:5]:
+            return False
+        if candidat == "avec" and not ep.candidat_id:
+            return False
+        if candidat == "sans" and ep.candidat_id:
+            return False
+        if mots_cand:
+            texte = " ".join(_mots(f"{ep.candidat_nom or ''} {ep.candidat_prenom or ''}"))
+            if not all(m in texte for m in mots_cand):
+                return False
+        if mots_exam:
+            texte = " ".join(_mots(f"{nom_ex} {ep.co_examinateur or ''}"))
+            if not all(m in texte for m in mots_exam):
+                return False
+        return True
+
+    if candidat == "sans":
+        inclure_sans_candidat = True
     if format == "xlsx":
-        return exporter_planning_excel(ex, db, jour, inclure_sans_candidat, planning_id)
+        return exporter_planning_excel(ex, db, jour, inclure_sans_candidat, planning_id, garder)
     if format == "pdf":
-        return exporter_planning_pdf(ex, db, jour, inclure_sans_candidat, planning_id)
+        return exporter_planning_pdf(ex, db, jour, inclure_sans_candidat, planning_id, garder)
     raise HTTPException(status_code=422, detail="format doit valoir pdf ou xlsx")

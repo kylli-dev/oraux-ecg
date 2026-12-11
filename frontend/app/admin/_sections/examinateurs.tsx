@@ -1095,25 +1095,44 @@ function IndisponibilitesSection({ examinateurId, onLoad }: { examinateurId: num
 
 // ── Créneaux de l'examinateur ─────────────────────────────────────────────────
 
+// Filtres de la liste des créneaux — tenus par la fiche, car l'export du planning les reprend
+type FiltresCreneaux = {
+  matiere: string;
+  examinateur: string;
+  candidat: string;
+  jour: string;
+  heure: string;
+  occupe: "" | "avec" | "sans"; // "" = tous les créneaux
+};
+const FILTRES_CRENEAUX_VIDES: FiltresCreneaux = { matiere: "", examinateur: "", candidat: "", jour: "", heure: "", occupe: "" };
+
 function CreneauxExaminateur({
   planningId,
   examinateur,
   indisponibilites,
+  filtres,
+  onFiltres,
 }: {
   planningId: number;
   examinateur: Examinateur;
   indisponibilites: Indisponibilite[];
+  filtres: FiltresCreneaux;
+  onFiltres: (f: FiltresCreneaux) => void;
 }) {
   const [epreuves, setEpreuves] = useState<EpreuveFlat[]>([]);
   const [loading, setLoading] = useState(true);
-  // Filtres de recherche
-  const [fExaminateur, setFExaminateur] = useState("");
-  const [fCandidat, setFCandidat] = useState("");
-  const [fHeure, setFHeure] = useState("");
-  const [fJour, setFJour] = useState("");
-  const [fMatiere, setFMatiere] = useState("");
-  // "" = tous les créneaux, "avec" / "sans" candidat
-  const [fOccupe, setFOccupe] = useState<"" | "avec" | "sans">("");
+  const { examinateur: fExaminateur, candidat: fCandidat, heure: fHeure, jour: fJour, matiere: fMatiere, occupe: fOccupe } = filtres;
+  const maj = (champ: Partial<FiltresCreneaux>) => onFiltres({ ...filtres, ...champ });
+  const setFExaminateur = (v: string) => maj({ examinateur: v });
+  const setFCandidat = (v: string) => maj({ candidat: v });
+  const setFHeure = (v: string) => maj({ heure: v });
+  const setFMatiere = (v: string) => maj({ matiere: v });
+  const setFOccupe = (v: "" | "avec" | "sans") => maj({ occupe: v });
+  // Changer de jour : l'heure choisie n'est gardée que si elle existe ce jour-là
+  const setFJour = (v: string) => maj({
+    jour: v,
+    heure: fHeure && epreuves.some((e) => (!v || e.date === v) && e.heure_debut === fHeure) ? fHeure : "",
+  });
 
   useEffect(() => {
     setLoading(true);
@@ -1184,7 +1203,7 @@ function CreneauxExaminateur({
         <div className="flex items-center justify-end gap-2 text-xs text-gray-900">
           <span><span className="font-semibold">{filtrees.length}</span> créneau{filtrees.length > 1 ? "x" : ""}{filtresActifs && <> sur {epreuves.length}</>}</span>
           {filtresActifs && (
-            <button type="button" onClick={() => { setFExaminateur(""); setFCandidat(""); setFHeure(""); setFJour(""); setFMatiere(""); setFOccupe(""); }}
+            <button type="button" onClick={() => onFiltres(FILTRES_CRENEAUX_VIDES)}
               className="font-medium text-[#C62828] hover:underline">
               Réinitialiser
             </button>
@@ -1279,15 +1298,21 @@ function ExaminateurFiche({
   // Export du planning de l'examinateur (mêmes documents que dans son espace)
   const [showExport, setShowExport] = useState(false);
   const [exportPerimetre, setExportPerimetre] = useState<"planning" | "tous">("planning");
-  const [exportDate, setExportDate] = useState("");
-  const [exportVides, setExportVides] = useState(true);
+  // Filtres de la liste des créneaux : l'export les reprend tels qu'affichés
+  const [filtresCreneaux, setFiltresCreneaux] = useState<FiltresCreneaux>(FILTRES_CRENEAUX_VIDES);
   const [exportEnCours, setExportEnCours] = useState<"pdf" | "xlsx" | null>(null);
   const exporterPlanning = async (format: "pdf" | "xlsx") => {
     setExportEnCours(format);
     try {
-      const params = new URLSearchParams({ format, inclure_sans_candidat: String(exportVides) });
+      const f = filtresCreneaux;
+      const params = new URLSearchParams({ format, inclure_sans_candidat: String(f.occupe !== "avec") });
       if (exportPerimetre === "planning") params.set("planning_id", String(planningId));
-      if (exportDate) params.set("date", exportDate);
+      if (f.jour) params.set("date", f.jour);
+      if (f.matiere) params.set("matiere", f.matiere);
+      if (f.heure) params.set("heure", f.heure);
+      if (f.occupe) params.set("candidat", f.occupe);
+      if (f.candidat.trim()) params.set("recherche_candidat", f.candidat.trim());
+      if (f.examinateur.trim()) params.set("recherche_examinateur", f.examinateur.trim());
       const res = await fetch(`/api/backend/examinateurs/${ex.id}/planning-export?${params}`);
       if (!res.ok) {
         const d = await res.json().catch(() => ({}));
@@ -1494,7 +1519,13 @@ function ExaminateurFiche({
         {/* Créneaux */}
         <div>
           <p className="text-xs font-semibold text-gray-700 uppercase tracking-widest mb-3">Créneaux</p>
-          <CreneauxExaminateur planningId={planningId} examinateur={ex} indisponibilites={indisponibilites} />
+          <CreneauxExaminateur
+            planningId={planningId}
+            examinateur={ex}
+            indisponibilites={indisponibilites}
+            filtres={filtresCreneaux}
+            onFiltres={setFiltresCreneaux}
+          />
         </div>
       </div>
 
@@ -1511,16 +1542,24 @@ function ExaminateurFiche({
               <option value="tous">Tous les plannings</option>
             </Select>
           </Field>
-          <Field label="Journée (facultatif)">
-            <Input type="date" value={exportDate} onChange={(e) => setExportDate(e.target.value)} />
-          </Field>
-          <label className="flex items-center gap-2 text-sm text-gray-900 cursor-pointer">
-            <input type="checkbox" checked={exportVides} onChange={(e) => setExportVides(e.target.checked)} />
-            Inclure les créneaux sans candidat
-          </label>
-          <p className="text-xs text-gray-700">
-            L&apos;espace examinateur, lui, n&apos;affiche que les épreuves qui ont un candidat.
-          </p>
+          <div className="rounded-lg border border-black/10 bg-black/[0.02] px-3 py-2.5 text-sm text-gray-900">
+            <p className="font-medium mb-1">Filtres de la liste des créneaux appliqués :</p>
+            {(() => {
+              const f = filtresCreneaux;
+              const actifs = [
+                f.matiere && `matière ${f.matiere}`,
+                f.examinateur.trim() && `examinateur « ${f.examinateur.trim()} »`,
+                f.candidat.trim() && `candidat « ${f.candidat.trim()} »`,
+                f.jour && `journée du ${formatDate(f.jour)}`,
+                f.heure && `passage à ${f.heure}`,
+                f.occupe === "avec" ? "créneaux avec candidat" : f.occupe === "sans" ? "créneaux sans candidat" : "",
+              ].filter(Boolean);
+              return actifs.length
+                ? <p>{actifs.join(" · ")}</p>
+                : <p>Aucun : tous les créneaux de l&apos;examinateur, avec et sans candidat.</p>;
+            })()}
+            <p className="text-xs text-gray-700 mt-1.5">Modifiez les filtres sous « Créneaux » pour changer le contenu de l&apos;export.</p>
+          </div>
           <div className="flex gap-2 justify-end">
             {(["pdf", "xlsx"] as const).map((f) => (
               <Btn

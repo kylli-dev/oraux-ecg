@@ -389,6 +389,7 @@ def _planning_examinateur(
     date: Optional[Date],
     inclure_sans_candidat: bool = False,
     planning_id: Optional[int] = None,
+    garder=None,
 ) -> list:
     """
     Lignes du planning de l'examinateur (communes aux exports Excel et PDF), triées par
@@ -397,6 +398,9 @@ def _planning_examinateur(
     lignes = []
     for ep in _epreuves_examinateur(ex, db, inclure_sans_candidat, planning_id):
         if date and ep.date != date:
+            continue
+        # Filtres supplémentaires (export admin : ceux de la liste des créneaux de la fiche)
+        if garder is not None and not garder(ep):
             continue
         heure_prep = ""
         if ep.preparation_minutes:
@@ -436,6 +440,7 @@ def exporter_planning_excel(
     date: Optional[Date] = None,
     inclure_sans_candidat: bool = False,
     planning_id: Optional[int] = None,
+    garder=None,
 ):
     """Construit l'export Excel (utilisé par l'espace examinateur et par l'admin)."""
     import io as _io
@@ -443,7 +448,7 @@ def exporter_planning_excel(
     from openpyxl.styles import Font, PatternFill, Alignment
     from fastapi.responses import Response as _Response
 
-    lignes = _planning_examinateur(ex, db, date, inclure_sans_candidat, planning_id)
+    lignes = _planning_examinateur(ex, db, date, inclure_sans_candidat, planning_id, garder)
 
     wb = openpyxl.Workbook()
     ws = wb.active
@@ -509,6 +514,7 @@ def exporter_planning_pdf(
     date: Optional[Date] = None,
     inclure_sans_candidat: bool = False,
     planning_id: Optional[int] = None,
+    garder=None,
 ):
     """Construit l'export PDF (utilisé par l'espace examinateur et par l'admin)."""
     import io as _io
@@ -522,7 +528,7 @@ def exporter_planning_pdf(
 
     from xml.sax.saxutils import escape as _xml_escape
 
-    lignes = _planning_examinateur(ex, db, date, inclure_sans_candidat, planning_id)
+    lignes = _planning_examinateur(ex, db, date, inclure_sans_candidat, planning_id, garder)
     rouge = colors.HexColor("#C62828")
 
     titre_st = ParagraphStyle("titre", fontName="Helvetica-Bold", fontSize=16, leading=20, textColor=colors.black, spaceAfter=4)
