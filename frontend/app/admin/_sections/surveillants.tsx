@@ -16,6 +16,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { CredentialsModal, IdentifiantsGeneres } from "./identifiants";
+import { AffectationSurveillants } from "./affectationSurveillants";
 import {
   Btn,
   Empty,
@@ -332,7 +333,7 @@ export function SurveillantsSection() {
   const [survRecherche] = useState(() => intentions.surveillant);
   useEffect(() => { if (survRecherche) intentions.surveillant = null; }, [survRecherche]);
   const [search, setSearch] = useFiltre("surveillants:recherche", survRecherche?.nom ?? "", undefined, !!survRecherche);
-  const [view, setView] = useFiltre<"annuaire" | "charge">("surveillants:vue", "annuaire");
+  const [view, setView] = useFiltre<"annuaire" | "affectation" | "charge">("surveillants:vue", "annuaire");
 
   useEffect(() => {
     get<Planning[]>("plannings/").then((ps) => {
@@ -486,11 +487,11 @@ export function SurveillantsSection() {
       {/* Onglets */}
       {selectedPlanningId && (
         <div className="flex rounded-xl border overflow-hidden w-fit text-xs font-medium">
-          {(["annuaire", "charge"] as const).map((v) => (
+          {(["annuaire", "affectation", "charge"] as const).map((v) => (
             <button key={v} onClick={() => setView(v)}
               className={`px-4 py-2 transition ${view === v ? "bg-black text-white" : "bg-white text-gray-800 hover:bg-black/5"}`}
             >
-              {v === "annuaire" ? "Annuaire" : "Charge par surveillant"}
+              {v === "annuaire" ? "Annuaire" : v === "affectation" ? "Affectation" : "Charge par surveillant"}
             </button>
           ))}
         </div>
@@ -610,6 +611,10 @@ export function SurveillantsSection() {
       )}
 
       {/* ── Charge par surveillant ── */}
+      {view === "affectation" && selectedPlanningId && (
+        <AffectationSurveillants planningId={selectedPlanningId} surveillants={surveillants} />
+      )}
+
       {view === "charge" && selectedPlanningId && (
         <ChargeSurveillants planningId={selectedPlanningId} surveillants={surveillants} />
       )}
