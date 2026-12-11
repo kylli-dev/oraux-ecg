@@ -190,6 +190,7 @@ export function NotesSection() {
   const [pubVue, setPubVue] = useFiltre<"tout" | "brouillons" | "attente" | "publiees">("notes:publication", "tout");
   const [pubRecherche, setPubRecherche] = useState("");
   const [pubExaminateur, setPubExaminateur] = useState("");
+  const [pubMatiere, setPubMatiere] = useState("");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -799,7 +800,9 @@ export function NotesSection() {
         const visibles = notesPlanning
           .filter((n) => pubVue === "tout" || categorie(n) === pubVue)
           .filter((n) => !pubExaminateur || (n.examinateurs ?? []).includes(pubExaminateur))
-          .filter((n) => !q || contientMots(`${n.candidat_nom} ${n.candidat_prenom} ${n.matiere} ${(n.examinateurs ?? []).join(" ")}`, q));
+          .filter((n) => !pubMatiere || n.matiere === pubMatiere)
+          .filter((n) => !q || contientMots(`${n.candidat_nom} ${n.candidat_prenom} ${(n.examinateurs ?? []).join(" ")}`, q));
+        const matieresPub = [...new Set(notesPlanning.map((n) => n.matiere))].sort((a, b) => a.localeCompare(b, "fr"));
         const examinateursPub = [...new Set(notesPlanning.flatMap((n) => n.examinateurs ?? []))].sort((a, b) => a.localeCompare(b, "fr"));
         const VUES = [
           { k: "tout", label: "Tout", n: notesPlanning.length },
@@ -860,9 +863,13 @@ export function NotesSection() {
             ))}
           </div>
 
-          {/* Recherche + examinateur */}
-          <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 max-w-2xl">
-            <Input value={pubRecherche} onChange={(e) => setPubRecherche(e.target.value)} placeholder="Rechercher un candidat, une matière, un examinateur…" />
+          {/* Recherche + matière + examinateur, côte à côte */}
+          <div className="grid gap-3 grid-cols-1 sm:grid-cols-3 max-w-4xl">
+            <Input value={pubRecherche} onChange={(e) => setPubRecherche(e.target.value)} placeholder="Rechercher un candidat, un examinateur…" />
+            <Select value={pubMatiere} onChange={(e) => setPubMatiere(e.target.value)} aria-label="Matière">
+              <option value="">Toutes les matières</option>
+              {matieresPub.map((m) => <option key={m} value={m}>{m}</option>)}
+            </Select>
             <Select value={pubExaminateur} onChange={(e) => setPubExaminateur(e.target.value)}>
               <option value="">Tous les examinateurs</option>
               {examinateursPub.map((x) => <option key={x} value={x}>{x}</option>)}
@@ -883,7 +890,7 @@ export function NotesSection() {
 
           {visibles.length === 0 ? (
             <div className="rounded-xl border border-dashed border-gray-300 p-8 text-center text-sm text-gray-900">
-              Aucune note dans cette catégorie{(q || pubExaminateur) ? " pour ces filtres" : ""}.
+              Aucune note dans cette catégorie{(q || pubExaminateur || pubMatiere) ? " pour ces filtres" : ""}.
             </div>
           ) : (
             <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-auto max-h-[calc(100vh-9rem)]">
