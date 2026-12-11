@@ -1604,3 +1604,62 @@ def admin_assigner_epreuve(candidat_id: int, epreuve_id: int, db: Session = Depe
     c.statut = "INSCRIT"
     db.commit()
     return {"epreuve_id": ep.id, "statut": "ATTRIBUEE", "inscription_id": insc.id}
+
+
+# ── Rappel à la demande (sans bouton : appel direct de l'API admin) ─────────────
+
+class RappelManuelIn(BaseModel):
+    email: str
+    # Nombre de jours affiché dans le message ; vide = calculé d'après la date de l'oral
+    jours: Optional[int] = None
+
+
+@router.post("/rappel")
+def envoyer_rappel_manuel(body: RappelManuelIn, db: Session = Depends(get_db)):
+    """
+    Envoie tout de suite l'email RAPPEL (Message-type éditable dans Paramétrages) au
+    candidat inscrit dont l'adresse est `email`, quels que soient l'heure et le jour.
+    Pour tester ou relancer un candidat. Si c'est un rappel J-1 / J-2, il est noté comme
+    envoyé : la tâche automatique ne le renverra pas.
+    """
+    from sqlalchemy import func
+    from zoneinfo import ZoneInfo
+    from app.models.rappel_envoye import RappelEnvoye
+    from app.services.email import preparer_rappel, send_email
+
+    email = body.email.strip().lower()
+    candidats = db.query(Candidat).filter(func.lower(Candidat.email) == email).all()
+    if not candidats:
+        raise HTTPException(status_code=404, detail="Aucun candidat avec cette adresse")
+    insc = (
+        db.query(Inscription)
+        .filter(Inscription.candidat_id.in_([c.id for c in candidats]), Inscription.statut == "ACTIVE")
+        .order_by(Inscription.id.desc())
+        .first()
+    )
+    if not insc:
+        raise HTTPException(status_code=409, detail="Ce candidat n'a pas d'inscription en cours")
+    eps = epreuves_valides(insc)
+    dates = [dj.date for dj in (db.get(DemiJournee, e.demi_journee_id) for e in eps) if dj]
+    if not dates:
+        raise HTTPException(status_code=409, detail="Inscription sans épreuve")
+    aujourdhui = datetime.now(tz=ZoneInfo("Europe/Paris")).date()
+    jours = body.jours if body.jours is not None else (min(dates) - aujourdhui).days
+    candidat = db.get(Candidat, insc.candidat_id)
+    message = preparer_rappel(db, candidat, eps, jours)
+    if message is None:
+        raise HTTPException(status_code=409, detail="Rappel impossible à préparer (adresse manquante ?)")
+    ok = send_email(*message)
+    if ok and jours in (1, 2):
+        trace = db.query(RappelEnvoye).filter_by(inscription_id=insc.id, jours=jours).first()
+        if trace:
+            trace.envoye = True
+        else:
+            db.add(RappelEnvoye(
+                inscription_id=insc.id, jours=jours,
+                traite_le=datetime.now(timezone.utc).replace(tzinfo=None), envoye=True,
+            ))
+        db.commit()
+    if not ok:
+        raise HTTPException(status_code=502, detail="L'envoi a échoué (voir les logs du serveur : Brevo)")
+    return {"envoye": True, "destinataire": message[0], "sujet": message[1], "jours": jours, "date_oral": str(min(dates))}
