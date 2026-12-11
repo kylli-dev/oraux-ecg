@@ -7,8 +7,9 @@ Render reste éveillé grâce au ping de /health toutes les 5 minutes ; s'il red
 midi, les rappels du jour partent au passage suivant (jusqu'à minuit).
 
 Chaque rappel est enregistré (RappelEnvoye) AVANT l'envoi : jamais deux fois le même, même
-si plusieurs processus tournent. Pas de rappel pour une inscription faite après l'heure du
-rappel : le candidat vient de recevoir sa convocation.
+si plusieurs processus tournent. Inscription faite après l'heure du rappel : pas de rappel
+si le planning envoie les convocations (le candidat vient de recevoir la sienne) ; sinon le
+rappel part au passage suivant — c'est alors le seul email qui lui rappelle son oral.
 
 Variable d'environnement RAPPELS_AUTO=0 : boucle désactivée (rappels non envoyés).
 """
@@ -28,6 +29,7 @@ from app.models.candidat import Candidat
 from app.models.demi_journee import DemiJournee
 from app.models.epreuve import Epreuve
 from app.models.inscription import Inscription, InscriptionEpreuve
+from app.models.planning import Planning
 from app.models.rappel_envoye import RappelEnvoye
 
 _PARIS = ZoneInfo("Europe/Paris")
@@ -41,6 +43,13 @@ def _utc_naif(dt: datetime) -> datetime:
     if dt.tzinfo is None:
         return dt
     return dt.astimezone(timezone.utc).replace(tzinfo=None)
+
+
+def _convocation_envoyee(db: Session, insc: Inscription) -> bool:
+    """Le candidat a-t-il reçu une convocation à l'inscription (option du planning) ?"""
+    candidat = db.get(Candidat, insc.candidat_id)
+    planning = db.get(Planning, candidat.planning_id) if candidat else None
+    return bool(planning and planning.envoyer_convocations)
 
 
 def rappels_dus(db: Session, maintenant: datetime | None = None) -> list[tuple[Inscription, int]]:
@@ -65,7 +74,9 @@ def rappels_dus(db: Session, maintenant: datetime | None = None) -> list[tuple[I
             .all()
         )
         for insc in inscriptions:
-            if insc.id in deja or _utc_naif(insc.created_at) >= seuil:
+            if insc.id in deja:
+                continue
+            if _utc_naif(insc.created_at) >= seuil and _convocation_envoyee(db, insc):
                 continue
             dus.append((insc, jours))
     return dus
