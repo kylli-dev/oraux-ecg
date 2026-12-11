@@ -11,12 +11,10 @@ import {
   Shield,
   Key,
   Upload,
-  Download,
-  FileText,
-  Loader2,
 } from "lucide-react";
 import { CredentialsModal, IdentifiantsGeneres } from "./identifiants";
 import { AffectationSurveillants } from "./affectationSurveillants";
+import { BoutonsExport, jjmmaaaa } from "./exportTableau";
 import {
   Btn,
   Empty,
@@ -48,85 +46,6 @@ type Surveillant = {
   code_acces: string;
   actif_planning?: boolean | null; // null = non associé, true/false = actif/inactif pour ce planning
 };
-
-// Export CSV (séparateur « ; » + BOM : s'ouvre directement dans Excel en français).
-// Les exports de cette page reprennent exactement ce qui est affiché (filtres compris).
-function telechargerCsv(nomFichier: string, entetes: string[], lignes: (string | number | null | undefined)[][]) {
-  const cell = (v: string | number | null | undefined) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-  const contenu = [entetes.map(cell).join(";"), ...lignes.map((l) => l.map(cell).join(";"))].join("\r\n");
-  const blob = new Blob(["\ufeff" + contenu], { type: "text/csv;charset=utf-8" });
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = nomFichier;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-}
-const jjmmaaaa = (d: string) => d.split("-").reverse().join("/");
-
-// Données d'un export : les mêmes lignes servent au CSV et au PDF
-type DonneesExport = {
-  nom: string; // nom de fichier, sans extension
-  titre: string;
-  sousTitre?: string;
-  entetes: string[];
-  lignes: (string | number | null | undefined)[][];
-};
-
-// PDF généré par le serveur à partir des lignes affichées (tableau paysage, en-tête rouge)
-async function telechargerPdf(d: DonneesExport) {
-  const res = await fetch("/api/backend/surveillants/export-pdf", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      titre: d.titre,
-      sous_titre: d.sousTitre ?? null,
-      entetes: d.entetes,
-      lignes: d.lignes.map((l) => l.map((v) => String(v ?? ""))),
-      nom_fichier: d.nom,
-    }),
-  });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.detail ?? "Erreur lors de la génération du PDF");
-  }
-  const blob = await res.blob();
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = `${d.nom}.pdf`;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-}
-
-// Deux boutons : Excel (CSV) et PDF, sur les mêmes données
-function BoutonsExport({ disabled, donnees, small }: { disabled?: boolean; donnees: () => DonneesExport; small?: boolean }) {
-  const toast = useToast();
-  const [pdfEnCours, setPdfEnCours] = useState(false);
-  return (
-    <>
-      <Btn
-        label="Excel"
-        icon={Download}
-        small={small}
-        variant="ghost"
-        disabled={disabled}
-        onClick={() => { const d = donnees(); telechargerCsv(`${d.nom}.csv`, d.entetes, d.lignes); }}
-      />
-      <Btn
-        label={pdfEnCours ? "PDF…" : "PDF"}
-        icon={pdfEnCours ? Loader2 : FileText}
-        small={small}
-        variant="ghost"
-        disabled={disabled || pdfEnCours}
-        onClick={async () => {
-          setPdfEnCours(true);
-          try { await telechargerPdf(donnees()); }
-          catch (e) { toast.error(e instanceof Error ? e.message : String(e)); }
-          finally { setPdfEnCours(false); }
-        }}
-      />
-    </>
-  );
-}
 
 // ── Section : Surveillants ────────────────────────────────────────────────────
 
@@ -461,22 +380,6 @@ export function SurveillantsSection() {
           </select>
           {view === "annuaire" && (
             <>
-              <BoutonsExport
-                disabled={filtered.length === 0}
-                donnees={() => {
-                  const nomPlanning = plannings.find((p) => p.id === selectedPlanningId)?.nom;
-                  return {
-                    nom: `surveillants${nomPlanning ? `_${nomPlanning.replace(/\s+/g, "_")}` : ""}`,
-                    titre: "Annuaire des surveillants",
-                    sousTitre: `${nomPlanning ?? "Tous les plannings"} · ${filtered.length} surveillant(s)`,
-                    entetes: ["Nom", "Prénom", "Email", "Statut global", ...(selectedPlanningId ? [`Planning ${nomPlanning ?? ""}`.trim()] : [])],
-                    lignes: filtered.map((s) => [
-                      s.nom, s.prenom, s.email, s.actif ? "Actif" : "Inactif",
-                      ...(selectedPlanningId ? [s.actif_planning == null ? "Non associé" : s.actif_planning ? "Actif" : "Inactif"] : []),
-                    ]),
-                  };
-                }}
-              />
               <Btn label="Importer" icon={Upload} variant="ghost" onClick={() => setShowImport(true)} />
               <Btn label="Nouveau surveillant" icon={Plus} onClick={() => setShowCreate(true)} />
             </>

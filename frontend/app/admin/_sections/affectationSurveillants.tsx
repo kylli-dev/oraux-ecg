@@ -8,6 +8,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Loader2, UserCheck, UserMinus } from "lucide-react";
 import { useConfirm, useToast } from "../Toast";
 import { Btn, Empty, EpreuveFlat, Field, Select, Spinner, get, post, useFiltre } from "./commun";
+import { MenuExport, jjmmaaaa } from "./exportTableau";
 
 type SurveillantLite = {
   id: number;
@@ -250,6 +251,29 @@ export function AffectationSurveillants({ planningId, surveillants }: { planning
           </span>
           <div className="flex flex-wrap items-center gap-2">
             {enCours && <Loader2 className="h-4 w-4 animate-spin text-gray-800" />}
+            <MenuExport
+              disabled={visibles.length === 0}
+              donnees={() => ({
+                nom: `affectation_surveillants${surv ? `_${surv.nom}_${surv.prenom}`.replace(/\s+/g, "_") : ""}`,
+                titre: surv ? `Affectation — ${surv.prenom} ${surv.nom.toUpperCase()}` : "Affectation des surveillants",
+                sousTitre: [
+                  fDateDu || fDateAu
+                    ? `Du ${fDateDu ? jjmmaaaa(fDateDu) : "début"} au ${fDateAu ? jjmmaaaa(fDateAu) : "fin"}`
+                    : "Toutes les journées",
+                  fMatiere, fHeure && `passage à ${fHeure}`, fSalle && (fSalle === "__sans" ? "sans salle" : `salle ${fSalle}`),
+                  fEtat === "sans" ? "sans 1er surveillant" : fEtat === "avec" ? "avec 1er surveillant" : fEtat === "lui" ? "ses créneaux" : "",
+                  fCandidat === "avec" ? "avec candidat" : fCandidat === "sans" ? "sans candidat" : "",
+                  `${visibles.length} créneau(x)`,
+                ].filter(Boolean).join(" · "),
+                entetes: ["Date", "Horaire", "Matière", "Salle", "Salle de préparation", "1er surveillant", "2e surveillant", "Candidat"],
+                lignes: visibles.map((e) => [
+                  jjmmaaaa(e.date), `${e.heure_debut.slice(0, 5)}–${e.heure_fin.slice(0, 5)}`, e.matiere,
+                  e.salle_intitule ?? "", e.salle_preparation_intitule ?? "",
+                  nomComplet(e.surveillant_nom, e.surveillant_prenom), nomComplet(e.surveillant2_nom, e.surveillant2_prenom),
+                  nomComplet(e.candidat_nom, e.candidat_prenom),
+                ]),
+              })}
+            />
             <Btn label={`Affecter en 1er (${cochees.length})`} icon={UserCheck} small
               disabled={!surv || cochees.length === 0 || enCours} onClick={() => affecter("surveillant_id")} />
             <Btn label={`Affecter en 2ᵉ (${cochees.length})`} icon={UserCheck} small variant="ghost"
