@@ -334,7 +334,7 @@ export function PlanningSurveillant({ vue }: { vue: "liste" | "edt" }) {
                 title={"alerte" in r ? "Créneaux terminés : candidat pointé ni présent ni absent" : undefined}
                 className={`rounded-2xl border shadow-sm px-4 py-3 ${"alerte" in r ? "bg-orange-50 border-orange-200" : "bg-white border-black/5"}`}
               >
-                <p className="text-xs font-medium text-gray-800">{r.label}</p>
+                <p className="text-[11px] font-medium uppercase tracking-wide text-gray-700">{r.label}</p>
                 <p className={`text-2xl font-bold tabular-nums ${r.cls}`}>{r.valeur}</p>
               </div>
             ))}
@@ -455,13 +455,13 @@ export function PlanningSurveillant({ vue }: { vue: "liste" | "edt" }) {
             )}
           </div>
         ) : error && epreuves.length === 0 ? null : epreuves.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-gray-300 bg-white p-16 text-center">
+          <div className="rounded-2xl border border-dashed border-gray-300 bg-white p-16 text-center">
             <Clock className="h-10 w-10 mx-auto mb-3" style={{ color: RED }} />
             <p className="text-base font-semibold text-gray-900">Aucune épreuve assignée</p>
             <p className="text-sm text-gray-700 mt-1">Vos créneaux de surveillance apparaîtront ici dès leur affectation.</p>
           </div>
         ) : Object.keys(byDate).length === 0 ? (
-          <div className="rounded-xl border border-dashed border-gray-300 bg-white p-10 text-center">
+          <div className="rounded-2xl border border-dashed border-gray-300 bg-white p-10 text-center">
             <p className="text-sm font-medium text-gray-900">Aucun résultat pour cette sélection</p>
           </div>
         ) : vue === "edt" ? (
@@ -476,7 +476,7 @@ export function PlanningSurveillant({ vue }: { vue: "liste" | "edt" }) {
           <div className="space-y-8">
             {Object.entries(byDate).sort(([a], [b]) => a.localeCompare(b)).map(([date, eps]) => (
               <section key={date}>
-                <h2 className="flex items-center gap-2 titre-espace text-base font-bold text-gray-900 mb-3">
+                <h2 className="flex items-center gap-2 text-sm font-semibold text-gray-900 uppercase tracking-wide mb-3">
                   <CalendarDays className="h-4 w-4" style={{ color: RED }} />
                   <span>{formatDate(date)}</span>
                   <span className="ml-auto text-xs font-medium normal-case tracking-normal text-gray-700">
@@ -489,7 +489,7 @@ export function PlanningSurveillant({ vue }: { vue: "liste" | "edt" }) {
                     <BlocProbleme date={date} salles={sallesDe(eps)} />
                   </div>
                 )}
-                <div className="bg-white rounded-xl border border-black/10 overflow-hidden divide-y divide-gray-100">
+                <div className="bg-white rounded-2xl border border-black/5 shadow-sm overflow-hidden divide-y divide-gray-100">
                   {eps.map((ep, idx) => {
                     const isAbsent = ep.statut === "ABSENT";
                     const binome = (e: Epreuve) => `${e.est_second_surveillant ? 2 : 1}|${e.co_surveillant ?? ""}`;
@@ -530,8 +530,8 @@ export function PlanningSurveillant({ vue }: { vue: "liste" | "edt" }) {
                                   </span>
                                 )}
                                 {!isAbsent && ep.presence_le && (
-                                  <span className="inline-flex items-center gap-1 mt-1 text-sm font-semibold text-green-800">
-                                    <CheckCircle className="h-3.5 w-3.5" aria-hidden /> Présent · arrivé à {heureArrivee(ep)}
+                                  <span className="inline-flex items-center gap-1 mt-1 text-xs font-semibold border rounded-full px-2.5 py-0.5 bg-green-50 border-green-200 text-green-900">
+                                    <CheckCircle className="h-3 w-3" /> Présent · arrivé à {heureArrivee(ep)}
                                   </span>
                                 )}
                               </div>
@@ -544,23 +544,25 @@ export function PlanningSurveillant({ vue }: { vue: "liste" | "edt" }) {
                           </div>
 
                           {/* Matière + salles */}
-                          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                          <div className="flex flex-wrap items-center gap-1.5">
                             <span
-                              className="text-sm font-semibold text-gray-900"
+                              className="text-xs font-semibold px-2.5 py-0.5 rounded-full"
+                              style={{ backgroundColor: RED + "14", color: RED }}
                             >
                               {ep.matiere}
                             </span>
                             {ep.salle_preparation_intitule && (
-                              <span className="inline-flex items-center gap-1 text-sm text-gray-900">
-                                <MapPin className="h-3.5 w-3.5" aria-hidden />
+                              <span className="inline-flex items-center gap-1 rounded-full border border-gray-300 bg-white px-2.5 py-0.5 text-xs font-medium text-gray-900">
+                                <MapPin className="h-3 w-3" />
                                 Prépa {ep.salle_preparation_intitule}
                               </span>
                             )}
                             {ep.salle_intitule && (
                               <span
-                                className="inline-flex items-center gap-1 text-sm font-medium text-gray-900"
+                                className="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold text-gray-900"
+                                style={{ borderColor: RED + "55", backgroundColor: RED + "0D" }}
                               >
-                                <MapPin className="h-3.5 w-3.5" style={{ color: RED }} aria-hidden />
+                                <MapPin className="h-3 w-3" style={{ color: RED }} />
                                 Salle {ep.salle_intitule}
                               </span>
                             )}
@@ -571,7 +573,7 @@ export function PlanningSurveillant({ vue }: { vue: "liste" | "edt" }) {
                             <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-gray-800">
                               {montrerBinome && (
                                 <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1">
-                                  <span className="font-semibold text-gray-900 whitespace-nowrap">
+                                  <span className="rounded-full border border-gray-300 bg-gray-50 px-2 py-0.5 text-xs font-semibold text-gray-900 whitespace-nowrap">
                                     {ep.est_second_surveillant ? "2ᵉ surveillant" : "1er surveillant"}
                                   </span>
                                   {ep.co_surveillant && <span>avec <span className="font-semibold text-gray-900">{ep.co_surveillant}</span></span>}

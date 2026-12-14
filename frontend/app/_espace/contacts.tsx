@@ -5,6 +5,8 @@
 // Les numéros de téléphone et les adresses e-mail du texte deviennent cliquables.
 
 import { useEffect, useState } from "react";
+import { Phone } from "lucide-react";
+import { RED } from "./ui";
 import { nettoyerHtml } from "./nettoyerHtml";
 
 // 06 12 34 56 78, 06.12.34.56.78, 0612345678, +33 6 12 34 56 78
@@ -63,16 +65,22 @@ export function useContenuContacts(url: string, tokenKey: string): { html: strin
   return etat;
 }
 
-// Section simple (filet + titre), comme les autres sections des espaces : pas de carte ni
-// de pastille d'icône
 export function EncadreContacts({ html, titre, className = "" }: { html: string; titre: string; className?: string }) {
   return (
-    <section className={`border-t border-black/10 pt-5 text-sm text-gray-900 ${className}`}>
-      <h2 className="titre-espace text-lg font-bold text-gray-900 mb-3">{titre}</h2>
+    <div className={`bg-white border border-black/5 shadow-sm rounded-2xl p-5 text-sm text-gray-800 ${className}`}>
+      <p className="font-semibold text-gray-900 mb-3 flex items-center gap-3">
+        <span
+          className="flex-shrink-0 flex items-center justify-center h-8 w-8 rounded-lg"
+          style={{ backgroundColor: RED + "14", color: RED }}
+        >
+          <Phone className="h-4 w-4" />
+        </span>
+        {titre}
+      </p>
       <div
-        className="[&_ul]:list-disc [&_ul]:pl-5 [&_ul]:space-y-1 [&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:space-y-1 [&_a]:underline [&_a]:underline-offset-2 [&_a]:font-semibold [&_a]:text-[#C62828] [&_p+p]:mt-2"
+        className="[&_ul]:list-disc [&_ul]:list-inside [&_ul]:space-y-1 [&_ol]:list-decimal [&_ol]:list-inside [&_ol]:space-y-1 [&_a]:underline [&_a]:font-semibold [&_a]:text-[#C62828] [&_p+p]:mt-2"
         dangerouslySetInnerHTML={{ __html: html }}
       />
-    </section>
+    </div>
   );
 }

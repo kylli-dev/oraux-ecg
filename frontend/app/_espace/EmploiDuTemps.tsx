@@ -195,7 +195,7 @@ export function EmploiDuTemps({
       className={
         pleinEcran
           ? "fixed inset-0 z-[60] bg-white p-4 sm:p-6 overflow-auto"
-          : "bg-white rounded-xl border border-black/10"
+          : "bg-white rounded-2xl border border-black/5 shadow-sm"
       }
     >
       {pleinEcran && (

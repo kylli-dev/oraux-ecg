@@ -4,7 +4,6 @@
 // titres, alertes) : une seule source pour garder la charte cohérente — rouge ENSAE
 // #C62828, fond gris clair, texte foncé (pas de gris clair, voir lisibilité).
 
-import "./espace.css";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
@@ -253,7 +252,7 @@ export function EspaceFooter() {
 export function ServeurIndisponible() {
   return (
     <div className={`flex items-center justify-center ${PAGE_MIN_H} px-4`}>
-      <div className="max-w-sm w-full bg-white rounded-xl border border-black/10 p-6 text-center">
+      <div className="max-w-sm w-full bg-white rounded-2xl border border-black/5 shadow-sm p-6 text-center">
         <AlertTriangle className="h-8 w-8 mx-auto mb-3 text-amber-600" />
         <p className="text-base font-semibold text-gray-900">Le serveur est momentanément indisponible</p>
         <p className="text-sm text-gray-700 mt-1.5">Patientez quelques instants puis réessayez.</p>
@@ -278,47 +277,16 @@ export function PageLoader() {
   );
 }
 
-// Haut de l'accueil d'un espace : date du jour, « Bonjour Prénom », une ligne de détail.
-// Pas d'avatar ni de carte : le contenu de la page vient juste en dessous.
-export function AccueilTitre({ prenom, detail }: { prenom: string; detail?: React.ReactNode }) {
-  const aujourdhui = new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
-  return (
-    <header className="mb-2">
-      <p className="text-sm font-medium text-gray-800 first-letter:uppercase">{aujourdhui}</p>
-      <h1 className="titre-espace mt-1 text-3xl sm:text-4xl font-bold text-gray-900">Bonjour {prenom}</h1>
-      {detail && <p className="mt-2 text-sm text-gray-800 break-words">{detail}</p>}
-    </header>
-  );
-}
-
-// Section d'une page d'espace : un filet et un titre, sans carte autour
-export function Section({ titre, action, children, className = "" }: {
-  titre: string;
-  action?: React.ReactNode;
-  children: React.ReactNode;
-  className?: string;
-}) {
-  return (
-    <section className={`mt-8 border-t border-black/10 pt-5 ${className}`}>
-      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h2 className="titre-espace text-lg font-bold text-gray-900">{titre}</h2>
-        {action}
-      </div>
-      {children}
-    </section>
-  );
-}
-
-// Titre de page : lien retour vers l'accueil, titre, sous-titre et éventuelles actions à
-// droite (exports…). `icon` est gardé pour compatibilité mais n'est plus affiché : un titre
-// bien composé suffit, la pastille d'icône répétait le menu.
+// Titre de page : lien retour vers l'accueil, pastille d'icône, titre, sous-titre et
+// éventuelles actions à droite (exports…)
 export function PageHeader({
+  icon,
   title,
   subtitle,
   retourHref,
   actions,
 }: {
-  icon?: React.ReactNode;
+  icon: React.ReactNode;
   title: string;
   subtitle?: React.ReactNode;
   retourHref: string;
@@ -328,15 +296,21 @@ export function PageHeader({
     <div className="mb-8">
       <Link
         href={retourHref}
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-gray-800 hover:text-black mb-4 transition"
+        className="inline-flex items-center gap-1.5 text-sm font-medium text-gray-700 hover:text-black mb-5 transition"
       >
         <ArrowLeft className="h-4 w-4" />
         Accueil
       </Link>
-      <div className="flex flex-wrap items-end gap-4">
+      <div className="flex flex-wrap items-start gap-4">
+        <div
+          className="h-12 w-12 rounded-2xl flex items-center justify-center shrink-0"
+          style={{ backgroundColor: RED + "14", color: RED }}
+        >
+          {icon}
+        </div>
         <div className="min-w-0 flex-1 basis-48">
-          <h1 className="titre-espace text-3xl font-bold text-gray-900">{title}</h1>
-          {subtitle && <p className="text-sm text-gray-800 mt-1.5 max-w-prose">{subtitle}</p>}
+          <h1 className="text-2xl font-bold text-gray-900">{title}</h1>
+          {subtitle && <p className="text-sm text-gray-700 mt-1">{subtitle}</p>}
         </div>
         {actions && <div className="w-full sm:w-auto flex flex-wrap items-center gap-2">{actions}</div>}
       </div>
@@ -361,10 +335,19 @@ export function AuthCard({
   return (
     <div className={`flex items-center justify-center ${PAGE_MIN_H} px-4 py-10`}>
       <div className="w-full max-w-sm">
-        {/* `icon` n'est plus affiché (pastille d'icône retirée partout) */}
-        <div className="relative overflow-hidden bg-white rounded-xl border border-black/10 p-8">
-          {title && <h1 className="titre-espace text-2xl font-bold text-gray-900">{title}</h1>}
-          {subtitle && <p className="text-sm text-gray-800 mt-1.5 mb-6">{subtitle}</p>}
+        <div className="relative overflow-hidden bg-white rounded-2xl shadow-sm border border-black/5 p-8">
+          {icon && (
+            <div className="flex justify-center mb-5">
+              <div
+                className="h-12 w-12 rounded-2xl flex items-center justify-center"
+                style={{ backgroundColor: RED + "14", color: RED }}
+              >
+                {icon}
+              </div>
+            </div>
+          )}
+          {title && <h1 className="text-xl font-semibold text-gray-900 text-center">{title}</h1>}
+          {subtitle && <p className="text-sm text-gray-700 text-center mt-1.5 mb-6">{subtitle}</p>}
           {children}
         </div>
         {footer && <div className="mt-5 text-center">{footer}</div>}
@@ -373,12 +356,18 @@ export function AuthCard({
   );
 }
 
-// En-tête (titre + texte) à l'intérieur d'une AuthCard ; `icon` n'est plus affiché
-export function AuthEntete({ title, children }: { icon?: React.ReactNode; title: string; children: React.ReactNode }) {
+// En-tête centré (pastille d'icône + titre + texte) à l'intérieur d'une AuthCard
+export function AuthEntete({ icon, title, children }: { icon: React.ReactNode; title: string; children: React.ReactNode }) {
   return (
-    <div className="mb-6">
-      <h1 className="titre-espace text-2xl font-bold text-gray-900">{title}</h1>
-      <p className="text-sm text-gray-800 mt-1.5">{children}</p>
+    <div className="text-center mb-6">
+      <div
+        className="h-12 w-12 rounded-2xl flex items-center justify-center mx-auto mb-5"
+        style={{ backgroundColor: RED + "14", color: RED }}
+      >
+        {icon}
+      </div>
+      <h1 className="text-xl font-semibold text-gray-900">{title}</h1>
+      <p className="text-sm text-gray-700 mt-1.5">{children}</p>
     </div>
   );
 }

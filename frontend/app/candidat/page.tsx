@@ -64,7 +64,7 @@ export default function CandidatLoginPage() {
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="space-y-1.5">
-          <label className="block text-sm font-medium text-gray-900">
+          <label className="block text-xs font-semibold text-gray-800 uppercase tracking-wide">
             Login
           </label>
           <input
@@ -80,7 +80,7 @@ export default function CandidatLoginPage() {
         </div>
 
         <div className="space-y-1.5">
-          <label className="block text-sm font-medium text-gray-900">
+          <label className="block text-xs font-semibold text-gray-800 uppercase tracking-wide">
             Mot de passe
           </label>
           <div className="relative">

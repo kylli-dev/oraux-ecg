@@ -160,9 +160,9 @@ export default function SurveillantAujourdhuiPage() {
   );
 
   const carte = (e: Epreuve, etiquette: string, couleur: string) => (
-    <div key={e.id} className="bg-white rounded-xl border-2 p-5" style={{ borderColor: couleur }}>
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 mb-2">
-        <span className="text-sm font-bold" style={{ color: couleur }}>
+    <div key={e.id} className="bg-white rounded-2xl border-2 shadow-sm p-5" style={{ borderColor: couleur }}>
+      <div className="flex flex-wrap items-center gap-2 mb-2">
+        <span className="text-xs font-bold uppercase tracking-wide px-2.5 py-1 rounded-full text-white" style={{ backgroundColor: couleur }}>
           {etiquette}
         </span>
         <span className="text-sm font-semibold text-gray-900 tabular-nums">
@@ -223,7 +223,7 @@ export default function SurveillantAujourdhuiPage() {
         {erreur && <Alert tone="error">{erreur}</Alert>}
 
         {duJourTous.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-gray-300 bg-white p-12 text-center">
+          <div className="rounded-2xl border border-dashed border-gray-300 bg-white p-12 text-center">
             <Clock className="h-10 w-10 mx-auto mb-3" style={{ color: RED }} />
             <p className="text-base font-semibold text-gray-900">Aucun créneau de surveillance aujourd&apos;hui</p>
             {prochaineDate && (
@@ -260,8 +260,8 @@ export default function SurveillantAujourdhuiPage() {
                 { label: "Absents", valeur: String(absents), cls: absents ? "text-amber-800" : "" },
                 { label: "Passés", valeur: `${passes} / ${avecCandidat.length}` },
               ].map((r) => (
-                <div key={r.label} className="bg-white rounded-xl border border-black/10 px-4 py-3">
-                  <p className="text-xs font-medium text-gray-800">{r.label}</p>
+                <div key={r.label} className="bg-white rounded-2xl border border-black/5 shadow-sm px-4 py-3">
+                  <p className="text-[11px] font-medium uppercase tracking-wide text-gray-700">{r.label}</p>
                   <p className={`text-2xl font-bold tabular-nums text-gray-900 ${r.cls ?? ""}`}>{r.valeur}</p>
                 </div>
               ))}
@@ -276,14 +276,14 @@ export default function SurveillantAujourdhuiPage() {
             {/* ── En ce moment / prochain ── */}
             {maintenantCreneaux.length > 0 && (
               <section className="space-y-3">
-                <h2 className="titre-espace text-lg font-bold text-gray-900">En ce moment</h2>
+                <h2 className="text-sm font-bold uppercase tracking-wide text-gray-900">En ce moment</h2>
                 {maintenantCreneaux.map((e) =>
                   carte(e, phaseDe(e, minutes) === "preparation" ? "En préparation" : "En épreuve", RED))}
               </section>
             )}
             {prochains.length > 0 && (
               <section className="space-y-3">
-                <h2 className="titre-espace text-lg font-bold text-gray-900">
+                <h2 className="text-sm font-bold uppercase tracking-wide text-gray-900">
                   Prochain{prochains.length > 1 ? "s" : ""} · {prochainDebut !== null && prochainDebut - minutes > 0
                     ? `dans ${prochainDebut - minutes >= 60 ? `${Math.floor((prochainDebut - minutes) / 60)} h ${String((prochainDebut - minutes) % 60).padStart(2, "0")}` : `${prochainDebut - minutes} min`}`
                     : "maintenant"}
@@ -300,11 +300,11 @@ export default function SurveillantAujourdhuiPage() {
 
             {/* ── Toute la journée ── */}
             <section>
-              <h2 className="titre-espace text-lg font-bold text-gray-900 mb-3">Toute la journée</h2>
+              <h2 className="text-sm font-bold uppercase tracking-wide text-gray-900 mb-3">Toute la journée</h2>
               {avecCandidat.length === 0 && (
                 <p className="text-sm text-gray-900">Aucun candidat attendu aujourd&apos;hui sur vos créneaux.</p>
               )}
-              <div className="bg-white rounded-xl border border-black/10 divide-y divide-gray-100 overflow-hidden">
+              <div className="bg-white rounded-2xl border border-black/5 shadow-sm divide-y divide-gray-100 overflow-hidden">
                 {/* Seulement les créneaux avec candidat : rien à pointer sur un créneau libre */}
                 {avecCandidat.map((e) => {
                   const phase = phaseDe(e, minutes);
@@ -331,7 +331,7 @@ export default function SurveillantAujourdhuiPage() {
                         </p>
                       </div>
                       {actif && e.candidat_id && (
-                        <span className="text-sm font-semibold" style={{ color: RED }}>
+                        <span className="text-[11px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full text-white" style={{ backgroundColor: RED }}>
                           {phase === "preparation" ? "En préparation" : "En épreuve"}
                         </span>
                       )}

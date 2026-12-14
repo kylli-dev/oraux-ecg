@@ -73,7 +73,7 @@ export default function ExaminateurMotDePasseOubliePage() {
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="space-y-1.5">
-          <label className="block text-sm font-medium text-gray-900">
+          <label className="block text-xs font-semibold text-gray-800 uppercase tracking-wide">
             Adresse email
           </label>
           <input

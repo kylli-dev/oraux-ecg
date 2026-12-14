@@ -9,7 +9,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { CalendarCheck, IdCard, User } from "lucide-react";
 import { API_ESPACE } from "../../_espace/api";
-import { PageLoader, PageHeader, Alert } from "../_ui";
+import { RED, PageLoader, PageHeader, Alert } from "../_ui";
 import { ServeurIndisponible } from "../../_espace/ui";
 
 type Informations = {
@@ -26,8 +26,14 @@ type Ligne = [string, React.ReactNode];
 
 function Rubrique({ icon, titre, lignes }: { icon: React.ReactNode; titre: string; lignes: Ligne[] }) {
   return (
-    <section className="bg-white rounded-xl border border-black/10 overflow-hidden">
+    <section className="bg-white rounded-2xl border border-black/5 shadow-sm overflow-hidden">
       <h2 className="flex items-center gap-3 px-5 py-3.5 border-b border-gray-100 text-sm font-semibold text-gray-900">
+        <span
+          className="flex items-center justify-center h-8 w-8 rounded-lg shrink-0"
+          style={{ backgroundColor: RED + "14", color: RED }}
+        >
+          {icon}
+        </span>
         {titre}
       </h2>
       <dl className="divide-y divide-gray-100">

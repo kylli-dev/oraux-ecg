@@ -100,7 +100,7 @@ export default function ExaminateurChangerMotDePassePage() {
           { label: "Confirmer le nouveau mot de passe", value: confirm, set: setConfirm, auto: "new-password" },
         ].map(({ label, value, set, auto }, i) => (
           <div key={label} className="space-y-1.5">
-            <label className="block text-sm font-medium text-gray-900">{label}</label>
+            <label className="block text-xs font-semibold text-gray-800 uppercase tracking-wide">{label}</label>
             <div className="relative">
               <input
                 type={visible.has(i) ? "text" : "password"}

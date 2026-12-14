@@ -4,7 +4,7 @@ import { API_ESPACE } from "../../_espace/api";
 import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Loader2, CalendarDays, CalendarClock, CheckCircle2, AlertTriangle, MapPin, ListChecks } from "lucide-react";
+import { Loader2, CalendarDays, CalendarClock, CheckCircle2, Clock, AlertTriangle, MapPin, ListChecks } from "lucide-react";
 import { RED, PageLoader, PageHeader, Alert } from "../_ui";
 import { lireMe } from "../../_espace/ui";
 
@@ -80,16 +80,17 @@ function EpreuveRow({ ep }: { ep: EpreuveOut }) {
         </span>
         <div className="ml-auto flex flex-wrap items-center gap-1.5">
           {ep.salle_preparation_intitule && (
-            <span className="inline-flex items-center gap-1 text-sm text-gray-900">
-              <MapPin className="h-3.5 w-3.5" aria-hidden />
+            <span className="inline-flex items-center gap-1 rounded-full border border-gray-300 bg-white px-2.5 py-0.5 text-xs font-medium text-gray-900">
+              <MapPin className="h-3 w-3" />
               Préparation : salle {ep.salle_preparation_intitule}
             </span>
           )}
           {ep.salle_intitule ? (
             <span
-              className="inline-flex items-center gap-1 text-sm font-semibold text-gray-900"
+              className="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold text-gray-900"
+              style={{ borderColor: RED + "55", backgroundColor: RED + "0D" }}
             >
-              <MapPin className="h-3.5 w-3.5" style={{ color: RED }} aria-hidden />
+              <MapPin className="h-3 w-3" style={{ color: RED }} />
               Examen : salle {ep.salle_intitule}
             </span>
           ) : (
@@ -288,17 +289,18 @@ export default function CandidatPlanningPage() {
 
       {/* ── Inscription active ── */}
       {inscription ? (
-        <div className="relative overflow-hidden rounded-xl bg-white border border-black/10 mb-10">
+        <div className="relative overflow-hidden rounded-2xl bg-white border border-black/5 shadow-sm mb-10">
+          <div className="h-1" style={{ backgroundColor: RED }} />
           <div className="p-5 sm:p-6">
             <div className="mb-2">
-              <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-green-800 mb-1">
-                <CheckCircle2 className="h-4 w-4" aria-hidden />
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-green-50 border border-green-200 px-2.5 py-0.5 text-xs font-semibold text-green-800 mb-2">
+                <CheckCircle2 className="h-3.5 w-3.5" />
                 Vous êtes inscrit
               </span>
               <p className="flex flex-wrap items-center gap-2 text-lg font-bold text-gray-900">
                 <span className="first-letter:uppercase">{formatDate(inscription.date)}</span>
                 {jourRelatif(inscription.date) && (
-                  <span className="text-base font-semibold" style={{ color: RED }}>
+                  <span className="rounded-full px-2.5 py-0.5 text-xs font-semibold text-white" style={{ backgroundColor: RED }}>
                     {jourRelatif(inscription.date)}
                   </span>
                 )}
@@ -361,7 +363,7 @@ export default function CandidatPlanningPage() {
       {/* Choix de la journée : une seule date affichée à la fois. Liste déroulante plutôt
           qu'un <input type="date"> : seules les dates ayant des créneaux libres sont proposées. */}
       {availableDates.length > 0 && (
-        <div className="flex flex-wrap items-center gap-3 mb-5 bg-white rounded-xl border border-black/10 px-4 py-3">
+        <div className="flex flex-wrap items-center gap-3 mb-5 bg-white rounded-2xl border border-black/5 shadow-sm px-4 py-3">
           <label htmlFor="filtre-date" className="flex items-center gap-2 text-sm font-semibold text-gray-900">
             <CalendarDays className="h-4 w-4" style={{ color: RED }} />
             Date
@@ -386,7 +388,7 @@ export default function CandidatPlanningPage() {
       {/* Lien vers la liste d'attente, réservée aux candidats non inscrits. Placé avant les
           créneaux pour rester visible quand la liste est longue. */}
       {!inscription && (
-        <div className="flex items-start gap-3 mb-5 bg-white rounded-xl border border-black/10 px-4 py-3">
+        <div className="flex items-start gap-3 mb-5 bg-white rounded-2xl border border-black/5 shadow-sm px-4 py-3">
           <ListChecks className="h-4 w-4 mt-0.5 shrink-0" style={{ color: RED }} />
           <p className="text-sm text-gray-900">
             Vous n&apos;avez pas trouvé de créneau ?{" "}
@@ -402,7 +404,7 @@ export default function CandidatPlanningPage() {
       )}
 
       {tripletsAffiches.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-gray-300 bg-white p-12 text-center">
+        <div className="rounded-2xl border border-dashed border-gray-300 bg-white p-12 text-center">
           <CalendarDays className="h-8 w-8 mx-auto mb-3" style={{ color: RED }} />
           <p className="text-sm font-medium text-gray-900">
             {loading
@@ -416,7 +418,7 @@ export default function CandidatPlanningPage() {
         <div className="space-y-8">
           {parJour.map(({ date, triplets: duJour }) => (
             <section key={date}>
-              <h3 className="flex items-center gap-2 titre-espace text-base font-bold text-gray-900 mb-3">
+              <h3 className="flex items-center gap-2 text-sm font-semibold text-gray-900 uppercase tracking-wide mb-3">
                 <CalendarDays className="h-4 w-4" style={{ color: RED }} />
                 <span className="capitalize">{formatDate(date)}</span>
               </h3>
@@ -432,10 +434,16 @@ export default function CandidatPlanningPage() {
                   return (
                     <div
                       key={tripletKey}
-                      className="rounded-xl border border-black/10 bg-white overflow-hidden transition hover:border-black/25"
+                      className="rounded-2xl border border-black/5 bg-white shadow-sm overflow-hidden transition hover:shadow-md"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 border-b border-gray-100">
                         <div className="flex items-center gap-2.5">
+                          <div
+                            className="h-8 w-8 rounded-lg flex items-center justify-center"
+                            style={{ backgroundColor: RED + "14", color: RED }}
+                          >
+                            <Clock className="h-4 w-4" />
+                          </div>
                           <span className="text-base font-bold text-gray-900 tabular-nums">
                             {firstHeure} – {lastHeure}
                           </span>
