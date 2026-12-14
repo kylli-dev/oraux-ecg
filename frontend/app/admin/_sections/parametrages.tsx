@@ -348,28 +348,125 @@ function ReferentielSection({
   // Matières : fusion d'un doublon (« Math » → « Maths ») — renomme partout puis supprime
   const [fusion, setFusion] = useState<{ item: ReferentielItem; versId: number | "" } | null>(null);
   const [fusionEnCours, setFusionEnCours] = useState(false);
-  const handleFusion = async () => {
-    if (!fusion || fusion.versId === "") return;
-    const cible = items.find((i) => i.id === fusion.versId);
-    if (!cible) return;
+  // Confirme puis fusionne `source` dans `cible` ; vrai si la fusion a eu lieu
+  const fusionner = async (source: ReferentielItem, cible: ReferentielItem, intro = "") => {
     if (!await confirm(
-      `Fusionner « ${fusion.item.intitule} » dans « ${cible.intitule} » ? Ses épreuves, notes, journées types, fiches examinateurs et salles par défaut passeront sur « ${cible.intitule} », puis « ${fusion.item.intitule} » sera supprimée.`,
+      `${intro}Fusionner « ${source.intitule} » dans « ${cible.intitule} » ? Ses épreuves, notes, journées types, fiches examinateurs et salles par défaut passeront sur « ${cible.intitule} », puis « ${source.intitule} » sera supprimée.`,
       { confirmLabel: "Fusionner", danger: true },
-    )) return;
+    )) return false;
     setFusionEnCours(true);
     try {
       const res = await post<{ fusionnee: string; dans: string; renommes: string }>(
-        `parametrages/matieres/${fusion.item.id}/fusionner`, { vers_id: cible.id },
+        `parametrages/matieres/${source.id}/fusionner`, { vers_id: cible.id },
       );
       toast.success(`« ${res.fusionnee} » fusionnée dans « ${res.dans} » (${res.renommes})`);
-      setFusion(null);
       load();
+      return true;
     } catch (e: any) {
       toast.error(e.message);
+      return false;
     } finally {
       setFusionEnCours(false);
     }
   };
+  const handleFusion = async () => {
+    if (!fusion || fusion.versId === "") return;
+    const cible = items.find((i) => i.id === fusion.versId);
+    if (cible && await fusionner(fusion.item, cible)) setFusion(null);
+  };
+
+  // Matières : renommage (recopié partout côté serveur). Si le nouveau nom est celui d'une
+  // autre matière, à la casse, aux accents ou au « s » final près (« Math » → « Maths »),
+  // c'est un doublon : on propose de fusionner dans celle-ci.
+  const [renommage, setRenommage] = useState<{ item: ReferentielItem; valeur: string } | null>(null);
+  const [renommageEnCours, setRenommageEnCours] = useState(false);
+  const cleMatiere = (s: string) => {
+    const c = s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, "");
+    return c.length > 3 && c.endsWith("s") ? c.slice(0, -1) : c;
+  };
+  const handleRenommage = async () => {
+    if (!renommage) return;
+    const { item } = renommage;
+    const valeur = renommage.valeur.split(/\s+/).filter(Boolean).join(" ");
+    if (!valeur || valeur === item.intitule) { setRenommage(null); return; }
+    const doublon = items.find((i) => i.id !== item.id && cleMatiere(i.intitule) === cleMatiere(valeur));
+    if (doublon) {
+      if (await fusionner(item, doublon, `« ${doublon.intitule} » existe déjà. `)) setRenommage(null);
+      return;
+    }
+    setRenommageEnCours(true);
+    try {
+      const updated = await patch<ReferentielItem>(`parametrages/matieres/${item.id}`, { intitule: valeur });
+      setItems((prev) => prev.map((i) => (i.id === updated.id ? updated : i)));
+      toast.success(`« ${item.intitule} » renommée en « ${updated.intitule} » partout`);
+      setRenommage(null);
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setRenommageEnCours(false);
+    }
+  };
+
+  // Ligne de fusion ou de renommage en cours (matières actives et inactives)
+  const ligneEdition = (item: ReferentielItem) => {
+    if (fusion?.item.id === item.id) return (
+      <div key={item.id} className="flex flex-wrap items-center gap-2 px-5 py-3 bg-amber-50/60">
+        <span className="text-sm text-gray-900">
+          Fusionner <strong>{item.intitule}</strong> dans
+        </span>
+        <select
+          aria-label={`Matière qui remplace ${item.intitule}`}
+          value={fusion.versId}
+          onChange={(e) => setFusion({ item, versId: e.target.value ? Number(e.target.value) : "" })}
+          className="rounded-lg border border-black/15 bg-white px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-black/10"
+        >
+          <option value="">— Choisir —</option>
+          {items.filter((i) => i.id !== item.id).map((i) => (
+            <option key={i.id} value={i.id}>{i.intitule}{i.active ? "" : " (inactive)"}</option>
+          ))}
+        </select>
+        <Btn label={fusionEnCours ? "…" : "Fusionner"} small onClick={handleFusion} disabled={fusionEnCours || fusion.versId === ""} />
+        <Btn label="Annuler" small variant="ghost" onClick={() => setFusion(null)} disabled={fusionEnCours} />
+      </div>
+    );
+    if (renommage?.item.id === item.id) return (
+      <div key={item.id} className="flex flex-wrap items-center gap-2 px-5 py-3 bg-gray-50">
+        <input
+          aria-label={`Nouveau nom de ${item.intitule}`}
+          autoFocus
+          value={renommage.valeur}
+          onChange={(e) => setRenommage({ item, valeur: e.target.value })}
+          onKeyDown={(e) => { if (e.key === "Enter") handleRenommage(); if (e.key === "Escape") setRenommage(null); }}
+          className="flex-1 min-w-40 rounded-lg border border-black/15 bg-white px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-black/10"
+        />
+        <Btn label={renommageEnCours || fusionEnCours ? "…" : "Renommer"} small onClick={handleRenommage} disabled={renommageEnCours || fusionEnCours || !renommage.valeur.trim()} />
+        <Btn label="Annuler" small variant="ghost" onClick={() => setRenommage(null)} disabled={renommageEnCours || fusionEnCours} />
+      </div>
+    );
+    return null;
+  };
+
+  // Boutons Renommer / Fusionner d'une matière
+  const boutonsMatiere = (item: ReferentielItem) => entite === "matieres" && (
+    <>
+      <button
+        onClick={() => { setFusion(null); setRenommage({ item, valeur: item.intitule }); }}
+        title="Changer le nom de la matière partout (épreuves, notes, journées types…)"
+        className="text-xs text-gray-800 hover:text-black transition px-2 py-1 rounded border border-black/10 hover:border-black/30"
+      >
+        Renommer
+      </button>
+      {items.length > 1 && (
+        <button
+          onClick={() => { setRenommage(null); setFusion({ item, versId: "" }); }}
+          title="Doublon (ex. « Math » / « Maths ») : tout passer sur une autre matière, puis supprimer celle-ci"
+          className="text-xs text-gray-800 hover:text-black transition px-2 py-1 rounded border border-black/10 hover:border-black/30"
+        >
+          Fusionner…
+        </button>
+      )}
+    </>
+  );
 
   const actives = items.filter((i) => i.active);
   const inactives = items.filter((i) => !i.active);
@@ -418,26 +515,7 @@ function ReferentielSection({
           </div>
         ) : (
           <div className="divide-y divide-black/5">
-            {actives.map((item) => fusion?.item.id === item.id ? (
-              <div key={item.id} className="flex flex-wrap items-center gap-2 px-5 py-3 bg-amber-50/60">
-                <span className="text-sm text-gray-900">
-                  Fusionner <strong>{item.intitule}</strong> dans
-                </span>
-                <select
-                  aria-label={`Matière qui remplace ${item.intitule}`}
-                  value={fusion.versId}
-                  onChange={(e) => setFusion({ item, versId: e.target.value ? Number(e.target.value) : "" })}
-                  className="rounded-lg border border-black/15 bg-white px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-black/10"
-                >
-                  <option value="">— Choisir —</option>
-                  {items.filter((i) => i.id !== item.id).map((i) => (
-                    <option key={i.id} value={i.id}>{i.intitule}{i.active ? "" : " (inactive)"}</option>
-                  ))}
-                </select>
-                <Btn label={fusionEnCours ? "…" : "Fusionner"} small onClick={handleFusion} disabled={fusionEnCours || fusion.versId === ""} />
-                <Btn label="Annuler" small variant="ghost" onClick={() => setFusion(null)} disabled={fusionEnCours} />
-              </div>
-            ) : (
+            {actives.map((item) => ligneEdition(item) ?? (
               <div key={item.id} className="flex items-center gap-3 px-5 py-3">
                 <span className="flex-1 text-sm font-medium text-gray-900">{item.intitule}</span>
                 {entite === "matieres" && (
@@ -463,15 +541,7 @@ function ReferentielSection({
                 >
                   Désactiver
                 </button>
-                {entite === "matieres" && items.length > 1 && (
-                  <button
-                    onClick={() => setFusion({ item, versId: "" })}
-                    title="Doublon (ex. « Math » / « Maths ») : tout passer sur une autre matière, puis supprimer celle-ci"
-                    className="text-xs text-gray-800 hover:text-black transition px-2 py-1 rounded border border-black/10 hover:border-black/30"
-                  >
-                    Fusionner…
-                  </button>
-                )}
+                {boutonsMatiere(item)}
                 <button
                   onClick={() => handleDelete(item)}
                   aria-label={`Supprimer ${item.intitule}`}
@@ -488,9 +558,9 @@ function ReferentielSection({
                     Inactives ({inactives.length})
                   </span>
                 </div>
-                {inactives.map((item) => (
-                  <div key={item.id} className="flex items-center gap-3 px-5 py-3 opacity-50">
-                    <span className="flex-1 text-sm text-gray-800 line-through">{item.intitule}</span>
+                {inactives.map((item) => ligneEdition(item) ?? (
+                  <div key={item.id} className="flex items-center gap-3 px-5 py-3">
+                    <span className="flex-1 text-sm text-gray-700 line-through">{item.intitule}</span>
                     <span className="text-[11px] px-2 py-0.5 rounded-full bg-gray-100 text-gray-700 border border-black/10 font-medium">
                       Inactif
                     </span>
@@ -500,6 +570,7 @@ function ReferentielSection({
                     >
                       Activer
                     </button>
+                    {boutonsMatiere(item)}
                     <button
                       onClick={() => handleDelete(item)}
                       className="text-gray-700 hover:text-red-500 transition"

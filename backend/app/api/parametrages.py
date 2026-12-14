@@ -285,6 +285,9 @@ class MatiereCreate(BaseModel):
 class MatiereUpdate(BaseModel):
     active: Optional[bool] = None
     planche_requise: Optional[bool] = None
+    # Nouveau nom : recopié partout où l'ancien apparaît. Refusé (409) si une autre matière
+    # porte déjà ce nom ou un nom équivalent (« Math » → « Maths ») : il faut alors fusionner.
+    intitule: Optional[str] = None
 
 
 class MatiereOut(BaseModel):
@@ -427,6 +430,20 @@ def update_matiere(matiere_id: int, body: MatiereUpdate, db: Session = Depends(g
     if body.planche_requise is not None:
         m.planche_requise = body.planche_requise
         oublier_cache_matieres(db)
+    if body.intitule is not None:
+        nouveau = " ".join(body.intitule.split())
+        if not nouveau:
+            raise HTTPException(status_code=422, detail="Intitulé requis.")
+        if nouveau != m.intitule:
+            cle = _cle_matiere(nouveau)
+            autre = next((x for x in db.query(Matiere).all() if x.id != m.id and _cle_matiere(x.intitule) == cle), None)
+            if autre:
+                raise HTTPException(status_code=409, detail=(
+                    f"La matière « {autre.intitule} » existe déjà : fusionnez « {m.intitule} » dans « {autre.intitule} »."
+                ))
+            _renommer_references(db, m.intitule, nouveau)
+            m.intitule = nouveau
+            oublier_cache_matieres(db)
     db.commit()
     db.refresh(m)
     return m
@@ -488,13 +505,7 @@ def fusionner_matiere(matiere_id: int, body: FusionMatiereIn, db: Session = Depe
     """Renomme partout la matière `matiere_id` en `vers_id` (épreuves, notes, blocs de
     journée type, fiches examinateurs, salles par défaut, planches), puis la supprime.
     Pour un doublon comme « Math » / « Maths »."""
-    from app.models.epreuve import Epreuve
-    from app.models.note import Note
-    from app.models.journee_type_bloc import JourneeTypeBloc
-    from app.models.examinateur import Examinateur
-    from app.models.planning_salle_defaut import PlanningMatiereSalleDefaut
     from app.models.planche import Planche
-    from app.models.planche_historique import PlancheHistorique
 
     source, cible = db.get(Matiere, matiere_id), db.get(Matiere, body.vers_id)
     if not source or not cible:
@@ -503,6 +514,24 @@ def fusionner_matiere(matiere_id: int, body: FusionMatiereIn, db: Session = Depe
         raise HTTPException(status_code=422, detail="Choisissez une autre matière que celle à fusionner.")
     ancien, nouveau = source.intitule, cible.intitule
     usages = _usages_matiere(db, ancien)
+    _renommer_references(db, ancien, nouveau)
+    db.query(Planche).filter(Planche.matiere_id == source.id).update({Planche.matiere_id: cible.id}, synchronize_session=False)
+    db.delete(source)
+    oublier_cache_matieres(db)
+    db.commit()
+    return {"fusionnee": ancien, "dans": nouveau, "renommes": _decrire_usages(usages) or "aucune référence"}
+
+
+def _renommer_references(db: Session, ancien: str, nouveau: str) -> None:
+    """Remplace le nom `ancien` par `nouveau` partout où il est recopié en texte (épreuves,
+    notes, historique des planches, blocs de journée type, fiches examinateurs, salles par
+    défaut). Sert à la fusion et au renommage. Ne commite pas."""
+    from app.models.epreuve import Epreuve
+    from app.models.note import Note
+    from app.models.journee_type_bloc import JourneeTypeBloc
+    from app.models.examinateur import Examinateur
+    from app.models.planning_salle_defaut import PlanningMatiereSalleDefaut
+    from app.models.planche_historique import PlancheHistorique
 
     def remplacer(liste):
         # « Math » → « Maths » sans doublon si les deux y étaient déjà (la première entrée
@@ -520,7 +549,6 @@ def fusionner_matiere(matiere_id: int, body: FusionMatiereIn, db: Session = Depe
     db.query(Note).filter(Note.matiere == ancien).update({Note.matiere: nouveau}, synchronize_session=False)
     db.query(PlancheHistorique).filter(PlancheHistorique.matiere == ancien).update(
         {PlancheHistorique.matiere: nouveau}, synchronize_session=False)
-    db.query(Planche).filter(Planche.matiere_id == source.id).update({Planche.matiere_id: cible.id}, synchronize_session=False)
     for b in db.query(JourneeTypeBloc).all():
         if _cite(b.matieres, ancien):
             b.matieres = remplacer(b.matieres)
@@ -534,10 +562,6 @@ def fusionner_matiere(matiere_id: int, body: FusionMatiereIn, db: Session = Depe
             db.delete(d)
         else:
             d.matiere = nouveau
-    db.delete(source)
-    oublier_cache_matieres(db)
-    db.commit()
-    return {"fusionnee": ancien, "dans": nouveau, "renommes": _decrire_usages(usages) or "aucune référence"}
 
 
 # ── Salles ──────────────────────────────────────────────────────────────────────
