@@ -387,11 +387,29 @@ def list_matieres(db: Session = Depends(get_db)):
     return db.query(Matiere).order_by(Matiere.intitule).all()
 
 
+def _cle_matiere(intitule: str) -> str:
+    """« Maths », « math », « Mathś » → « math » : minuscules, sans accents, sans espaces
+    ni « s » final. Deux matières de même clé sont la même matière (cf. « Math » créée à
+    côté de « Maths » : épreuves séparées, sans salle ni surveillant par défaut)."""
+    import unicodedata
+    sans_accents = "".join(
+        c for c in unicodedata.normalize("NFD", intitule) if unicodedata.category(c) != "Mn"
+    )
+    cle = "".join(sans_accents.lower().split())
+    return cle[:-1] if len(cle) > 3 and cle.endswith("s") else cle
+
+
 @router.post("/matieres/", response_model=MatiereOut, status_code=201)
 def create_matiere(body: MatiereCreate, db: Session = Depends(get_db)):
-    existing = db.query(Matiere).filter_by(intitule=body.intitule).first()
-    if existing:
-        raise HTTPException(status_code=409, detail="Cette matière existe déjà.")
+    body.intitule = " ".join(body.intitule.split())
+    if not body.intitule:
+        raise HTTPException(status_code=422, detail="Intitulé requis.")
+    cle = _cle_matiere(body.intitule)
+    proche = next((x for x in db.query(Matiere).all() if _cle_matiere(x.intitule) == cle), None)
+    if proche:
+        detail = ("Cette matière existe déjà." if proche.intitule == body.intitule
+                  else f"La matière « {proche.intitule} » existe déjà : utilisez-la plutôt que d'en créer une seconde.")
+        raise HTTPException(status_code=409, detail=detail)
     m = Matiere(**body.model_dump())
     db.add(m)
     db.commit()

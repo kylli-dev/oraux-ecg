@@ -906,6 +906,38 @@ export function SallesSection() {
                 </table>
                 </div>
               )}
+              {(() => {
+                // Un même surveillant par défaut sur plusieurs matières se retrouve sur des
+                // épreuves simultanées (les matières d'un triplet tournent aux mêmes heures)
+                const parSurveillant = new Map<number, string[]>();
+                for (const d of defaults) {
+                  if (!matieres.includes(d.matiere)) continue;
+                  for (const id of new Set([d.surveillant_id, d.surveillant2_id])) {
+                    if (id != null) parSurveillant.set(id, [...(parSurveillant.get(id) ?? []), d.matiere]);
+                  }
+                }
+                const multiples = [...parSurveillant].filter(([, ms]) => ms.length > 1);
+                if (multiples.length === 0) return null;
+                return (
+                  <div role="status" className="flex gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                    <AlertTriangle className="h-4 w-4 shrink-0 mt-px" aria-hidden />
+                    <div>
+                      {multiples.map(([id, ms]) => {
+                        const s = surveillants.find((x) => x.id === id);
+                        return (
+                          <p key={id}>
+                            <strong>{s ? `${s.nom} ${s.prenom}` : "Ce surveillant"}</strong> est surveillant par défaut de {ms.length} matières ({ms.join(", ")}).
+                          </p>
+                        );
+                      })}
+                      <p className="mt-0.5">
+                        Les épreuves de ces matières ont lieu en même temps : appliqué tel quel, chaque surveillant se retrouvera sur
+                        plusieurs salles à la fois. À garder seulement pour un surveillant d&apos;étage.
+                      </p>
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
           )}
 

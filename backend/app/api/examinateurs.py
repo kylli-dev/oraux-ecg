@@ -58,6 +58,26 @@ def _identifiants_out(ex: Examinateur, plain_pwd: str, email_sent: bool) -> Exam
     )
 
 
+def _verifier_email_libre(db: Session, email: Optional[str], sauf_id: Optional[int] = None) -> None:
+    """L'e-mail sert d'identifiant de connexion (espace examinateur) : deux examinateurs
+    avec la même adresse, seul le premier trouvé pourrait se connecter."""
+    if not email or not email.strip():
+        return
+    from sqlalchemy import func
+    q = db.query(Examinateur.id, Examinateur.nom, Examinateur.prenom).filter(
+        func.lower(Examinateur.email) == email.strip().lower()
+    )
+    if sauf_id is not None:
+        q = q.filter(Examinateur.id != sauf_id)
+    autre = q.first()
+    if autre:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Cette adresse e-mail est déjà celle de {autre.prenom} {autre.nom}. "
+                   "Chaque examinateur se connecte avec sa propre adresse.",
+        )
+
+
 @router.post("/", response_model=ExaminateurCreatedOut, status_code=201)
 def create_examinateur(body: ExaminateurCreate, db: Session = Depends(get_db)):
     """
@@ -65,6 +85,7 @@ def create_examinateur(body: ExaminateurCreate, db: Session = Depends(get_db)):
     par email (même logique que les surveillants). Le mot de passe est aussi renvoyé en
     clair pour affichage admin.
     """
+    _verifier_email_libre(db, body.email)
     data = body.model_dump()
     matieres = data.pop("matieres")
     ex = Examinateur(**data)
@@ -114,6 +135,8 @@ def update_examinateur(examinateur_id: int, body: ExaminateurUpdate, db: Session
     if not ex:
         raise HTTPException(status_code=404, detail="Examinateur not found")
     data = body.model_dump(exclude_none=True)
+    if "email" in data:
+        _verifier_email_libre(db, data["email"], sauf_id=ex.id)
     if "matieres" in data:
         ex.matieres = data.pop("matieres")
     for field, value in data.items():
