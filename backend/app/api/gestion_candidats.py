@@ -45,6 +45,7 @@ class CandidatListeItem(BaseModel):
     statut: str
     profil: Optional[str] = None
     commentaire: Optional[str] = None
+    handicape: Optional[bool] = None
 
 
 class TripletEpreuveOut(BaseModel):
@@ -152,6 +153,7 @@ class ListeAttenteAdminItem(BaseModel):
     code_candidat: Optional[str] = None
     civilite: Optional[str] = None
     profil: Optional[str] = None
+    handicape: Optional[bool] = None
     dates: List[ListeAttenteAdminDate]
     premier_enregistrement: datetime
 
@@ -287,6 +289,7 @@ def list_candidats_gestion(planning_id: int, db: Session = Depends(get_db)):
             is_liste_attente=c.id in listes_attente and c.id not in inscriptions,
             statut=c.statut,
             profil=_profil_effectif(c) or None,
+            handicape=c.handicape,
             commentaire=c.commentaire,
         )
         for c in candidats
@@ -1046,6 +1049,7 @@ def list_liste_attente_admin(planning_id: int, db: Session = Depends(get_db)):
             # est souvent vide à l'import, et l'écran Liste d'attente filtre les triplets
             # proposés dessus — sans ce repli, un candidat HGG se voyait proposer de l'ESH.
             profil=_profil_effectif(c) or None,
+            handicape=c.handicape,
             dates=dates,
             premier_enregistrement=premier,
         ))

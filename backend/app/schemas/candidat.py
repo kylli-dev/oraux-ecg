@@ -89,6 +89,7 @@ class CandidatOut(BaseModel):
     created_at: datetime
     profil: Optional[str] = None
     classe: Optional[str] = None
+    handicape: Optional[bool] = None
 
     class Config:
         from_attributes = True

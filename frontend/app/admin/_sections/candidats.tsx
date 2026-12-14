@@ -5,6 +5,7 @@ import { Fragment, useState, useEffect, useCallback, useContext } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useToast, useConfirm } from "../Toast";
 import {
+  Accessibility,
   Trash2,
   X,
   Loader2,
@@ -66,7 +67,23 @@ type Candidat = {
   email: string;
   code_acces: string;
   statut: string;
+  handicape?: boolean | null;
 };
+
+// Pastille « candidat en situation de handicap », à côté du nom
+function PastilleHandicap({ actif }: { actif?: boolean | null }) {
+  if (!actif) return null;
+  return (
+    <span
+      role="img"
+      title="Candidat en situation de handicap"
+      aria-label="Candidat en situation de handicap"
+      className="inline-grid h-[18px] w-[18px] shrink-0 place-items-center rounded-full bg-[#0D57A6] align-[-3px] text-white"
+    >
+      <Accessibility className="h-3 w-3" strokeWidth={2.5} />
+    </span>
+  );
+}
 
 type CandidatListeItem = {
   id: number;
@@ -81,6 +98,7 @@ type CandidatListeItem = {
   statut: string;
   profil: string | null;
   commentaire?: string | null;
+  handicape?: boolean | null;
 };
 
 // Badge « Non visible candidats » d'un triplet libre auquel il manque une affectation,
@@ -199,6 +217,7 @@ type ListeAttenteAdminItem = {
   code_candidat: string | null;
   civilite: string | null;
   profil: string | null;
+  handicape?: boolean | null;
   dates: ListeAttenteAdminDate[];
   premier_enregistrement: string;
 };
@@ -463,7 +482,9 @@ export function CandidatsSection() {
                           <td className="pl-5 pr-1 py-3.5" onClick={(e) => e.stopPropagation()}>
                             <input type="checkbox" checked={selection.has(c.id)} onChange={() => basculerSelection(c.id)} aria-label={`Sélectionner ${c.prenom} ${c.nom}`} className="accent-[#C62828] cursor-pointer" />
                           </td>
-                          <td className="px-5 py-3.5 font-medium">{c.nom}</td>
+                          <td className="px-5 py-3.5 font-medium">
+                            <span className="inline-flex items-center gap-1.5">{c.nom}<PastilleHandicap actif={c.handicape} /></span>
+                          </td>
                           <td className="px-5 py-3.5">{c.prenom}</td>
                           <td className="px-5 py-3.5 text-gray-800">{c.email}</td>
                           <td className="px-5 py-3.5">
@@ -1113,7 +1134,7 @@ function CandidatGestionDrawer({
             {fiche ? (
               <>
                 {fiche.civilite && <p className="text-xs text-gray-700">{fiche.civilite}</p>}
-                <h3 className="font-bold text-base leading-tight">{fiche.nom} {fiche.prenom}</h3>
+                <h3 className="font-bold text-base leading-tight flex items-center gap-1.5">{fiche.nom} {fiche.prenom}<PastilleHandicap actif={fiche.handicape} /></h3>
                 {fiche.code_candidat && <p className="text-xs font-mono text-gray-700 mt-0.5">{fiche.code_candidat}</p>}
               </>
             ) : (
@@ -2093,7 +2114,7 @@ function ListeAttenteTab({ planningId, candidatInitial = null }: { planningId: n
                 selectedId === c.id ? "bg-amber-50 border-l-2 border-amber-500" : ""
               }`}
             >
-              <div className="font-medium truncate">{c.nom} {c.prenom}</div>
+              <div className="font-medium flex items-center gap-1.5 min-w-0"><span className="truncate">{c.nom} {c.prenom}</span><PastilleHandicap actif={c.handicape} /></div>
               <div className="flex items-center gap-1 mt-0.5 flex-wrap">
                 {c.code_candidat && <span className="font-mono text-gray-700">{c.code_candidat}</span>}
                 {c.profil && <span className="bg-blue-100 text-blue-700 px-1 rounded text-[11px]">{c.profil}</span>}
@@ -2122,7 +2143,7 @@ function ListeAttenteTab({ planningId, candidatInitial = null }: { planningId: n
           <div className="rounded-xl border bg-white shadow-sm p-4 flex items-start justify-between">
             <div>
               {selected.civilite && <p className="text-xs text-gray-700">{selected.civilite}</p>}
-              <h3 className="text-base font-bold leading-tight">{selected.nom} {selected.prenom}</h3>
+              <h3 className="text-base font-bold leading-tight flex items-center gap-1.5">{selected.nom} {selected.prenom}<PastilleHandicap actif={selected.handicape} /></h3>
               <p className="text-xs text-gray-800 mt-0.5">{selected.email}</p>
               {selected.code_candidat && (
                 <p className="text-xs font-mono text-gray-700 mt-0.5">{selected.code_candidat}</p>
@@ -2400,7 +2421,7 @@ function GestionCandidatsTab({ planningId }: { planningId: number }) {
                 selectedId === c.id ? "bg-red-50 border-l-2 border-[#C62828]" : ""
               }`}
             >
-              <div className="font-medium truncate">{c.nom} {c.prenom}</div>
+              <div className="font-medium flex items-center gap-1.5 min-w-0"><span className="truncate">{c.nom} {c.prenom}</span><PastilleHandicap actif={c.handicape} /></div>
               <div className="flex items-center gap-1 mt-0.5 flex-wrap">
                 {c.code_candidat && <span className="font-mono text-gray-700">{c.code_candidat}</span>}
                 {c.is_inscrit && <span className="bg-green-100 text-green-700 px-1 py-0 rounded text-[11px]">Inscrit</span>}
@@ -2432,7 +2453,7 @@ function GestionCandidatsTab({ planningId }: { planningId: number }) {
               <div className="flex items-start justify-between mb-4">
                 <div>
                   {fiche.civilite && <p className="text-xs text-gray-700">{fiche.civilite}</p>}
-                  <h3 className="text-base font-bold leading-tight">{fiche.nom}</h3>
+                  <h3 className="text-base font-bold leading-tight flex items-center gap-1.5">{fiche.nom}<PastilleHandicap actif={fiche.handicape} /></h3>
                   <p className="text-sm">{fiche.prenom}</p>
                 </div>
                 {fiche.profil && (
