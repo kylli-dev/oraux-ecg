@@ -10,8 +10,9 @@ import {
   CheckCircle2,
   Clock,
   RotateCw,
+  ChevronRight,
 } from "lucide-react";
-import { Btn, Planning, STATUT_BADGE, Spinner, get, memoriserPlanning, planningMemorise } from "./commun";
+import { Btn, Planning, SectionKey, STATUT_BADGE, Spinner, get, memoriserPlanning, planningMemorise } from "./commun";
 
 type DashboardData = {
   planning_id: number;
@@ -50,49 +51,92 @@ const rangStatut = (s: string) => {
 
 
 // ── Tableau de bord ─────────────────────────────────────────────────────────────
-function StatCard({
-  label,
-  value,
-  sub,
-  icon: Icon,
-  color = "black",
-}: {
-  label: string;
-  value: string | number;
-  sub?: string;
-  icon: React.ElementType;
-  color?: string;
-}) {
+const RED = "#C62828";
+
+// Barre de remplissage : largeur animée par transform (scaleX), seulement quand la valeur
+// change (changement de planning) ; aucune animation si l'utilisateur réduit les mouvements
+function Barre({ pct, color = RED, fine = false }: { pct: number; color?: string; fine?: boolean }) {
   return (
-    <div className="bg-white rounded-xl shadow-sm p-5 flex items-start gap-4">
+    <div className={`flex-1 ${fine ? "h-1" : "h-1.5"} bg-black/8 rounded-full overflow-hidden`}>
       <div
-        className="h-10 w-10 rounded-lg grid place-items-center shrink-0"
-        style={{ backgroundColor: color + "15" }}
-      >
-        <Icon className="h-5 w-5" style={{ color }} />
-      </div>
-      <div>
-        <div className="text-2xl font-bold tracking-tight tabular-nums">{value}</div>
-        <div className="text-xs font-medium text-gray-800 mt-0.5">{label}</div>
-        {sub && <div className="text-xs text-gray-700 mt-0.5 tabular-nums">{sub}</div>}
-      </div>
+        className="h-full w-full rounded-full origin-left transition-transform duration-[250ms] ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none"
+        style={{ transform: `scaleX(${Math.min(100, Math.max(0, pct)) / 100})`, backgroundColor: color }}
+      />
     </div>
   );
 }
 
-function ProgressBar({ value, max, color = "#C62828" }: { value: number; max: number; color?: string }) {
+// Carte chiffrée cliquable : ouvre l'onglet correspondant
+function StatCard({
+  label,
+  value,
+  sub,
+  ratio,
+  icon: Icon,
+  onClick,
+}: {
+  label: string;
+  value: string | number;
+  sub?: string;
+  ratio?: number; // 0-100 : mini-barre sous le sous-titre
+  icon: React.ElementType;
+  onClick?: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title={onClick ? `Ouvrir ${label}` : undefined}
+      className="group w-full text-left bg-white rounded-xl shadow-sm p-5 flex items-start gap-4 transition-[transform,box-shadow] duration-150 ease-out active:scale-[0.97] motion-reduce:active:scale-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C62828]/40 hover:shadow-md"
+    >
+      <div className="h-10 w-10 rounded-lg grid place-items-center shrink-0" style={{ backgroundColor: RED + "15" }}>
+        <Icon className="h-5 w-5" style={{ color: RED }} />
+      </div>
+      <div className="flex-1 min-w-0">
+        <div className="text-2xl font-bold tracking-tight tabular-nums">{value}</div>
+        <div className="text-xs font-medium text-gray-800 mt-0.5">{label}</div>
+        {sub && <div className="text-xs text-gray-700 mt-0.5 tabular-nums">{sub}</div>}
+        {ratio !== undefined && <div className="mt-2 flex"><Barre pct={ratio} fine /></div>}
+      </div>
+      {onClick && <ChevronRight className="h-4 w-4 text-gray-700 shrink-0 self-center opacity-60 group-hover:opacity-100 transition-opacity" />}
+    </button>
+  );
+}
+
+function ProgressBar({ value, max, color = RED }: { value: number; max: number; color?: string }) {
   const pct = max > 0 ? Math.round((value / max) * 100) : 0;
   return (
     <div className="flex items-center gap-2">
-      <div className="flex-1 h-1.5 bg-black/8 rounded-full overflow-hidden">
-        <div className="h-full rounded-full transition-all" style={{ width: `${pct}%`, backgroundColor: color }} />
-      </div>
+      <Barre pct={pct} color={color} />
       <span className="text-xs text-gray-700 w-9 text-right tabular-nums">{pct}%</span>
     </div>
   );
 }
 
-export function DashboardSection() {
+// Défilement horizontal : fondu sur le bord qui cache encore des colonnes
+function useFonduDefilement() {
+  const [el, setEl] = useState<HTMLDivElement | null>(null); // ref par callback
+  const [bords, setBords] = useState({ gauche: false, droite: false });
+  useEffect(() => {
+    if (!el) return;
+    const maj = () => setBords({
+      gauche: el.scrollLeft > 1,
+      droite: el.scrollLeft + el.clientWidth < el.scrollWidth - 1,
+    });
+    maj();
+    el.addEventListener("scroll", maj, { passive: true });
+    const ro = new ResizeObserver(maj);
+    ro.observe(el);
+    return () => { el.removeEventListener("scroll", maj); ro.disconnect(); };
+  }, [el]);
+  const masque = `linear-gradient(to right, ${bords.gauche ? "transparent, black 32px" : "black"}, ${bords.droite ? "black calc(100% - 32px), transparent" : "black"})`;
+  return { ref: setEl, style: { maskImage: masque, WebkitMaskImage: masque } as React.CSSProperties };
+}
+
+const pourcent = (n: number, total: number) => (total > 0 ? Math.round((n / total) * 100) : 0);
+
+export function DashboardSection({ onNavigate }: { onNavigate?: (s: SectionKey) => void } = {}) {
+  const { ref: refDefilement, style: styleDefilement } = useFonduDefilement();
   const [plannings, setPlannings] = useState<Planning[]>([]);
   const [selectedPlanningId, setSelectedPlanningId] = useState<number | null>(null);
   const [data, setData] = useState<DashboardData | null>(null);
@@ -136,7 +180,7 @@ export function DashboardSection() {
           {loading && data && <Spinner />}
           <select
             aria-label="Planning"
-            className="border rounded-lg px-3 py-2 text-sm"
+            className="border border-black/15 rounded-lg px-3 py-2 text-sm bg-white text-gray-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C62828]/40"
             value={selectedPlanningId ?? ""}
             onChange={(e) => setSelectedPlanningId(e.target.value ? Number(e.target.value) : null)}
           >
@@ -166,27 +210,31 @@ export function DashboardSection() {
         <div className={`space-y-6 transition-opacity duration-200 ${loading ? "opacity-50" : ""}`} aria-busy={loading}>
           {/* KPIs */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <StatCard label="Épreuves totales" value={data.total_epreuves} icon={BookOpen} color="#C62828" />
+            <StatCard label="Épreuves totales" value={data.total_epreuves} icon={BookOpen}
+              onClick={onNavigate && (() => onNavigate("plannings"))} />
             <StatCard
               label="Taux d'attribution"
               value={`${data.taux_attribution}%`}
-              sub={`${data.attribuees} / ${data.total_epreuves}`}
+              sub={`${data.attribuees} / ${data.total_epreuves} réservées`}
+              ratio={data.taux_attribution}
               icon={TrendingUp}
-              color="#16A34A"
+              onClick={onNavigate && (() => onNavigate("plannings"))}
             />
             <StatCard
               label="Candidats"
               value={data.total_candidats}
-              sub={`${data.candidats_avec_epreuve} inscrits`}
+              sub={`${data.candidats_avec_epreuve} / ${data.total_candidats} inscrits`}
+              ratio={pourcent(data.candidats_avec_epreuve, data.total_candidats)}
               icon={Users}
-              color="#2563EB"
+              onClick={onNavigate && (() => onNavigate("candidats"))}
             />
             <StatCard
               label="Examinateurs"
               value={data.total_examinateurs}
-              sub={`${data.examinateurs_avec_epreuve} assignés`}
+              sub={`${data.examinateurs_avec_epreuve} / ${data.total_examinateurs} assignés`}
+              ratio={pourcent(data.examinateurs_avec_epreuve, data.total_examinateurs)}
               icon={GraduationCap}
-              color="#9333EA"
+              onClick={onNavigate && (() => onNavigate("examinateurs"))}
             />
           </div>
 
@@ -238,7 +286,7 @@ export function DashboardSection() {
                 <Clock className="h-4 w-4 text-gray-700" />
                 Épreuves par jour
               </h3>
-              <div className="flex items-end gap-2 overflow-x-auto pb-2">
+              <div ref={refDefilement} style={styleDefilement} className="flex items-end gap-2 overflow-x-auto pb-2">
                 {(() => {
                   const max = Math.max(...data.by_date.map((d) => d.count));
                   return data.by_date.map(({ date, count }) => (

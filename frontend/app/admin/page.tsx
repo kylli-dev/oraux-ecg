@@ -406,7 +406,7 @@ export default function AdminPage() {
             {section === "candidats" && <CandidatsSection />}
             {section === "examinateurs" && <ExaminateursSection />}
             {section === "surveillants" && <SurveillantsSection />}
-            {section === "dashboard" && <DashboardSection />}
+            {section === "dashboard" && <DashboardSection onNavigate={switchSection} />}
             {section === "conflits" && <ConflitsSection />}
             {section === "planches" && <PlanchesSection />}
             {section === "salles" && <SallesSection />}
