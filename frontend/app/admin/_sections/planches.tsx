@@ -1579,7 +1579,8 @@ export function PlanchesSection() {
                           <Btn
                             label={ep.planche_nom ? "Changer" : "Assigner"}
                             small
-                            variant={ep.planche_nom ? "ghost" : "primary"}
+                            /* Répété sur chaque ligne sans planche (des centaines) : contour, pas d'aplat */
+                            variant={ep.planche_nom ? "ghost" : "secondary"}
                             icon={FileText}
                             onClick={() => setAssignModal(ep)}
                           />

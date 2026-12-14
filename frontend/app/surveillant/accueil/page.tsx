@@ -106,8 +106,7 @@ export default function SurveillantAccueilPage() {
     <div className="max-w-3xl mx-auto px-4 py-10">
       {/* ── Bienvenue ── */}
       <div className="relative overflow-hidden rounded-2xl bg-white border border-black/5 shadow-sm mb-6">
-        <div className="absolute inset-y-0 left-0 w-1.5" style={{ backgroundColor: RED }} />
-        <div className="p-6 pl-8">
+        <div className="p-6">
           <div className="flex flex-wrap items-center gap-4">
             <div
               className="h-14 w-14 rounded-2xl flex items-center justify-center text-lg font-bold text-white shadow-sm shrink-0"

@@ -176,6 +176,9 @@ export function SallesSection() {
   const [defautsEnregistres, setDefautsEnregistres] = useState<SalleDefaut[]>([]);
   // Réinitialisation : quoi vider, et sur quelles épreuves
   const [showReinit, setShowReinit] = useState(false);
+  // Filtres secondaires repliés (comme Examinateurs > Affectation) ; toujours affichés
+  // quand l'un d'eux est actif, pour qu'aucun filtre ne réduise la liste en étant caché
+  const [plusDeFiltres, setPlusDeFiltres] = useState(false);
   const [reinitChamps, setReinitChamps] = useState({ salle_id: true, salle_preparation_id: true, surveillant_id: false, surveillant2_id: false });
   const [reinitDefauts, setReinitDefauts] = useState(true);
   const [reinitPortee, setReinitPortee] = useState<"tout" | "affiches">("tout");
@@ -607,6 +610,9 @@ export function SallesSection() {
   // Par ressource, la plus touchée en premier
   const groupesIncoherences = [...incoherences.reduce((m, i) => m.set(i.groupe, [...(m.get(i.groupe) ?? []), i]), new Map<string, Incoherence[]>())]
     .sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0], "fr"));
+  const nbSecondaires = [filterTriplet, filterHeureDe || filterHeureA, filterSalle, filterSurvSalle, filterAVerifier].filter(Boolean).length;
+  const voirSecondaires = plusDeFiltres || nbSecondaires > 0;
+
   // Affiche le créneau concerné : filtres réduits à sa journée et son heure
   function voirIncoherence(i: Incoherence) {
     setFilterMatiere("");
@@ -811,12 +817,17 @@ export function SallesSection() {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-xs font-semibold text-gray-800 uppercase tracking-wide">Salles par défaut par matière</p>
-                  <p className="text-[11px] text-gray-700 mt-0.5">
-                    Choisissez une salle ou un surveillant par matière, puis « Appliquer à toutes les épreuves ». Appliquées aussi
-                    automatiquement à la génération et à l&apos;ajout de créneau. Remettre « — Aucune — » à la place d&apos;une valeur
-                    appliquée la retire des épreuves qui l&apos;ont encore (les affectations faites à la main sont gardées).
-                    Pour affecter seulement certains créneaux, utilisez la sélection plus bas.
+                  <p className="text-xs text-gray-800 mt-0.5">
+                    Une salle et un surveillant par matière, puis « Appliquer à toutes les épreuves ».
                   </p>
+                  <details className="mt-1 text-xs text-gray-800">
+                    <summary className="cursor-pointer w-fit font-medium text-gray-900 hover:underline">En savoir plus</summary>
+                    <ul className="mt-1 ml-4 list-disc space-y-0.5">
+                      <li>Ces valeurs sont aussi appliquées à la génération et à l&apos;ajout de créneau.</li>
+                      <li>Remettre « — Aucune — » retire la valeur des épreuves qui l&apos;ont encore ; les affectations faites à la main sont gardées.</li>
+                      <li>Pour ne toucher que certains créneaux, utilisez la sélection plus bas.</li>
+                    </ul>
+                  </details>
                 </div>
                 <button
                   onClick={applyDefaults}
@@ -1008,7 +1019,7 @@ export function SallesSection() {
                 ))}
               </select>
             </div>
-            {(triplets.length > 0 || filterTriplet) && (
+            {voirSecondaires && (triplets.length > 0 || filterTriplet) && (
               <div className="flex-1 min-w-[120px]">
                 <label className="text-xs text-gray-700 mb-1 block">Filtrer par triplet</label>
                 <select
@@ -1062,7 +1073,7 @@ export function SallesSection() {
                 )}
               </div>
             )}
-            {heures.length > 0 && (
+            {voirSecondaires && heures.length > 0 && (
               <div className="min-w-[220px]">
                 <label className="text-xs text-gray-700 mb-1 block flex items-center gap-2">
                   Fenêtre horaire (début du créneau)
@@ -1083,7 +1094,7 @@ export function SallesSection() {
                 </div>
               </div>
             )}
-            {epreuves.length > 0 && (
+            {voirSecondaires && epreuves.length > 0 && (
               <div className="flex-1 min-w-[160px]">
                 <label className="text-xs text-gray-700 mb-1 block">Filtrer par salle d&apos;examen</label>
                 <select
@@ -1099,7 +1110,7 @@ export function SallesSection() {
                 </select>
               </div>
             )}
-            {epreuves.length > 0 && (
+            {voirSecondaires && epreuves.length > 0 && (
               <div className="flex-1 min-w-[160px]">
                 <label className="text-xs text-gray-700 mb-1 block">Filtrer par surveillant</label>
                 <select
@@ -1115,7 +1126,7 @@ export function SallesSection() {
                 </select>
               </div>
             )}
-            {epreuves.length > 0 && (
+            {voirSecondaires && epreuves.length > 0 && (
               <div>
                 <span className="text-xs text-gray-700 mb-1 block">Contrôle</span>
                 <label
@@ -1125,6 +1136,33 @@ export function SallesSection() {
                   <input type="checkbox" checked={filterAVerifier} onChange={(e) => setFilterAVerifier(e.target.checked)} className="cursor-pointer" />
                   Doublons à vérifier
                 </label>
+              </div>
+            )}
+            {epreuves.length > 0 && (
+              <div className="flex items-end pb-2">
+                {nbSecondaires > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFilterTriplet(""); setFilterHeureDe(""); setFilterHeureA("");
+                      setFilterSalle(""); setFilterSurvSalle(""); setFilterAVerifier(false);
+                      setPlusDeFiltres(false);
+                    }}
+                    className="text-xs font-medium text-gray-900 underline underline-offset-2 hover:text-black whitespace-nowrap"
+                  >
+                    Effacer {nbSecondaires > 1 ? `ces ${nbSecondaires} filtres` : "ce filtre"}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setPlusDeFiltres((v) => !v)}
+                    aria-expanded={plusDeFiltres}
+                    className="flex items-center gap-1 text-xs font-medium text-gray-900 hover:underline whitespace-nowrap"
+                  >
+                    <ChevronRight className={`h-3.5 w-3.5 transition-transform duration-150 ${plusDeFiltres ? "rotate-90" : ""}`} aria-hidden />
+                    {plusDeFiltres ? "Moins de filtres" : "Plus de filtres (horaire, salle, surveillant…)"}
+                  </button>
+                )}
               </div>
             )}
             {planningId !== "" && (

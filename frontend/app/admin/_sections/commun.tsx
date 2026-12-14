@@ -953,7 +953,9 @@ export function Btn({
     // Action importante mais répétée (une par ligne) : contour rouge, sans aplat
     secondary: `text-[#C62828] border border-[#C62828]/30 bg-white hover:bg-red-50`,
     ghost: `text-gray-800 hover:bg-black/5`,
-    danger: `text-red-600 bg-red-50 hover:bg-red-100`,
+    // Suppression : texte rouge sans fond, distinct du contour « secondary » et de l'aplat
+    // « primary » — l'action destructrice ne doit pas peser autant que l'action principale
+    danger: `text-red-700 hover:bg-red-50`,
   };
   return (
     <button

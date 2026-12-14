@@ -21,6 +21,19 @@ interface CandidatMe {
   planning_clos?: boolean;
 }
 
+// Inscription active (GET /portal/me/inscription) : seuls les champs affichés ici
+interface InscriptionResume {
+  date: string;
+  epreuves?: {
+    id: number;
+    matiere: string;
+    heure_debut: string;
+    heure_prepa: string | null;
+    salle_intitule: string | null;
+    salle_preparation_intitule: string | null;
+  }[];
+}
+
 const actions = [
   {
     href: "/candidat/planning",
@@ -65,7 +78,7 @@ export default function AccueilCandidatPage() {
   const [me, setMe] = useState<CandidatMe | null>(null);
   const [consignes, setConsignes] = useState<string | null>(null);
   // undefined = pas encore chargée (ou en erreur : le bandeau ne s'affiche pas), null = aucune
-  const [inscription, setInscription] = useState<{ date: string } | null | undefined>(undefined);
+  const [inscription, setInscription] = useState<InscriptionResume | null | undefined>(undefined);
   const [loading, setLoading] = useState(true);
   const [erreur, setErreur] = useState(false);
 
@@ -127,8 +140,7 @@ export default function AccueilCandidatPage() {
     <div className="max-w-3xl mx-auto px-4 py-10">
       {/* ── Bienvenue ── */}
       <div className="relative overflow-hidden rounded-2xl bg-white border border-black/5 shadow-sm mb-6">
-        <div className="absolute inset-y-0 left-0 w-1.5" style={{ backgroundColor: RED }} />
-        <div className="p-6 pl-8">
+        <div className="p-6">
           <div className="flex flex-wrap items-center gap-4">
             <div
               className="h-14 w-14 rounded-2xl flex items-center justify-center text-lg font-bold text-white shadow-sm shrink-0"
@@ -189,6 +201,25 @@ export default function AccueilCandidatPage() {
               </span>
               <ChevronRight className="h-4 w-4 shrink-0" />
             </Link>
+          )}
+
+          {/* Les trois épreuves directement à l'accueil : heure de préparation, matière,
+              salles — l'information que le candidat vient chercher le jour J */}
+          {inscription && (inscription.epreuves?.length ?? 0) > 0 && (
+            <ol className="mt-4 divide-y divide-black/5 rounded-xl border border-black/5">
+              {inscription.epreuves!.map((e) => (
+                <li key={e.id} className="flex flex-wrap items-baseline gap-x-4 gap-y-0.5 px-4 py-2.5 text-sm">
+                  <span className="w-24 shrink-0 tabular-nums font-semibold text-gray-900">
+                    {e.heure_prepa ?? e.heure_debut}
+                  </span>
+                  <span className="min-w-0 flex-1 font-medium text-gray-900">{e.matiere}</span>
+                  <span className="text-xs text-gray-800">
+                    {e.heure_prepa && <>Préparation{e.salle_preparation_intitule ? ` salle ${e.salle_preparation_intitule}` : ""} · </>}
+                    Oral à {e.heure_debut}{e.salle_intitule ? `, salle ${e.salle_intitule}` : ""}
+                  </span>
+                </li>
+              ))}
+            </ol>
           )}
         </div>
       </div>
