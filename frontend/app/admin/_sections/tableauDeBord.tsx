@@ -9,8 +9,9 @@ import {
   TrendingUp,
   CheckCircle2,
   Clock,
+  RotateCw,
 } from "lucide-react";
-import { Planning, STATUT_BADGE, Spinner, get, memoriserPlanning, planningMemorise } from "./commun";
+import { Btn, Planning, STATUT_BADGE, Spinner, get, memoriserPlanning, planningMemorise } from "./commun";
 
 type DashboardData = {
   planning_id: number;
@@ -28,6 +29,24 @@ type DashboardData = {
   by_date: { date: string; count: number }[];
 };
 const libelleStatut = (statut: string) => STATUT_BADGE[statut]?.[1] ?? statut;
+
+// Couleurs des barres : mêmes teintes que les badges de statut (STATUT_BADGE, commun.tsx)
+const COULEUR_STATUT: Record<string, string> = {
+  LIBRE: "#16A34A",         // vert
+  PRERESERVEE: "#D97706",   // ambre
+  ATTRIBUEE: "#2563EB",     // bleu (« Réservé »)
+  EN_EVALUATION: "#CA8A04", // jaune
+  FINALISEE: "#9333EA",     // violet
+  ABSENT: "#DC2626",        // rouge
+  ANNULEE: "#F87171",       // rouge clair
+  CREE: "#4B5563",          // gris
+};
+// Ordre fixe, du cycle de vie d'un créneau ; statuts inconnus à la fin
+const ORDRE_STATUT = ["LIBRE", "PRERESERVEE", "ATTRIBUEE", "EN_EVALUATION", "FINALISEE", "ABSENT", "ANNULEE", "CREE"];
+const rangStatut = (s: string) => {
+  const i = ORDRE_STATUT.indexOf(s);
+  return i === -1 ? ORDRE_STATUT.length : i;
+};
 
 
 // ── Tableau de bord ─────────────────────────────────────────────────────────────
@@ -53,9 +72,9 @@ function StatCard({
         <Icon className="h-5 w-5" style={{ color }} />
       </div>
       <div>
-        <div className="text-2xl font-bold tracking-tight">{value}</div>
+        <div className="text-2xl font-bold tracking-tight tabular-nums">{value}</div>
         <div className="text-xs font-medium text-gray-800 mt-0.5">{label}</div>
-        {sub && <div className="text-xs text-gray-700 mt-0.5">{sub}</div>}
+        {sub && <div className="text-xs text-gray-700 mt-0.5 tabular-nums">{sub}</div>}
       </div>
     </div>
   );
@@ -68,7 +87,7 @@ function ProgressBar({ value, max, color = "#C62828" }: { value: number; max: nu
       <div className="flex-1 h-1.5 bg-black/8 rounded-full overflow-hidden">
         <div className="h-full rounded-full transition-all" style={{ width: `${pct}%`, backgroundColor: color }} />
       </div>
-      <span className="text-xs text-gray-700 w-8 text-right">{pct}%</span>
+      <span className="text-xs text-gray-700 w-9 text-right tabular-nums">{pct}%</span>
     </div>
   );
 }
@@ -78,6 +97,8 @@ export function DashboardSection() {
   const [selectedPlanningId, setSelectedPlanningId] = useState<number | null>(null);
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(false);
+  const [erreur, setErreur] = useState(false);
+  const [essai, setEssai] = useState(0);
 
   useEffect(() => {
     get<Planning[]>("plannings/").then((ps) => {
@@ -89,21 +110,20 @@ export function DashboardSection() {
 
   useEffect(() => {
     if (!selectedPlanningId) return;
+    // Les données affichées restent visibles (atténuées) pendant le chargement du planning suivant
+    let annule = false;
     setLoading(true);
+    setErreur(false);
     get<DashboardData>(`plannings/${selectedPlanningId}/dashboard`)
-      .then(setData)
-      .catch(() => setData(null))
-      .finally(() => setLoading(false));
-  }, [selectedPlanningId]);
+      .then((d) => { if (!annule) setData(d); })
+      .catch(() => { if (!annule) { setData(null); setErreur(true); } })
+      .finally(() => { if (!annule) setLoading(false); });
+    return () => { annule = true; };
+  }, [selectedPlanningId, essai]);
 
-  const STATUT_COLORS: Record<string, string> = {
-    LIBRE: "#2563EB",
-    ATTRIBUEE: "#16A34A",
-    ANNULEE: "#DC2626",
-    CREE: "#9333EA",
-    EN_EVALUATION: "#D97706",
-    FINALISEE: "#0891B2",
-  };
+  const statuts = data
+    ? Object.entries(data.by_statut).sort(([a], [b]) => rangStatut(a) - rangStatut(b))
+    : [];
 
   return (
     <div className="space-y-6">
@@ -112,21 +132,38 @@ export function DashboardSection() {
           <BarChart3 className="h-5 w-5 text-[#C62828]" />
           <h2 className="text-lg font-semibold">Tableau de bord</h2>
         </div>
-        <select
-          className="border rounded-lg px-3 py-2 text-sm"
-          value={selectedPlanningId ?? ""}
-          onChange={(e) => setSelectedPlanningId(e.target.value ? Number(e.target.value) : null)}
-        >
-          {plannings.map((p) => (
-            <option key={p.id} value={p.id}>{p.nom}</option>
-          ))}
-        </select>
+        <div className="flex items-center gap-2">
+          {loading && data && <Spinner />}
+          <select
+            aria-label="Planning"
+            className="border rounded-lg px-3 py-2 text-sm"
+            value={selectedPlanningId ?? ""}
+            onChange={(e) => setSelectedPlanningId(e.target.value ? Number(e.target.value) : null)}
+          >
+            {plannings.map((p) => (
+              <option key={p.id} value={p.id}>{p.nom}</option>
+            ))}
+          </select>
+        </div>
       </div>
 
-      {loading && <div className="text-center py-12"><Spinner /></div>}
+      {loading && !data && <div className="text-center py-12"><Spinner /></div>}
 
-      {!loading && data && (
-        <>
+      {!loading && erreur && (
+        <div className="bg-white rounded-xl shadow-sm p-10 text-center space-y-3">
+          <p className="text-sm text-gray-900">Impossible de charger le tableau de bord.</p>
+          <Btn label="Réessayer" icon={RotateCw} small variant="ghost" onClick={() => setEssai((n) => n + 1)} />
+        </div>
+      )}
+
+      {data && data.total_epreuves === 0 && (
+        <div className={`bg-white rounded-xl shadow-sm p-10 text-center text-sm text-gray-900 transition-opacity duration-200 ${loading ? "opacity-50" : ""}`}>
+          Aucune épreuve générée pour ce planning.
+        </div>
+      )}
+
+      {data && data.total_epreuves > 0 && (
+        <div className={`space-y-6 transition-opacity duration-200 ${loading ? "opacity-50" : ""}`} aria-busy={loading}>
           {/* KPIs */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             <StatCard label="Épreuves totales" value={data.total_epreuves} icon={BookOpen} color="#C62828" />
@@ -162,13 +199,13 @@ export function DashboardSection() {
                 Répartition par statut
               </h3>
               <div className="space-y-3">
-                {Object.entries(data.by_statut).map(([statut, count]) => (
+                {statuts.map(([statut, count]) => (
                   <div key={statut}>
                     <div className="flex items-center justify-between text-xs mb-1">
                       <span className="font-medium">{libelleStatut(statut)}</span>
-                      <span className="text-gray-700">{count}</span>
+                      <span className="text-gray-700 tabular-nums">{count}</span>
                     </div>
-                    <ProgressBar value={count} max={data.total_epreuves} color={STATUT_COLORS[statut] ?? "#666"} />
+                    <ProgressBar value={count} max={data.total_epreuves} color={COULEUR_STATUT[statut] ?? "#4B5563"} />
                   </div>
                 ))}
               </div>
@@ -185,7 +222,7 @@ export function DashboardSection() {
                   <div key={matiere}>
                     <div className="flex items-center justify-between text-xs mb-1">
                       <span className="font-medium">{matiere}</span>
-                      <span className="text-gray-700">{count}</span>
+                      <span className="text-gray-700 tabular-nums">{count}</span>
                     </div>
                     <ProgressBar value={count} max={data.total_epreuves} color="#C62828" />
                   </div>
@@ -205,17 +242,15 @@ export function DashboardSection() {
                 {(() => {
                   const max = Math.max(...data.by_date.map((d) => d.count));
                   return data.by_date.map(({ date, count }) => (
-                    <div key={date} className="flex flex-col items-center gap-1 min-w-[48px]">
-                      <span className="text-xs text-gray-800 font-medium">{count}</span>
+                    <div key={date} className="flex flex-col items-center gap-1 min-w-[52px]">
+                      <span className="text-xs text-gray-800 font-medium tabular-nums">{count}</span>
                       <div
                         className="w-8 rounded-t"
-                        style={{
-                          height: `${Math.max(4, Math.round((count / max) * 80))}px`,
-                          backgroundColor: "#C62828",
-                          opacity: 0.7 + (count / max) * 0.3,
-                        }}
+                        style={{ height: `${Math.max(4, Math.round((count / max) * 80))}px`, backgroundColor: "#C62828" }}
                       />
-                      <span className="text-[9px] text-gray-700 rotate-45 origin-left whitespace-nowrap mt-1">
+                      <span className="mt-1 text-center text-[11px] leading-tight text-gray-800 whitespace-nowrap tabular-nums">
+                        {new Date(date + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "short" })}
+                        <br />
                         {new Date(date + "T12:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}
                       </span>
                     </div>
@@ -224,13 +259,7 @@ export function DashboardSection() {
               </div>
             </div>
           )}
-
-          {data.total_epreuves === 0 && (
-            <div className="bg-white rounded-xl shadow-sm p-10 text-center text-sm text-gray-700">
-              Aucune épreuve générée pour ce planning.
-            </div>
-          )}
-        </>
+        </div>
       )}
     </div>
   );
