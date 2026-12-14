@@ -13,6 +13,7 @@ import React, {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useRef,
   useState,
 } from "react";
@@ -96,37 +97,89 @@ function ToastContainer({ toasts, onDismiss }: { toasts: Toast[]; onDismiss: (id
   return (
     <div className="fixed top-4 right-4 z-[9999] flex flex-col gap-2 pointer-events-none" style={{ maxWidth: 380 }}>
       <AnimatePresence initial={false}>
-        {toasts.map((t) => {
-          const s = STYLES[t.kind];
-          const Icon = s.icon;
-          return (
-            <motion.div
-              key={t.id}
-              initial={{ opacity: 0, y: -12, scale: 0.96 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -8, scale: 0.95 }}
-              transition={{ duration: 0.18 }}
-              className={`pointer-events-auto flex items-start gap-2.5 px-3.5 py-2.5 rounded-xl border shadow-md text-sm font-medium ${s.bg} ${s.border} ${s.text}`}
-            >
-              <Icon className="h-4 w-4 shrink-0 mt-0.5" />
-              <span className="flex-1 leading-snug">{t.message}</span>
-              <button
-                onClick={() => onDismiss(t.id)}
-                className="opacity-50 hover:opacity-100 transition shrink-0 mt-0.5"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            </motion.div>
-          );
-        })}
+        {toasts.map((t) => <ToastItem key={t.id} toast={t} onDismiss={onDismiss} />)}
       </AnimatePresence>
     </div>
   );
 }
 
+// Un toast disparaît seul après DURATION, mais son minuteur est en pause tant que la souris
+// est dessus (le temps de lire) ou que l'onglet est caché (message non vu).
+function ToastItem({ toast: t, onDismiss }: { toast: Toast; onDismiss: (id: number) => void }) {
+  const s = STYLES[t.kind];
+  const Icon = s.icon;
+  const [survol, setSurvol] = useState(false);
+  const [ongletCache, setOngletCache] = useState(false);
+  const restant = useRef(DURATION[t.kind]);
+
+  useEffect(() => {
+    const maj = () => setOngletCache(document.hidden);
+    maj();
+    document.addEventListener("visibilitychange", maj);
+    return () => document.removeEventListener("visibilitychange", maj);
+  }, []);
+
+  useEffect(() => {
+    if (survol || ongletCache) return;
+    const debut = Date.now();
+    const minuteur = setTimeout(() => onDismiss(t.id), restant.current);
+    return () => {
+      clearTimeout(minuteur);
+      restant.current = Math.max(800, restant.current - (Date.now() - debut));
+    };
+  }, [survol, ongletCache, t.id, onDismiss]);
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: -12, scale: 0.96 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      exit={{ opacity: 0, y: -8, scale: 0.95 }}
+      transition={{ duration: 0.18 }}
+      onMouseEnter={() => setSurvol(true)}
+      onMouseLeave={() => setSurvol(false)}
+      role={t.kind === "error" ? "alert" : "status"}
+      className={`pointer-events-auto flex items-start gap-2.5 px-3.5 py-2.5 rounded-xl border shadow-md text-sm font-medium ${s.bg} ${s.border} ${s.text}`}
+    >
+      <Icon className="h-4 w-4 shrink-0 mt-0.5" />
+      <span className="flex-1 leading-snug">{t.message}</span>
+      <button
+        onClick={() => onDismiss(t.id)}
+        aria-label="Fermer"
+        className="opacity-50 hover:opacity-100 transition-opacity shrink-0 mt-0.5 rounded outline-none focus-visible:ring-2 focus-visible:ring-current"
+      >
+        <X className="h-3.5 w-3.5" />
+      </button>
+    </motion.div>
+  );
+}
+
 // ── ConfirmDialog ─────────────────────────────────────────────────────────────
 
+// Clavier : Échap annule ; à l'ouverture le focus va sur « Confirmer » (Entrée valide),
+// ou sur « Annuler » pour une action dangereuse (Entrée ne supprime rien par mégarde).
+// À la fermeture, le focus revient là où il était.
+const BOUTON_CONFIRM = "px-4 py-2 text-sm rounded-lg transition-[background-color,transform] duration-150 ease-out active:scale-[0.97] motion-reduce:active:scale-100 outline-none focus-visible:ring-2 focus-visible:ring-offset-1";
+
 function ConfirmDialog({ state, onResolve }: { state: ConfirmState; onResolve: (ok: boolean) => void }) {
+  const resoudre = useRef(onResolve);
+  useEffect(() => { resoudre.current = onResolve; });
+  useEffect(() => {
+    if (!state.open) return;
+    const precedent = document.activeElement as HTMLElement | null;
+    // Capture : passe avant les fenêtres (Modal) ouvertes dessous, qui ne se ferment pas
+    const touche = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      e.stopPropagation();
+      resoudre.current(false);
+    };
+    window.addEventListener("keydown", touche, true);
+    return () => {
+      window.removeEventListener("keydown", touche, true);
+      precedent?.focus?.();
+    };
+  }, [state.open]);
+
   if (!state.open) return null;
   return (
     <div className="fixed inset-0 z-[9998] flex items-center justify-center p-4 bg-black/40">
@@ -134,20 +187,24 @@ function ConfirmDialog({ state, onResolve }: { state: ConfirmState; onResolve: (
         initial={{ opacity: 0, scale: 0.96 }}
         animate={{ opacity: 1, scale: 1 }}
         transition={{ duration: 0.15 }}
+        role="alertdialog"
+        aria-modal="true"
         className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6"
       >
         <p className="text-sm text-gray-900 leading-relaxed mb-5 whitespace-pre-line">{state.message}</p>
         <div className="flex justify-end gap-2">
           <button
             onClick={() => onResolve(false)}
-            className="px-4 py-2 text-sm rounded-lg border border-black/10 hover:bg-black/5 transition font-medium"
+            autoFocus={state.danger}
+            className={`${BOUTON_CONFIRM} border border-black/10 hover:bg-black/5 font-medium focus-visible:ring-black/30`}
           >
             Annuler
           </button>
           <button
             onClick={() => onResolve(true)}
-            className={`px-4 py-2 text-sm rounded-lg font-semibold transition text-white ${
-              state.danger ? "bg-red-600 hover:bg-red-700" : "bg-black hover:bg-black/80"
+            autoFocus={!state.danger}
+            className={`${BOUTON_CONFIRM} font-semibold text-white ${
+              state.danger ? "bg-red-600 hover:bg-red-700 focus-visible:ring-red-600/50" : "bg-black hover:bg-black/80 focus-visible:ring-black/40"
             }`}
           >
             {state.confirmLabel}
@@ -178,8 +235,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   const push = useCallback((kind: ToastKind, message: string) => {
     const id = ++counter.current;
     setToasts((prev) => [...prev, { id, kind, message }]);
-    setTimeout(() => dismiss(id), DURATION[kind]);
-  }, [dismiss]);
+  }, []);
 
   const toast: ToastApi = {
     success: (msg) => push("success", msg),

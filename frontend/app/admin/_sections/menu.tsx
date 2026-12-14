@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import NotificationsCloche, { type NotificationAdmin } from "../NotificationsCloche";
+import "../focus-admin.css"; // contour de focus clavier de l'admin (chargé avec le menu)
 import {
   CalendarDays,
   Settings2,
@@ -106,6 +107,7 @@ export function Sidebar({
 
   return (
     <aside
+      data-menu-admin
       className="h-full w-[220px] shrink-0 flex flex-col text-white"
       style={{ backgroundColor: RED }}
     >
@@ -232,7 +234,7 @@ function BoutonMenu({ item: { key, label, icon: Icon, badge, badgeTitre }, activ
     <button
       onClick={() => onSelect(key)}
       aria-current={active === key ? "page" : undefined}
-      className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg transition text-sm mb-0.5 text-left ${
+      className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg transition-colors text-sm mb-0.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-white/80 ${
         active === key
           ? "bg-white/15 font-semibold"
           : "hover:bg-black/10 text-white/80"

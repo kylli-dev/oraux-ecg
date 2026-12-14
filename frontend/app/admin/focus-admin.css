@@ -1,0 +1,15 @@
+/*
+ * Focus clavier visible dans l'admin (navigation à la touche Tab).
+ * Hors couche Tailwind : passe donc par-dessus les classes `outline-none` posées un peu
+ * partout. Les éléments qui ont déjà leur propre style de focus (`focus-visible:…`,
+ * `focus:ring…`) ne sont pas concernés. Le clic à la souris n'affiche rien (:focus-visible).
+ */
+[data-admin] :focus-visible:not([class*="focus-visible:"]):not([class*="focus:ring"]) {
+  outline: 2px solid rgb(198 40 40 / 0.6);
+  outline-offset: 2px;
+}
+
+/* Menu latéral (fond rouge) : contour blanc */
+[data-admin] [data-menu-admin] :focus-visible:not([class*="focus-visible:"]) {
+  outline-color: rgb(255 255 255 / 0.85);
+}

@@ -578,6 +578,30 @@ export function Spinner() {
   return <Loader2 className="h-4 w-4 animate-spin inline" />;
 }
 
+// Échap ferme la fenêtre ouverte en dernier (fenêtres empilées : une seule à la fois)
+const pileFenetres: number[] = [];
+let compteurFenetres = 0;
+export function useEchapFermer(open: boolean, onClose: () => void) {
+  const fermer = useRef(onClose);
+  useEffect(() => { fermer.current = onClose; });
+  useEffect(() => {
+    if (!open) return;
+    const id = ++compteurFenetres;
+    pileFenetres.push(id);
+    const touche = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      if (pileFenetres[pileFenetres.length - 1] !== id) return;
+      e.preventDefault();
+      fermer.current();
+    };
+    document.addEventListener("keydown", touche);
+    return () => {
+      document.removeEventListener("keydown", touche);
+      pileFenetres.splice(pileFenetres.indexOf(id), 1);
+    };
+  }, [open]);
+}
+
 export function Modal({
   open,
   onClose,
@@ -591,6 +615,7 @@ export function Modal({
   children: React.ReactNode;
   wide?: boolean;
 }) {
+  useEchapFermer(open, onClose);
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40">
@@ -603,7 +628,9 @@ export function Modal({
           <h3 className="font-semibold text-base">{title}</h3>
           <button
             onClick={onClose}
-            className="rounded-lg p-1.5 hover:bg-black/5 transition"
+            aria-label="Fermer"
+            title="Fermer (Échap)"
+            className="rounded-lg p-1.5 hover:bg-black/5 transition-colors"
           >
             <X className="h-4 w-4" />
           </button>
@@ -812,7 +839,8 @@ export function Btn({
   type?: "button" | "submit";
 }) {
   const size = small ? "px-3 py-1.5 text-xs gap-1.5" : "px-4 py-2 text-sm gap-2";
-  const base = `inline-flex items-center rounded-lg font-medium transition focus:outline-none disabled:opacity-50 ${size}`;
+  // Retour au clic (léger enfoncement) et contour visible au clavier uniquement
+  const base = `inline-flex items-center rounded-lg font-medium transition-[background-color,color,opacity,transform] duration-150 ease-out active:scale-[0.97] disabled:active:scale-100 motion-reduce:active:scale-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C62828]/50 focus-visible:ring-offset-1 disabled:opacity-50 ${size}`;
   const vars = {
     primary: `text-white hover:opacity-90`,
     ghost: `text-gray-800 hover:bg-black/5`,

@@ -339,7 +339,7 @@ export default function AdminPage() {
     )}
     {/* Hauteur d'écran fixe : c'est <main> qui défile (et non la fenêtre), sinon les
         éléments « sticky » des sections (filtres, barres d'actions) ne restaient pas en haut */}
-    <div className="flex h-screen bg-[#F5F5F5]">
+    <div data-admin className="flex h-screen bg-[#F5F5F5]">
       {/* Sidebar desktop */}
       {/* z-40 : le menu (et la fenêtre de la cloche qui en déborde) passe au-dessus des
           en-têtes et colonnes figées des tableaux (z-20/z-30), mais sous les fenêtres modales (z-50) */}
