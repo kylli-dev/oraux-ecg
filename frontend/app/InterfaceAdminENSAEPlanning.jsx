@@ -178,7 +178,7 @@ function TripletCell({ k, statut, onClick }) {
     >
       <span>T{k + 1}</span>
       {statut !== "LIBRE" && (
-        <span className="text-[9px] font-medium opacity-80">{statutOpt.label}</span>
+        <span className="text-[11px] font-medium opacity-80">{statutOpt.label}</span>
       )}
     </button>
   );
@@ -204,7 +204,7 @@ function DragDropRow({ blocId, rowIdx, overflow, isDraggingThis, isDropTarget, c
         <button
           ref={setHandleRef}
           {...listeners} {...attributes}
-          className="cursor-grab active:cursor-grabbing p-1 rounded hover:bg-black/5 text-black/20 hover:text-black/50 transition"
+          className="cursor-grab active:cursor-grabbing p-1 rounded hover:bg-black/5 text-gray-700 hover:text-gray-900 transition"
           title="Glisser pour réordonner cette ligne"
         >
           <GripVertical className="h-3 w-3" />
@@ -247,16 +247,19 @@ function DraggableTripletCell({ k, statut, onClick, blocId, rowIdx, matIdx }) {
           minWidth: 48,
         }}
       >
-        <span>T{k + 1}</span>
+        <span className="inline-flex items-center gap-1">
+          {statut !== "LIBRE" && <statutOpt.icon className="h-3 w-3" aria-hidden="true" />}
+          T{k + 1}
+        </span>
         {statut !== "LIBRE" && (
-          <span className="text-[9px] font-medium opacity-80">{statutOpt.label}</span>
+          <span className="text-[11px] font-medium">{statutOpt.label}</span>
         )}
       </button>
       {/* Poignée de déplacement — visible au survol */}
       <button
         ref={setHandleRef}
         {...listeners} {...attributes}
-        className="cursor-grab active:cursor-grabbing h-3.5 w-10 flex items-center justify-center rounded opacity-0 group-hover:opacity-100 hover:bg-black/5 text-black/25 hover:text-black/50 transition"
+        className="cursor-grab active:cursor-grabbing h-3.5 w-10 flex items-center justify-center rounded opacity-0 group-hover:opacity-100 hover:bg-black/5 text-gray-700 hover:text-gray-900 transition"
         title="Glisser pour déplacer ce triplet"
         onClick={(e) => e.stopPropagation()}
       >
@@ -428,7 +431,7 @@ function MatriceJourneeType({ bloc, jt, tripletStatuts, onTripletClick, tripletO
     .filter(Boolean);
 
   const fieldCls = "border rounded px-2 py-1 text-xs font-mono focus:outline-none focus:ring-1 focus:ring-amber-400 w-full";
-  const labelCls = "text-[10px] font-semibold text-black/40 uppercase tracking-wide mb-0.5";
+  const labelCls = "text-[11px] font-semibold text-gray-700 uppercase tracking-wide mb-0.5";
 
   return (
     <div className="mb-6">
@@ -447,11 +450,11 @@ function MatriceJourneeType({ bloc, jt, tripletStatuts, onTripletClick, tripletO
           <span className="font-semibold text-sm" style={{ color: accentColor }}>
             {isFullDay ? "Journée complète" : isMatin ? "Matin" : "Après-midi"}
           </span>
-          <span className="text-xs text-black/40 ml-2">
+          <span className="text-xs text-gray-700 ml-2">
             {bloc.heure_debut?.slice(0, 5)} → {matrix.length > 0 ? matrix[matrix.length - 1]?.fin_exam : bloc.heure_fin?.slice(0, 5)}
           </span>
           {!hasNoMatieres && matrix.length > 0 && (
-            <span className="text-[10px] text-black/30 ml-2">
+            <span className="text-[11px] text-gray-700 ml-2">
               {N} mat. · {matrix.length} créneaux · {C} candidat(s)
               {matrix.length < C && (
                 <span className="ml-1 text-amber-500" title="La fenêtre horaire de ce bloc ne permet pas d'atteindre le nombre de candidats demandé">
@@ -464,19 +467,19 @@ function MatriceJourneeType({ bloc, jt, tripletStatuts, onTripletClick, tripletO
 
         {/* N3 : badges avertissement */}
         {hasNoMatieres && (
-          <span className="text-[10px] px-2 py-0.5 rounded-full bg-orange-100 text-orange-700 border border-orange-200 flex items-center gap-1 shrink-0">
+          <span className="text-[11px] px-2 py-0.5 rounded-full bg-orange-100 text-orange-700 border border-orange-200 flex items-center gap-1 shrink-0">
             <AlertTriangle className="h-2.5 w-2.5" /> Aucune matière
           </span>
         )}
         {hasOverflow && (
-          <span className="text-[10px] px-2 py-0.5 rounded-full bg-red-100 text-red-700 border border-red-200 flex items-center gap-1 shrink-0">
+          <span className="text-[11px] px-2 py-0.5 rounded-full bg-red-100 text-red-700 border border-red-200 flex items-center gap-1 shrink-0">
             <AlertTriangle className="h-2.5 w-2.5" /> {overflowRows.length} débordement(s)
           </span>
         )}
 
         {/* Badge : disposition personnalisée sauvegardée sur le serveur */}
         {hasServerCustom && !isDirty && (
-          <span className="text-[10px] px-2 py-0.5 rounded-full bg-blue-50 text-blue-600 border border-blue-200 shrink-0">
+          <span className="text-[11px] px-2 py-0.5 rounded-full bg-blue-50 text-blue-600 border border-blue-200 shrink-0">
             Disposition perso.
           </span>
         )}
@@ -486,7 +489,7 @@ function MatriceJourneeType({ bloc, jt, tripletStatuts, onTripletClick, tripletO
           <>
             <button
               onClick={onCancelAll}
-              className="text-[10px] px-2 py-0.5 rounded-full bg-black/5 text-black/40 hover:bg-black/10 transition shrink-0"
+              className="text-[11px] px-2 py-0.5 rounded-full bg-black/5 text-gray-700 hover:bg-black/10 transition shrink-0"
               title="Annuler — retour à la dernière sauvegarde, pour tous les blocs de cette journée"
             >
               ↺ Annuler
@@ -494,7 +497,7 @@ function MatriceJourneeType({ bloc, jt, tripletStatuts, onTripletClick, tripletO
             <button
               onClick={onSaveAll}
               disabled={saving}
-              className="flex items-center gap-1 text-[10px] px-2.5 py-0.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white font-semibold transition disabled:opacity-50 shrink-0"
+              className="flex items-center gap-1 text-[11px] px-2.5 py-0.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white font-semibold transition disabled:opacity-50 shrink-0"
               title="Sauvegarder la disposition de tous les blocs modifiés de cette journée"
             >
               {saving ? <RefreshCw className="h-2.5 w-2.5 animate-spin" /> : <Check className="h-2.5 w-2.5" />}
@@ -508,7 +511,7 @@ function MatriceJourneeType({ bloc, jt, tripletStatuts, onTripletClick, tripletO
           <button
             onClick={onResetAll}
             disabled={saving}
-            className="text-[10px] px-2 py-0.5 rounded-full bg-black/5 text-black/40 hover:bg-red-50 hover:text-red-500 transition shrink-0"
+            className="text-[11px] px-2 py-0.5 rounded-full bg-black/5 text-gray-700 hover:bg-red-50 hover:text-red-500 transition shrink-0"
             title="Supprimer la disposition personnalisée de tous les blocs de cette journée et revenir à la formule N²"
           >
             ↺ N²
@@ -527,7 +530,7 @@ function MatriceJourneeType({ bloc, jt, tripletStatuts, onTripletClick, tripletO
 
       {/* Matrice */}
       {matrix.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-black/10 bg-white p-6 text-center text-xs text-black/30">
+        <div className="rounded-xl border border-dashed border-black/10 bg-white p-6 text-center text-xs text-gray-700">
           {hasNoMatieres
             ? "Aucune matière configurée pour ce bloc"
             : "Aucun créneau généré — vérifiez les horaires de début et de fin"}
@@ -538,10 +541,10 @@ function MatriceJourneeType({ bloc, jt, tripletStatuts, onTripletClick, tripletO
               <thead>
                 <tr style={{ backgroundColor: accentColor + "10" }}>
                   <th className="w-6 border-b border-black/8" title="Réordonner les lignes" />
-                  <th className="text-left px-3 py-2 text-black/40 font-medium border-b border-black/8 whitespace-nowrap">Dép. prépa</th>
+                  <th className="text-left px-3 py-2 text-gray-700 font-medium border-b border-black/8 whitespace-nowrap">Dép. prépa</th>
                   <th className="text-left px-3 py-2 text-black/60 font-semibold border-b border-black/8 whitespace-nowrap">Dép. exam</th>
-                  <th className="text-left px-3 py-2 text-black/40 font-medium border-b border-black/8 whitespace-nowrap">Fin exam</th>
-                  <th className="px-2 py-2 text-black/30 font-medium border-b border-black/8 text-center w-8">N°</th>
+                  <th className="text-left px-3 py-2 text-gray-700 font-medium border-b border-black/8 whitespace-nowrap">Fin exam</th>
+                  <th className="px-2 py-2 text-gray-700 font-medium border-b border-black/8 text-center w-8">N°</th>
                   {bloc.matieres.map((m) => (
                     <th key={m} className="text-center px-3 py-2 font-semibold border-b border-black/8 whitespace-nowrap" style={{ color: accentColor }}>
                       {m}
@@ -558,7 +561,7 @@ function MatriceJourneeType({ bloc, jt, tripletStatuts, onTripletClick, tripletO
                     overflow={row.overflow}
                   >
                     {/* Dép. prépa */}
-                    <td className={`px-3 py-1.5 font-mono border-b border-black/5 ${row.overflow ? "text-red-300 line-through" : "text-black/35"}`}>
+                    <td className={`px-3 py-1.5 font-mono border-b border-black/5 ${row.overflow ? "text-red-300 line-through" : "text-gray-700"}`}>
                       {row.deb_prepa}
                     </td>
                     {/* Dép. exam */}
@@ -566,7 +569,7 @@ function MatriceJourneeType({ bloc, jt, tripletStatuts, onTripletClick, tripletO
                       {row.deb_exam}
                     </td>
                     {/* Fin exam + N3 overflow */}
-                    <td className={`px-3 py-1.5 font-mono border-b border-black/5 ${row.overflow ? "text-red-400" : "text-black/45"}`}>
+                    <td className={`px-3 py-1.5 font-mono border-b border-black/5 ${row.overflow ? "text-red-400" : "text-gray-700"}`}>
                       <span className="flex items-center gap-1">
                         {row.fin_exam}
                         {row.overflow && (
@@ -576,7 +579,7 @@ function MatriceJourneeType({ bloc, jt, tripletStatuts, onTripletClick, tripletO
                     </td>
                     {/* N° */}
                     <td className="px-2 py-1.5 border-b border-black/5 text-center">
-                      <span className="text-[10px] font-mono font-bold text-black/25 bg-black/5 rounded px-1.5 py-0.5">
+                      <span className="text-[11px] font-mono font-bold text-gray-700 bg-black/5 rounded px-1.5 py-0.5">
                         {displayIdx + 1}
                       </span>
                     </td>
@@ -598,7 +601,7 @@ function MatriceJourneeType({ bloc, jt, tripletStatuts, onTripletClick, tripletO
                               key={k2}
                               onClick={() => onTripletClick(k2)}
                               title={`T${k2 + 1} — jury en parallèle (même horaire)`}
-                              className="inline-flex items-center justify-center px-2 py-1 rounded-lg font-semibold text-[11px] text-gray-500 bg-black/[0.03] border border-dashed border-black/15 cursor-pointer hover:bg-black/[0.06] transition"
+                              className="inline-flex items-center justify-center px-2 py-1 rounded-lg font-semibold text-[11px] text-gray-700 bg-black/[0.03] border border-dashed border-black/15 cursor-pointer hover:bg-black/[0.06] transition"
                               style={{ minWidth: 40 }}
                             >
                               T{k2 + 1}
@@ -628,8 +631,13 @@ function LegendeStatuts({ tripletStatuts, onTripletClick, totalNsq }) {
 
   return (
     <div className="space-y-3">
-      <p className="text-xs font-semibold text-black/40 uppercase tracking-wide">
+      <p className="text-xs font-semibold text-gray-700 uppercase tracking-wide">
         Statut par triplet — cliquez pour changer
+      </p>
+      <p className="text-xs text-gray-800">
+        <strong>Couleurs pastel</strong> : une couleur par triplet, la même dans chaque matière, pour suivre
+        un candidat d&apos;une colonne à l&apos;autre. Un triplet <strong>Préréservé</strong> ou <strong>Créé</strong> prend
+        la couleur de son statut et une icône (cadenas, œil barré).
       </p>
       <div className="flex flex-wrap gap-2">
         {groupes.map((g) => {
@@ -638,12 +646,12 @@ function LegendeStatuts({ tripletStatuts, onTripletClick, totalNsq }) {
             <div key={g.value} className="flex items-center gap-2 rounded-lg border px-3 py-1.5" style={{ borderColor: g.color + "40", backgroundColor: g.bg }}>
               <Icon className="h-3 w-3" style={{ color: g.color }} />
               <span className="text-xs font-medium" style={{ color: g.color }}>{g.label}</span>
-              <span className="text-xs text-black/40">({g.triplets.length})</span>
+              <span className="text-xs text-gray-700">({g.triplets.length})</span>
             </div>
           );
         })}
       </div>
-      <p className="text-[11px] text-black/35">
+      <p className="text-[11px] text-gray-700">
         Cliquez sur un triplet dans la matrice pour le basculer : Libre → Préréservé → Créé → Libre
       </p>
     </div>
@@ -725,7 +733,7 @@ function BlocsEditor({ jtId, blocs, onReload }) {
   return (
     <div className="bg-white rounded-2xl border border-black/5 shadow-sm p-5 space-y-3">
       <div className="flex items-center justify-between">
-        <p className="text-xs font-semibold text-black/40 uppercase tracking-wide">Blocs du gabarit</p>
+        <p className="text-xs font-semibold text-gray-700 uppercase tracking-wide">Blocs du gabarit</p>
       </div>
 
       {/* Liste des blocs — un bloc PAUSE n'est jamais un créneau d'examen, ne pas le nommer ainsi */}
@@ -741,12 +749,12 @@ function BlocsEditor({ jtId, blocs, onReload }) {
               {/* Ligne supérieure en mode édition */}
               {isEditing ? (
                 <div className="flex items-center justify-between">
-                  <span className={`shrink-0 text-[10px] font-bold px-2 py-0.5 rounded uppercase tracking-wide ${isPause ? "bg-gray-100 text-gray-500" : "bg-blue-50 text-blue-700"}`}>
+                  <span className={`shrink-0 text-[11px] font-bold px-2 py-0.5 rounded uppercase tracking-wide ${isPause ? "bg-gray-100 text-gray-700" : "bg-blue-50 text-blue-700"}`}>
                     {isPause ? "Pause" : "Génération"}
                   </span>
                 </div>
               ) : (
-                <span className={`shrink-0 text-[10px] font-bold px-2 py-0.5 rounded uppercase tracking-wide ${isPause ? "bg-gray-100 text-gray-500" : "bg-blue-50 text-blue-700"}`}>
+                <span className={`shrink-0 text-[11px] font-bold px-2 py-0.5 rounded uppercase tracking-wide ${isPause ? "bg-gray-100 text-gray-700" : "bg-blue-50 text-blue-700"}`}>
                   {isPause ? "Pause" : "Génération"}
                 </span>
               )}
@@ -761,7 +769,7 @@ function BlocsEditor({ jtId, blocs, onReload }) {
                       onChange={(e) => setEditForm((f) => ({ ...f, heure_debut: e.target.value }))}
                       className="border rounded px-2 py-1 text-sm font-mono w-28 focus:outline-none focus:ring-1 focus:ring-amber-400"
                     />
-                    <span className="text-black/30">→</span>
+                    <span className="text-gray-700">→</span>
                     <input
                       type="time"
                       value={editForm.heure_fin}
@@ -771,7 +779,7 @@ function BlocsEditor({ jtId, blocs, onReload }) {
                   </div>
                   {!isPause && (
                     <div className="flex items-center gap-3 flex-wrap">
-                      <label className="flex items-center gap-1.5 text-xs text-black/50">
+                      <label className="flex items-center gap-1.5 text-xs text-gray-700">
                         Examen
                         <input
                           type="number" min="5" max="240"
@@ -782,7 +790,7 @@ function BlocsEditor({ jtId, blocs, onReload }) {
                         />
                         min
                       </label>
-                      <label className="flex items-center gap-1.5 text-xs text-black/50">
+                      <label className="flex items-center gap-1.5 text-xs text-gray-700">
                         Prépa
                         <input
                           type="number" min="0" max="120"
@@ -793,7 +801,7 @@ function BlocsEditor({ jtId, blocs, onReload }) {
                         />
                         min
                       </label>
-                      <label className="flex items-center gap-1.5 text-xs text-black/50">
+                      <label className="flex items-center gap-1.5 text-xs text-gray-700">
                         Transition
                         <input
                           type="number" min="0" max="120"
@@ -818,7 +826,7 @@ function BlocsEditor({ jtId, blocs, onReload }) {
                   )}
                   {!isPause && allMatieres.length > 0 && (
                     <div>
-                      <label className="text-[11px] text-black/40 mb-1 block">
+                      <label className="text-[11px] text-gray-700 mb-1 block">
                         Matières ({(editForm.matieres ?? []).length})
                       </label>
                       <div className="flex flex-wrap gap-1.5">
@@ -838,7 +846,7 @@ function BlocsEditor({ jtId, blocs, onReload }) {
                               style={{
                                 borderColor: sel ? ENSAE_RED : "transparent",
                                 backgroundColor: sel ? ENSAE_RED + "12" : "#F3F4F6",
-                                color: sel ? ENSAE_RED : "#666",
+                                color: sel ? ENSAE_RED : "#374151",
                               }}
                             >
                               {m.intitule}
@@ -857,7 +865,7 @@ function BlocsEditor({ jtId, blocs, onReload }) {
                       {bloc.heure_debut?.slice(0, 5)} → {bloc.heure_fin?.slice(0, 5)}
                     </span>
                     {!isPause && (
-                      <span className="text-xs text-black/35 flex gap-2">
+                      <span className="text-xs text-gray-700 flex gap-2">
                         {bloc.duree_minutes != null && <span>exam {bloc.duree_minutes}min</span>}
                         {bloc.preparation_minutes != null && <span>· prépa {bloc.preparation_minutes}min</span>}
                         {bloc.pause_minutes != null && <span>· transition {bloc.pause_minutes}min</span>}
@@ -869,7 +877,7 @@ function BlocsEditor({ jtId, blocs, onReload }) {
                     )}
                   </div>
                   {!isPause && bloc.matieres.length > 0 && (
-                    <span className="text-xs text-black/40">{bloc.matieres.join(" · ")}</span>
+                    <span className="text-xs text-gray-700">{bloc.matieres.join(" · ")}</span>
                   )}
                 </div>
               )}
@@ -888,7 +896,7 @@ function BlocsEditor({ jtId, blocs, onReload }) {
                     </button>
                     <button
                       onClick={cancelEdit}
-                      className="px-3 py-1.5 rounded-lg text-xs text-black/50 hover:bg-black/5 transition"
+                      className="px-3 py-1.5 rounded-lg text-xs text-gray-700 hover:bg-black/5 transition"
                     >
                       Annuler
                     </button>
@@ -897,7 +905,7 @@ function BlocsEditor({ jtId, blocs, onReload }) {
                   <>
                     <button
                       onClick={() => startEdit(bloc)}
-                      className="p-1.5 rounded text-black/30 hover:text-black/60 hover:bg-black/5 transition"
+                      className="p-1.5 rounded text-gray-700 hover:text-black/60 hover:bg-black/5 transition"
                       title="Modifier l'heure"
                     >
                       <Pencil className="h-3.5 w-3.5" />
@@ -905,7 +913,7 @@ function BlocsEditor({ jtId, blocs, onReload }) {
                     <button
                       onClick={() => moveBloc(bloc, -1)}
                       disabled={idx === 0}
-                      className="p-1.5 rounded text-black/30 hover:text-black/60 hover:bg-black/5 transition disabled:opacity-20"
+                      className="p-1.5 rounded text-gray-700 hover:text-black/60 hover:bg-black/5 transition disabled:opacity-20"
                       title="Monter"
                     >
                       <ChevronUp className="h-3.5 w-3.5" />
@@ -913,7 +921,7 @@ function BlocsEditor({ jtId, blocs, onReload }) {
                     <button
                       onClick={() => moveBloc(bloc, 1)}
                       disabled={idx === sorted.length - 1}
-                      className="p-1.5 rounded text-black/30 hover:text-black/60 hover:bg-black/5 transition disabled:opacity-20"
+                      className="p-1.5 rounded text-gray-700 hover:text-black/60 hover:bg-black/5 transition disabled:opacity-20"
                       title="Descendre"
                     >
                       <ChevronDown className="h-3.5 w-3.5" />
@@ -1147,15 +1155,15 @@ export default function InterfaceAdminENSAEPlanning() {
           </div>
           <div>
             <h1 className="text-xl font-bold text-black/90">Journée type — Vue matricielle</h1>
-            <p className="text-xs text-black/40">Sélectionnez un gabarit pour visualiser et modifier les créneaux</p>
+            <p className="text-xs text-gray-700">Sélectionnez un gabarit pour visualiser et modifier les créneaux</p>
           </div>
         </div>
 
         {/* Sélection journée type */}
         <div className="bg-white rounded-2xl border border-black/5 shadow-sm p-5">
-          <p className="text-xs font-semibold text-black/40 uppercase tracking-wide mb-3">Gabarit de journée</p>
+          <p className="text-xs font-semibold text-gray-700 uppercase tracking-wide mb-3">Gabarit de journée</p>
           {journeeTypes.length === 0 ? (
-            <p className="text-sm text-black/30">Aucune journée type disponible. Créez-en une dans l'onglet "Journées types".</p>
+            <p className="text-sm text-gray-700">Aucune journée type disponible. Créez-en une dans l'onglet "Journées types".</p>
           ) : (
             <div className="flex flex-wrap gap-2">
               {journeeTypes.map((jt) => {
@@ -1171,7 +1179,7 @@ export default function InterfaceAdminENSAEPlanning() {
                     }}
                   >
                     <span className="text-sm font-semibold text-black/80">{jt.nom}</span>
-                    <span className="text-[11px] text-black/40 mt-0.5">
+                    <span className="text-[11px] text-gray-700 mt-0.5">
                       {jt.duree_defaut_minutes}min · prép. {jt.preparation_defaut_minutes}min
                     </span>
                   </button>
@@ -1195,16 +1203,16 @@ export default function InterfaceAdminENSAEPlanning() {
               <div className="flex-1 min-w-0 space-y-4">
                 {loading ? (
                   <div className="flex items-center justify-center py-20">
-                    <RefreshCw className="h-6 w-6 animate-spin text-black/20" />
+                    <RefreshCw className="h-6 w-6 animate-spin text-gray-700" />
                   </div>
                 ) : (
                   <>
                     {/* Matrice */}
                     {blocGeneration.length === 0 ? (
                       <div className="bg-white rounded-2xl border border-black/5 shadow-sm p-10 text-center">
-                        <LayoutGrid className="h-8 w-8 mx-auto mb-3 text-black/15" />
-                        <p className="text-sm text-black/40">Ce gabarit n'a pas de bloc GENERATION.</p>
-                        <p className="text-xs text-black/25 mt-1">Ajoutez un bloc ci-dessous.</p>
+                        <LayoutGrid className="h-8 w-8 mx-auto mb-3 text-gray-400" />
+                        <p className="text-sm text-gray-700">Ce gabarit n'a pas de bloc GENERATION.</p>
+                        <p className="text-xs text-gray-700 mt-1">Ajoutez un bloc ci-dessous.</p>
                       </div>
                     ) : (
                       <>
@@ -1303,13 +1311,13 @@ export default function InterfaceAdminENSAEPlanning() {
 
               {/* Droite : appliquer au planning */}
               <div className="w-72 shrink-0 bg-white rounded-2xl border border-black/5 shadow-sm p-5 space-y-4 sticky top-6">
-                <p className="text-xs font-semibold text-black/40 uppercase tracking-wide">
+                <p className="text-xs font-semibold text-gray-700 uppercase tracking-wide">
                   Appliquer au planning
                 </p>
 
                 <div className="space-y-3">
                   <div>
-                    <label className="text-xs text-black/50 mb-1 block">Planning</label>
+                    <label className="text-xs text-gray-700 mb-1 block">Planning</label>
                     <select
                       value={selPlanningId}
                       onChange={(e) => { setSelPlanningId(e.target.value); setApplyDates(new Set()); setPlageDu(""); setPlageAu(""); reinitialiserResultat(); }}
@@ -1432,8 +1440,8 @@ export default function InterfaceAdminENSAEPlanning() {
                 {/* Résumé JT */}
                 {selectedJT && N > 0 && (
                   <div className="pt-4 border-t border-black/5 space-y-1.5">
-                    <p className="text-[10px] text-black/30 font-semibold uppercase tracking-wide">Résumé</p>
-                    <div className="text-xs text-black/50 space-y-1">
+                    <p className="text-[11px] text-gray-700 font-semibold uppercase tracking-wide">Résumé</p>
+                    <div className="text-xs text-gray-700 space-y-1">
                       <div className="flex justify-between items-center">
                         <span>Candidats / session</span>
                         <span
@@ -1451,7 +1459,7 @@ export default function InterfaceAdminENSAEPlanning() {
                         <span>Créneaux / session</span>
                         <span className={`font-medium ${debordements > 0 ? "text-amber-600" : "text-black/70"}`}>
                           {actualCreneaux}
-                          {debordements > 0 && <span className="ml-1 text-[10px]">({debordements} hors fenêtre)</span>}
+                          {debordements > 0 && <span className="ml-1 text-[11px]">({debordements} hors fenêtre)</span>}
                         </span>
                       </div>
                       <div className="flex justify-between">

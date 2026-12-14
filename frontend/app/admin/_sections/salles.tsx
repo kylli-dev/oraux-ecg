@@ -849,7 +849,7 @@ export function SallesSection() {
                             <select
                               value={d?.salle_id ?? ""}
                               onChange={(e) => setD({ salle_id: e.target.value ? Number(e.target.value) : null })}
-                              className="border rounded-lg px-2 py-1 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-black/15 min-w-[120px]"
+                              className="border rounded-lg px-2 py-1 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-black/15 w-36 max-w-full"
                             >
                               <option value="">— Aucune —</option>
                               {activeSalles.map((s) => <option key={s.id} value={s.id} disabled={s.id === d?.salle_preparation_id}>{s.intitule}{s.id === d?.salle_preparation_id ? " — déjà salle de préparation" : ""}</option>)}
@@ -859,7 +859,7 @@ export function SallesSection() {
                             <select
                               value={d?.salle_preparation_id ?? ""}
                               onChange={(e) => setD({ salle_preparation_id: e.target.value ? Number(e.target.value) : null })}
-                              className="border rounded-lg px-2 py-1 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-black/15 min-w-[120px]"
+                              className="border rounded-lg px-2 py-1 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-black/15 w-36 max-w-full"
                             >
                               <option value="">— Aucune —</option>
                               {activeSalles.map((s) => <option key={s.id} value={s.id} disabled={s.id === d?.salle_id}>{s.intitule}{s.id === d?.salle_id ? " — déjà salle d'examen" : ""}</option>)}
@@ -869,7 +869,7 @@ export function SallesSection() {
                             <select
                               value={d?.surveillant_id ?? ""}
                               onChange={(e) => setD({ surveillant_id: e.target.value ? Number(e.target.value) : null })}
-                              className="border rounded-lg px-2 py-1 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-black/15 min-w-[140px]"
+                              className="border rounded-lg px-2 py-1 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-black/15 w-52 max-w-full"
                             >
                               <option value="">— Aucun —</option>
                               {surveillants.filter((s) => s.actif).map((s) => (
@@ -881,7 +881,7 @@ export function SallesSection() {
                             <select
                               value={d?.surveillant2_id ?? ""}
                               onChange={(e) => setD({ surveillant2_id: e.target.value ? Number(e.target.value) : null })}
-                              className="border rounded-lg px-2 py-1 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-black/15 min-w-[140px]"
+                              className="border rounded-lg px-2 py-1 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-black/15 w-52 max-w-full"
                             >
                               <option value="">— Aucun —</option>
                               {surveillants.filter((s) => s.actif).map((s) => (
@@ -1433,7 +1433,7 @@ export function SallesSection() {
                                   onChange={(ev) => assignSalleSingle(ep.id, "salle_id", ev.target.value ? Number(ev.target.value) : null)}
                                   disabled={saving === -1}
                                   title={conflit(occ.salles, ep.salle_id) ? `Salle déjà utilisée sur ce créneau (${occ.salles.get(ep.salle_id!)})` : undefined}
-                                  className={`border rounded-lg px-2 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-black/15 min-w-[120px] ${bordure(conflit(occ.salles, ep.salle_id))}`}
+                                  className={`border rounded-lg px-2 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-black/15 w-36 max-w-full ${bordure(conflit(occ.salles, ep.salle_id))}`}
                                 >
                                   <option value="">— Aucune —</option>
                                   {optionsOccupees(activeSalles, nomSalle, avecAutreRole(occ.salles, ep.salle_preparation_id, "salle de préparation de ce créneau"), ep.salle_id)}
@@ -1445,7 +1445,7 @@ export function SallesSection() {
                                   onChange={(ev) => assignSalleSingle(ep.id, "salle_preparation_id", ev.target.value ? Number(ev.target.value) : null)}
                                   disabled={saving === -1}
                                   title={conflit(occ.prepas, ep.salle_preparation_id) ? `Salle utilisée pour un examen pendant la préparation (${occ.prepas.get(ep.salle_preparation_id!)})` : undefined}
-                                  className={`border rounded-lg px-2 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-black/15 min-w-[120px] ${bordure(conflit(occ.prepas, ep.salle_preparation_id))}`}
+                                  className={`border rounded-lg px-2 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-black/15 w-36 max-w-full ${bordure(conflit(occ.prepas, ep.salle_preparation_id))}`}
                                 >
                                   <option value="">— Aucune —</option>
                                   {optionsOccupees(activeSalles, nomSalle, avecAutreRole(occ.prepas, ep.salle_id, "salle d'examen de ce créneau"), ep.salle_preparation_id)}
@@ -1457,7 +1457,7 @@ export function SallesSection() {
                                   onChange={(ev) => assignSalleSingle(ep.id, "surveillant_id", ev.target.value ? Number(ev.target.value) : null)}
                                   disabled={saving === -1}
                                   title={conflit(occ.survs, ep.surveillant_id) ? `Chevauchement : surveille aussi en même temps ${occ.survs.get(ep.surveillant_id!)}` : undefined}
-                                  className={`border rounded-lg px-2 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-black/15 min-w-[140px] ${bordure(conflit(occ.survs, ep.surveillant_id))}`}
+                                  className={`border rounded-lg px-2 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-black/15 w-52 max-w-full ${bordure(conflit(occ.survs, ep.surveillant_id))}`}
                                 >
                                   <option value="">— Aucun —</option>
                                   {/* Le 2ᵉ surveillant de la même épreuve n'est pas proposé en 1er */}
@@ -1470,7 +1470,7 @@ export function SallesSection() {
                                   onChange={(ev) => assignSalleSingle(ep.id, "surveillant2_id", ev.target.value ? Number(ev.target.value) : null)}
                                   disabled={saving === -1}
                                   title={conflit(occ.survs, ep.surveillant2_id) ? `Chevauchement : surveille aussi en même temps ${occ.survs.get(ep.surveillant2_id!)}` : undefined}
-                                  className={`border rounded-lg px-2 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-black/15 min-w-[140px] ${bordure(conflit(occ.survs, ep.surveillant2_id))}`}
+                                  className={`border rounded-lg px-2 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-black/15 w-52 max-w-full ${bordure(conflit(occ.survs, ep.surveillant2_id))}`}
                                 >
                                   <option value="">— Aucun —</option>
                                   {optionsOccupees(surveillants.filter((s) => s.actif && s.id !== ep.surveillant_id), nomSurv, occ.survs, ep.surveillant2_id, false, false)}

@@ -867,7 +867,7 @@ export function Btn({
 }: {
   label: string;
   onClick?: () => void;
-  variant?: "primary" | "ghost" | "danger";
+  variant?: "primary" | "secondary" | "ghost" | "danger";
   icon?: React.ElementType;
   disabled?: boolean;
   small?: boolean;
@@ -879,6 +879,8 @@ export function Btn({
   const vars = {
     // Survol : rouge plus foncé (une opacité réduite donnait l'air d'un bouton désactivé)
     primary: `text-white bg-[#C62828] hover:bg-[#A51F1F]`,
+    // Action importante mais répétée (une par ligne) : contour rouge, sans aplat
+    secondary: `text-[#C62828] border border-[#C62828]/30 bg-white hover:bg-red-50`,
     ghost: `text-gray-800 hover:bg-black/5`,
     danger: `text-red-600 bg-red-50 hover:bg-red-100`,
   };
