@@ -59,6 +59,7 @@ function PasswordInput(props: Omit<React.InputHTMLAttributes<HTMLInputElement>, 
   return (
     <div className="relative">
       <input
+        autoComplete="new-password"
         {...props}
         type={visible ? "text" : "password"}
         className="w-full pl-3 pr-9 py-2 rounded-lg border border-black/10 text-sm focus:outline-none focus:ring-2 focus:ring-black/10 bg-white"
@@ -949,6 +950,8 @@ export function ParametragesSection() {
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Nom d'utilisateur">
                 <Input
+                  autoComplete="off"
+                  name="nouvel-admin-identifiant"
                   value={newAdminUsername}
                   onChange={(e) => setNewAdminUsername(e.target.value)}
                   placeholder="ex. jdupont"
@@ -957,6 +960,8 @@ export function ParametragesSection() {
               <Field label="Adresse email (recommandé)">
                 <Input
                   type="email"
+                  autoComplete="off"
+                  name="nouvel-admin-email"
                   value={newAdminEmail}
                   onChange={(e) => setNewAdminEmail(e.target.value)}
                   placeholder="prenom.nom@ensae.fr"
