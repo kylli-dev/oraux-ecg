@@ -8,7 +8,7 @@
 //    (backend/app/core/captcha.py). Sans NEXT_PUBLIC_TURNSTILE_SITE_KEY, il est désactivé.
 
 import { useEffect, useRef, useState } from "react";
-import { Check, X } from "lucide-react";
+import { Check } from "lucide-react";
 
 // ── Mots de passe ─────────────────────────────────────────────────────────────
 
@@ -32,12 +32,12 @@ export const MESSAGE_REGLES =
 // Liste des règles, cochées au fil de la saisie
 export function ReglesMotDePasse({ valeur, className = "" }: { valeur: string; className?: string }) {
   return (
-    <ul className={`grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-1 text-xs ${className}`} aria-live="polite">
+    <ul className={`grid grid-cols-1 gap-y-1 text-xs ${className}`} aria-live="polite">
       {reglesMotDePasse(valeur).map((r) => (
         <li key={r.label} className={`flex items-center gap-1.5 ${r.ok ? "text-green-800" : "text-gray-800"}`}>
           {r.ok
             ? <Check className="h-3.5 w-3.5 shrink-0" aria-hidden />
-            : <X className="h-3.5 w-3.5 shrink-0 text-gray-700" aria-hidden />}
+            : <span className="grid h-3.5 w-3.5 shrink-0 place-items-center" aria-hidden><span className="h-1.5 w-1.5 rounded-full bg-gray-500" /></span>}
           <span>{r.label}</span>
           <span className="sr-only">{r.ok ? "(respecté)" : "(manquant)"}</span>
         </li>

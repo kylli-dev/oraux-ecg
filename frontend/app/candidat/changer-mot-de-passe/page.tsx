@@ -120,7 +120,6 @@ export default function ChangerMotDePassePage() {
                 value={value}
                 onChange={(e) => set(e.target.value)}
                 autoComplete={auto}
-                placeholder="••••••••"
                 className={`${inputClass} pr-11`}
                 style={inputStyle}
               />

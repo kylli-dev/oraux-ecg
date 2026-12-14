@@ -105,7 +105,6 @@ function ResetForm() {
                   type={shown ? "text" : "password"}
                   value={value}
                   onChange={(e) => set(e.target.value)}
-                  placeholder="••••••••"
                   autoComplete="new-password"
                   className={`${inputClass} pr-11`}
                   style={inputStyle}

@@ -39,6 +39,8 @@ type InscriptionActive = {
   date: string;
   statut: string;
   epreuves: EpreuveOut[];
+  modifiable?: boolean;
+  motif_non_modifiable?: string | null;
 };
 
 // ── Helpers ─────────────────────────────────────────────────────────────────────
@@ -300,7 +302,7 @@ export default function CandidatPlanningPage() {
                   {formatDate(inscription.date)}
                 </p>
               </div>
-              {!clos && (
+              {!clos && inscription.modifiable !== false && (
                 <button
                   onClick={() => setConfirmDesinscription(true)}
                   disabled={actionLoading}
@@ -334,6 +336,11 @@ export default function CandidatPlanningPage() {
           Les inscriptions sont closes : le planning des oraux est fermé. Vous ne pouvez plus
           vous inscrire ni changer de créneau. Vos notes restent consultables dans
           « Mes notes » dès leur publication.
+        </Alert>
+      ) : inscription && inscription.modifiable === false ? (
+        // Préavis dépassé (ou changements interdits) : une phrase plutôt qu'une liste vide
+        <Alert tone="info">
+          {inscription.motif_non_modifiable ?? "Il n'est plus possible de changer de créneau."}
         </Alert>
       ) : (<>
       {/* ── Triplets disponibles ── */}

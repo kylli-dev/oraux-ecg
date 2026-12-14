@@ -113,7 +113,9 @@ export default function AccueilCandidatPage() {
     ? actions
         .filter((a) => a.href !== "/candidat/liste-attente")
         .map((a) => a.href === "/candidat/planning" ? { ...a, desc: "Consulter votre créneau d'oral." } : a)
-    : actions;
+    : inscription
+      ? actions.filter((a) => a.href !== "/candidat/liste-attente")
+      : actions;
 
   return (
     <div className="max-w-3xl mx-auto px-4 py-10">

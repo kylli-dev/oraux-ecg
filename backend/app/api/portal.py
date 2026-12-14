@@ -184,6 +184,10 @@ class InscriptionActiveOut(BaseModel):
     date: Date
     statut: str
     epreuves: List[TripletEpreuveOut]
+    # Faux si le candidat ne peut plus changer de créneau ni se désinscrire (préavis dépassé,
+    # ou changements interdits sur ce planning) ; la raison est donnée pour l'affichage
+    modifiable: bool = True
+    motif_non_modifiable: Optional[str] = None
 
 
 # ── Auth ───────────────────────────────────────────────────────────────────────
@@ -691,11 +695,21 @@ def get_inscription(
 
     # Récupérer la date depuis la première épreuve
     first_dj = db.get(DemiJournee, eps[0].demi_journee_id)
+    # Mêmes règles que la désinscription (annuler_inscription) : la page n'affiche pas
+    # d'action que le serveur refuserait
+    planning = db.get(Planning, db.get(Candidat, candidat_id).planning_id)
+    motif = None
+    if planning is not None and planning.interdire_changement_creneau:
+        motif = "Les changements de créneau ne sont pas autorisés pour ces oraux."
+    elif planning is not None and first_dj.date < _cutoff_date(planning):
+        motif = "Vos oraux sont trop proches : il n'est plus possible de changer de créneau ni de vous désinscrire."
     return InscriptionActiveOut(
         id=insc.id,
         date=first_dj.date,
         statut=insc.statut,
         epreuves=epreuves_out,
+        modifiable=motif is None,
+        motif_non_modifiable=motif,
     )
 
 
