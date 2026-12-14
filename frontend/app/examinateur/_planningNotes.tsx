@@ -142,7 +142,13 @@ function versCreneauEdt(ep: Epreuve): CreneauEdt {
   };
 }
 
-function StatsBloc({ label, data, accent }: { label: string; data: StatsMatiere; accent: boolean }) {
+// Nombre à la française : « 12,12 » et non « 12.12 »
+const fr = (n: number | null | undefined, decimales = 2) =>
+  n == null ? "—" : n.toLocaleString("fr-FR", { minimumFractionDigits: decimales, maximumFractionDigits: decimales });
+
+function StatsBloc({ label, data, accent: accentDemande }: { label: string; data: StatsMatiere; accent: boolean }) {
+  // Fond rouge pâle seulement s'il y a des notes : vide, ce n'est pas une alerte
+  const accent = accentDemande && data.count > 0;
   return (
     <div
       className={`rounded-xl p-4 border ${accent ? "" : "bg-gray-50 border-gray-100"}`}
@@ -155,9 +161,9 @@ function StatsBloc({ label, data, accent }: { label: string; data: StatsMatiere;
         <div className="grid grid-cols-2 gap-3">
           {[
             ["Candidats", String(data.count)],
-            ["Moyenne", data.moyenne?.toFixed(2) ?? "—"],
-            ["Écart-type", data.ecart_type?.toFixed(2) ?? "—"],
-            ["Min / Max", `${data.min} / ${data.max}`],
+            ["Moyenne", fr(data.moyenne)],
+            ["Écart-type", fr(data.ecart_type)],
+            ["Min / Max", `${data.min?.toLocaleString("fr-FR", { maximumFractionDigits: 2 }) ?? "—"} / ${data.max?.toLocaleString("fr-FR", { maximumFractionDigits: 2 }) ?? "—"}`],
           ].map(([l, v]) => (
             <div key={l}>
               <p className="text-[11px] font-medium text-gray-700">{l}</p>
@@ -373,7 +379,7 @@ export function PlanningNotes({ mode }: { mode: ModeExaminateur }) {
   const pctValidees = avecCandidat.length ? Math.round((nbValidees / avecCandidat.length) * 100) : 0;
 
   const pastille = (actif: boolean, majuscule = true) =>
-    `shrink-0 px-3 py-1.5 rounded-full text-sm font-medium border transition${majuscule ? " capitalize" : ""} ${
+    `shrink-0 px-3 py-1.5 rounded-full text-sm font-medium border transition${majuscule ? " first-letter:uppercase" : ""} ${
       actif ? "text-white shadow-sm" : "bg-white text-gray-900 border-gray-300 hover:border-gray-400"
     }`;
 
@@ -543,7 +549,7 @@ export function PlanningNotes({ mode }: { mode: ModeExaminateur }) {
               <section key={date}>
                 <h2 className="flex items-center gap-2 text-sm font-semibold text-gray-900 uppercase tracking-wide mb-3">
                   <CalendarDays className="h-4 w-4" style={{ color: RED }} />
-                  <span className="capitalize">{formatDate(date)}</span>
+                  <span className="inline-block first-letter:uppercase">{formatDate(date)}</span>
                   <span className="ml-auto text-xs font-medium normal-case tracking-normal text-gray-700">
                     {eps.length} créneau{eps.length > 1 ? "x" : ""}
                   </span>
@@ -606,7 +612,7 @@ export function PlanningNotes({ mode }: { mode: ModeExaminateur }) {
                                 style={{ borderColor: RED + "55", backgroundColor: RED + "0D" }}
                               >
                                 <MapPin className="h-3 w-3" style={{ color: RED }} />
-                                Salle : {ep.salle_intitule}
+                                Salle {ep.salle_intitule}
                               </span>
                             )}
                           </div>
@@ -721,7 +727,7 @@ export function PlanningNotes({ mode }: { mode: ModeExaminateur }) {
                               <Clock className="h-4 w-4 shrink-0 text-gray-700" />
                               <p className="text-sm text-gray-900">
                                 La note pourra être saisie à partir de <strong className="tabular-nums">{ep.heure_debut}</strong>
-                                {" "}le <span className="capitalize">{formatDate(ep.date)}</span>, au début de l&apos;épreuve.
+                                {" "}le {formatDate(ep.date)}, au début de l&apos;épreuve.
                               </p>
                             </div>
                           )}
@@ -737,7 +743,7 @@ export function PlanningNotes({ mode }: { mode: ModeExaminateur }) {
                                     inputMode="decimal"
                                     value={raw}
                                     onChange={(e) => setDrafts((d) => ({ ...d, [ep.id]: e.target.value }))}
-                                    placeholder="—"
+                                    aria-label="Note sur 20"
                                     disabled={locked}
                                     className={`w-24 pl-3 pr-9 py-1.5 text-base font-semibold text-gray-900 text-center rounded-lg border bg-white focus:outline-none focus:ring-2 transition tabular-nums disabled:bg-gray-100 disabled:text-gray-700 ${
                                       raw && !valid

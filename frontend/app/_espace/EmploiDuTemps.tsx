@@ -247,7 +247,7 @@ export function EmploiDuTemps({
 
       {/* ── Jour affiché, options et légende ── */}
       <div className={`flex flex-wrap items-center gap-x-4 gap-y-2 ${pleinEcran ? "mb-3" : "px-4 pt-3 pb-2"}`}>
-        <p className="text-base font-bold text-gray-900 capitalize">
+        <p className="text-base font-bold text-gray-900 first-letter:uppercase">
           {titreJour}
           {estAujourdhui && <span className="ml-2 text-xs font-bold uppercase" style={{ color: RED }}>aujourd&apos;hui</span>}
         </p>
@@ -269,8 +269,8 @@ export function EmploiDuTemps({
         {legende.filter((l) => libres || !l.libre).map((l) => (
           <span key={l.label} className="flex items-center gap-1.5">
             <span
-              className={`h-3.5 w-4 rounded-sm ${l.libre ? "border border-dashed border-gray-400" : ""}`}
-              style={{ backgroundColor: l.teinte.fond, boxShadow: `inset 3px 0 0 ${l.teinte.barre}` }}
+              className={`h-2.5 w-2.5 shrink-0 rounded-full ${l.libre ? "border border-dashed border-gray-500" : ""}`}
+              style={{ backgroundColor: l.libre ? l.teinte.fond : l.teinte.barre }}
             />
             {l.label}
           </span>
@@ -314,7 +314,7 @@ export function EmploiDuTemps({
                     <div className="flex items-center justify-center gap-2 border-b border-gray-200 bg-white px-2" style={{ height: ENTETE_COLONNE_PX }}>
                       <DoorOpen className="h-4 w-4 shrink-0" style={{ color: RED }} />
                       <span className="text-sm font-bold text-gray-900 truncate">{salle ? `Salle ${salle}` : "Sans salle"}</span>
-                      <span className="text-[11px] text-gray-700 shrink-0">{nbCand} cand.</span>
+                      <span className="text-[11px] text-gray-700 shrink-0">{nbCand} candidat{nbCand > 1 ? "s" : ""}</span>
                     </div>
 
                     <div className="relative" style={{ height: hauteur }}>

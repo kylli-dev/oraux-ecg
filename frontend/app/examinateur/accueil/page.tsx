@@ -22,8 +22,10 @@ type ExaminateurMe = {
 // Champs utiles au résumé (le détail est sur la page planning)
 type EpreuveResume = {
   date: string;
+  heure_debut?: string;
   candidat_id: number | null;
   note_statut: string | null;
+  statut?: string | null;
 };
 
 function authHeaders() {
@@ -102,6 +104,11 @@ export default function ExaminateurAccueilPage() {
   const n = new Date();
   const today = `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, "0")}-${String(n.getDate()).padStart(2, "0")}`;
   const prochaine = epreuves ? [...new Set(epreuves.map((e) => e.date))].sort().find((d) => d >= today) : undefined;
+  // 1. Notes en attente : épreuves commencées, avec un candidat présent, sans note validée
+  const commencee = (e: EpreuveResume) => new Date(`${e.date}T${(e.heure_debut ?? "00:00").slice(0, 5)}:00`) <= n;
+  const aNoter = (epreuves ?? []).filter((e) => e.candidat_id && e.statut !== "ABSENT" && commencee(e));
+  const nbASaisir = aNoter.filter((e) => !e.note_statut).length;
+  const nbProvisoires = aNoter.filter((e) => e.note_statut === "BROUILLON").length;
 
   return (
     <div className="max-w-3xl mx-auto px-4 py-10">
@@ -145,6 +152,22 @@ export default function ExaminateurAccueilPage() {
             </div>
           )}
 
+          {(nbASaisir > 0 || nbProvisoires > 0) && (
+            <Link
+              href="/examinateur/notes"
+              className="group mt-5 flex items-center gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-amber-950 hover:bg-amber-100 transition"
+            >
+              <PenLine className="h-5 w-5 shrink-0 text-amber-800" />
+              <p className="min-w-0 flex-1 text-sm">
+                {nbASaisir > 0 && <strong>{nbASaisir} note{nbASaisir > 1 ? "s" : ""} à saisir</strong>}
+                {nbASaisir > 0 && nbProvisoires > 0 && " · "}
+                {nbProvisoires > 0 && <strong>{nbProvisoires} note{nbProvisoires > 1 ? "s" : ""} provisoire{nbProvisoires > 1 ? "s" : ""} à valider</strong>}
+              </p>
+              <span className="hidden sm:inline text-sm font-semibold whitespace-nowrap">Mes notes</span>
+              <ChevronRight className="h-4 w-4 shrink-0 group-hover:translate-x-0.5 transition" />
+            </Link>
+          )}
+
           {epreuves && (prochaine ? (
             // Cliquable : « Mon planning » s'ouvre par défaut sur la journée la plus proche
             <Link
@@ -153,7 +176,7 @@ export default function ExaminateurAccueilPage() {
             >
               <div className="min-w-0 flex-1">
                 <p className="text-[11px] font-medium uppercase tracking-wide text-gray-700">Prochaine journée</p>
-                <p className="text-lg font-bold text-gray-900 capitalize truncate">
+                <p className="text-lg font-bold text-gray-900 first-letter:uppercase truncate">
                   {prochaine === today ? "aujourd'hui" : formatDate(prochaine)}
                 </p>
               </div>
