@@ -208,7 +208,7 @@ export default function SurveillantAujourdhuiPage() {
       <PageHeader
         icon={<CalendarCheck className="h-6 w-6" />}
         title="Aujourd'hui"
-        subtitle={<><span className="capitalize">{titreJour}</span> · il est {enHeure(minutes)}</>}
+        subtitle={<><span className="inline-block first-letter:uppercase">{titreJour}</span> · il est {enHeure(minutes)}</>}
         actions={
           <button
             onClick={() => charger()}
@@ -229,7 +229,7 @@ export default function SurveillantAujourdhuiPage() {
             {prochaineDate && (
               <p className="text-sm text-gray-800 mt-1">
                 Prochaine journée :{" "}
-                <strong className="capitalize">
+                <strong>
                   {new Date(prochaineDate + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}
                 </strong>
               </p>

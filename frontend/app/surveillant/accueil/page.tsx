@@ -141,7 +141,7 @@ export default function SurveillantAccueilPage() {
             >
               <div className="min-w-0 flex-1">
                 <p className="text-[11px] font-medium uppercase tracking-wide text-gray-700">Prochain passage</p>
-                <p className="text-lg font-bold text-gray-900 capitalize truncate">
+                <p className="text-lg font-bold text-gray-900 first-letter:uppercase truncate">
                   {prochaine === today ? "aujourd'hui" : formatDate(prochaine)}
                 </p>
               </div>

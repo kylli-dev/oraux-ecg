@@ -149,7 +149,8 @@ export function PlanningSurveillant({ vue }: { vue: "liste" | "edt" }) {
     if (dateInitialisee || epreuves.length === 0) return;
     setDateInitialisee(true);
     if (creneauDemande) return;
-    setFilterDate(journeeLaPlusProche(epreuves.map((e) => e.date)));
+    const avecCandidat = epreuves.filter((e) => e.candidat_id).map((e) => e.date);
+    setFilterDate(journeeLaPlusProche(avecCandidat.length ? avecCandidat : epreuves.map((e) => e.date)));
   }, [epreuves, dateInitialisee, creneauDemande]);
 
   // Clic sur un bloc de l'emploi du temps : ouvre Liste & présences sur ce créneau
@@ -260,17 +261,23 @@ export function PlanningSurveillant({ vue }: { vue: "liste" | "edt" }) {
     return acc;
   }, {});
 
-  // Résumé des présences sur l'ensemble du planning
-  const attendus = epreuves.filter((e) => e.candidat_id).length;
-  const absents = epreuves.filter((e) => e.candidat_id && e.statut === "ABSENT").length;
-  const presents = epreuves.filter((e) => e.candidat_id && etatPointage(e) === "present").length;
+  // Résumé des présences de la journée affichée (la liste ne montre qu'une journée)
+  const duJour = epreuves.filter((e) => e.candidat_id && (!filterDate || e.date === filterDate));
+  const attendus = duJour.length;
+  const absents = duJour.filter((e) => e.statut === "ABSENT").length;
+  const presents = duJour.filter((e) => etatPointage(e) === "present").length;
+  // Créneaux terminés dont le candidat n'a été pointé ni présent ni absent
+  const termine = (e: Epreuve) => new Date(`${e.date}T${e.heure_fin.slice(0, 5)}:00`) < new Date();
+  const nonPointes = duJour.filter((e) => etatPointage(e) === "attendu" && termine(e)).length;
 
   // Filtre par jour : une liste déroulante avec jour précédent / suivant, plutôt qu'une
   // rangée de pastilles qui s'allongeait avec le nombre de dates
   const aujourdhui = new Date().toLocaleDateString("sv-SE"); // AAAA-MM-JJ, heure locale
   const indexDate = filterDate ? dates.indexOf(filterDate) : -1;
-  const libelleJour = (d: string) =>
-    new Date(d + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+  const libelleJour = (d: string) => {
+    const t = new Date(d + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+    return t.charAt(0).toUpperCase() + t.slice(1);
+  };
   const flecheCls =
     "h-full px-2.5 grid place-items-center text-gray-900 hover:bg-gray-50 transition disabled:opacity-30 disabled:hover:bg-transparent";
 
@@ -315,13 +322,18 @@ export function PlanningSurveillant({ vue }: { vue: "liste" | "edt" }) {
 
         {/* ── Résumé ── */}
         {!loading && epreuves.length > 0 && (
-          <div className="grid grid-cols-3 gap-3">
+          <div className={`grid gap-3 ${nonPointes > 0 ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3"}`}>
             {[
               { label: "Candidats attendus", valeur: attendus, cls: "text-gray-900" },
               { label: "Présents", valeur: presents, cls: presents ? "text-green-800" : "text-gray-900" },
               { label: "Absents", valeur: absents, cls: absents ? "text-amber-800" : "text-gray-900" },
+              ...(nonPointes > 0 ? [{ label: "Non pointés", valeur: nonPointes, cls: "text-orange-700", alerte: true }] : []),
             ].map((r) => (
-              <div key={r.label} className="bg-white rounded-2xl border border-black/5 shadow-sm px-4 py-3">
+              <div
+                key={r.label}
+                title={"alerte" in r ? "Créneaux terminés : candidat pointé ni présent ni absent" : undefined}
+                className={`rounded-2xl border shadow-sm px-4 py-3 ${"alerte" in r ? "bg-orange-50 border-orange-200" : "bg-white border-black/5"}`}
+              >
                 <p className="text-[11px] font-medium uppercase tracking-wide text-gray-700">{r.label}</p>
                 <p className={`text-2xl font-bold tabular-nums ${r.cls}`}>{r.valeur}</p>
               </div>
@@ -366,7 +378,7 @@ export function PlanningSurveillant({ vue }: { vue: "liste" | "edt" }) {
                 <select
                   value={filterDate}
                   onChange={(e) => setFilterDate(e.target.value)}
-                  className="border-x border-gray-300 bg-white px-3 text-sm font-medium text-gray-900 capitalize focus:outline-none cursor-pointer"
+                  className="border-x border-gray-300 bg-white px-3 text-sm font-medium text-gray-900 focus:outline-none cursor-pointer"
                   aria-label="Jour"
                 >
                   {dates.map((d) => (
@@ -466,7 +478,7 @@ export function PlanningSurveillant({ vue }: { vue: "liste" | "edt" }) {
               <section key={date}>
                 <h2 className="flex items-center gap-2 text-sm font-semibold text-gray-900 uppercase tracking-wide mb-3">
                   <CalendarDays className="h-4 w-4" style={{ color: RED }} />
-                  <span className="capitalize">{formatDate(date)}</span>
+                  <span>{formatDate(date)}</span>
                   <span className="ml-auto text-xs font-medium normal-case tracking-normal text-gray-700">
                     {eps.length} créneau{eps.length > 1 ? "x" : ""}
                   </span>
@@ -478,8 +490,10 @@ export function PlanningSurveillant({ vue }: { vue: "liste" | "edt" }) {
                   </div>
                 )}
                 <div className="bg-white rounded-2xl border border-black/5 shadow-sm overflow-hidden divide-y divide-gray-100">
-                  {eps.map((ep) => {
+                  {eps.map((ep, idx) => {
                     const isAbsent = ep.statut === "ABSENT";
+                    const binome = (e: Epreuve) => `${e.est_second_surveillant ? 2 : 1}|${e.co_surveillant ?? ""}`;
+                    const montrerBinome = (ep.est_second_surveillant || !!ep.co_surveillant) && (idx === 0 || binome(eps[idx - 1]) !== binome(ep));
                     const isEmpty = !ep.candidat_id;
                     const busy = toggling.has(ep.id);
 
@@ -540,7 +554,7 @@ export function PlanningSurveillant({ vue }: { vue: "liste" | "edt" }) {
                             {ep.salle_preparation_intitule && (
                               <span className="inline-flex items-center gap-1 rounded-full border border-gray-300 bg-white px-2.5 py-0.5 text-xs font-medium text-gray-900">
                                 <MapPin className="h-3 w-3" />
-                                Prépa : {ep.salle_preparation_intitule}
+                                Prépa {ep.salle_preparation_intitule}
                               </span>
                             )}
                             {ep.salle_intitule && (
@@ -549,15 +563,15 @@ export function PlanningSurveillant({ vue }: { vue: "liste" | "edt" }) {
                                 style={{ borderColor: RED + "55", backgroundColor: RED + "0D" }}
                               >
                                 <MapPin className="h-3 w-3" style={{ color: RED }} />
-                                Salle : {ep.salle_intitule}
+                                Salle {ep.salle_intitule}
                               </span>
                             )}
                           </div>
 
                           {/* Examinateur + sujet (+ rôle et binôme quand le créneau a deux surveillants) */}
-                          {(ep.examinateur_nom || ep.planche_nom || ep.est_second_surveillant || ep.co_surveillant) && (
+                          {(ep.examinateur_nom || ep.planche_nom || montrerBinome) && (
                             <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-gray-800">
-                              {(ep.est_second_surveillant || ep.co_surveillant) && (
+                              {montrerBinome && (
                                 <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1">
                                   <span className="rounded-full border border-gray-300 bg-gray-50 px-2 py-0.5 text-xs font-semibold text-gray-900 whitespace-nowrap">
                                     {ep.est_second_surveillant ? "2ᵉ surveillant" : "1er surveillant"}
