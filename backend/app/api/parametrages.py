@@ -432,13 +432,112 @@ def update_matiere(matiere_id: int, body: MatiereUpdate, db: Session = Depends(g
     return m
 
 
+def _nom_entree(x) -> str:
+    """Une matière de bloc est soit un nom, soit {"nom": …, "duree_minutes": …}."""
+    return x.get("nom", "") if isinstance(x, dict) else x
+
+
+def _cite(liste, intitule: str) -> bool:
+    return any(_nom_entree(x) == intitule for x in liste or [])
+
+
+def _usages_matiere(db: Session, intitule: str) -> dict:
+    """Où le nom de la matière est recopié (les épreuves, notes, blocs de journée type,
+    fiches examinateurs et salles par défaut gardent le texte, pas l'id)."""
+    from app.models.epreuve import Epreuve
+    from app.models.note import Note
+    from app.models.journee_type_bloc import JourneeTypeBloc
+    from app.models.examinateur import Examinateur
+    from app.models.planning_salle_defaut import PlanningMatiereSalleDefaut
+    return {
+        "épreuve(s)": db.query(Epreuve.id).filter(Epreuve.matiere == intitule).count(),
+        "note(s)": db.query(Note.id).filter(Note.matiere == intitule).count(),
+        "bloc(s) de journée type": sum(1 for b in db.query(JourneeTypeBloc).all() if _cite(b.matieres, intitule)),
+        "examinateur(s)": sum(1 for x in db.query(Examinateur).all() if _cite(x.matieres, intitule)),
+        "salle(s) par défaut": db.query(PlanningMatiereSalleDefaut.id).filter(PlanningMatiereSalleDefaut.matiere == intitule).count(),
+    }
+
+
+def _decrire_usages(usages: dict) -> str:
+    return ", ".join(f"{n} {quoi}" for quoi, n in usages.items() if n)
+
+
 @router.delete("/matieres/{matiere_id}", status_code=204)
 def delete_matiere(matiere_id: int, db: Session = Depends(get_db)):
     m = db.get(Matiere, matiere_id)
     if not m:
         raise HTTPException(status_code=404, detail="Matière introuvable")
+    # Supprimer une matière encore utilisée laisserait son nom dans les épreuves et les
+    # journées types (qui continueraient d'en générer) sans pouvoir l'y retirer
+    usages = _usages_matiere(db, m.intitule)
+    if any(usages.values()):
+        raise HTTPException(status_code=409, detail=(
+            f"« {m.intitule} » est encore utilisée ({_decrire_usages(usages)}). "
+            "Fusionnez-la dans une autre matière, ou désactivez-la."
+        ))
     db.delete(m)
     db.commit()
+
+
+class FusionMatiereIn(BaseModel):
+    vers_id: int
+
+
+@router.post("/matieres/{matiere_id}/fusionner")
+def fusionner_matiere(matiere_id: int, body: FusionMatiereIn, db: Session = Depends(get_db)):
+    """Renomme partout la matière `matiere_id` en `vers_id` (épreuves, notes, blocs de
+    journée type, fiches examinateurs, salles par défaut, planches), puis la supprime.
+    Pour un doublon comme « Math » / « Maths »."""
+    from app.models.epreuve import Epreuve
+    from app.models.note import Note
+    from app.models.journee_type_bloc import JourneeTypeBloc
+    from app.models.examinateur import Examinateur
+    from app.models.planning_salle_defaut import PlanningMatiereSalleDefaut
+    from app.models.planche import Planche
+    from app.models.planche_historique import PlancheHistorique
+
+    source, cible = db.get(Matiere, matiere_id), db.get(Matiere, body.vers_id)
+    if not source or not cible:
+        raise HTTPException(status_code=404, detail="Matière introuvable")
+    if source.id == cible.id:
+        raise HTTPException(status_code=422, detail="Choisissez une autre matière que celle à fusionner.")
+    ancien, nouveau = source.intitule, cible.intitule
+    usages = _usages_matiere(db, ancien)
+
+    def remplacer(liste):
+        # « Math » → « Maths » sans doublon si les deux y étaient déjà (la première entrée
+        # gagne) ; une entrée {"nom": …} garde ses durées
+        res, vus = [], set()
+        for x in liste:
+            if _nom_entree(x) == ancien:
+                x = {**x, "nom": nouveau} if isinstance(x, dict) else nouveau
+            if _nom_entree(x) not in vus:
+                vus.add(_nom_entree(x))
+                res.append(x)
+        return res
+
+    db.query(Epreuve).filter(Epreuve.matiere == ancien).update({Epreuve.matiere: nouveau}, synchronize_session=False)
+    db.query(Note).filter(Note.matiere == ancien).update({Note.matiere: nouveau}, synchronize_session=False)
+    db.query(PlancheHistorique).filter(PlancheHistorique.matiere == ancien).update(
+        {PlancheHistorique.matiere: nouveau}, synchronize_session=False)
+    db.query(Planche).filter(Planche.matiere_id == source.id).update({Planche.matiere_id: cible.id}, synchronize_session=False)
+    for b in db.query(JourneeTypeBloc).all():
+        if _cite(b.matieres, ancien):
+            b.matieres = remplacer(b.matieres)
+    for x in db.query(Examinateur).all():
+        if _cite(x.matieres, ancien):
+            x.matieres = remplacer(x.matieres)
+    # Salles par défaut : celles de la matière cible priment ; sinon reprises telles quelles
+    for d in db.query(PlanningMatiereSalleDefaut).filter(PlanningMatiereSalleDefaut.matiere == ancien).all():
+        deja = db.query(PlanningMatiereSalleDefaut.id).filter_by(planning_id=d.planning_id, matiere=nouveau).first()
+        if deja:
+            db.delete(d)
+        else:
+            d.matiere = nouveau
+    db.delete(source)
+    oublier_cache_matieres(db)
+    db.commit()
+    return {"fusionnee": ancien, "dans": nouveau, "renommes": _decrire_usages(usages) or "aucune référence"}
 
 
 # ── Salles ──────────────────────────────────────────────────────────────────────

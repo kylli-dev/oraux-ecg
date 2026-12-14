@@ -345,6 +345,32 @@ function ReferentielSection({
     }
   };
 
+  // Matières : fusion d'un doublon (« Math » → « Maths ») — renomme partout puis supprime
+  const [fusion, setFusion] = useState<{ item: ReferentielItem; versId: number | "" } | null>(null);
+  const [fusionEnCours, setFusionEnCours] = useState(false);
+  const handleFusion = async () => {
+    if (!fusion || fusion.versId === "") return;
+    const cible = items.find((i) => i.id === fusion.versId);
+    if (!cible) return;
+    if (!await confirm(
+      `Fusionner « ${fusion.item.intitule} » dans « ${cible.intitule} » ? Ses épreuves, notes, journées types, fiches examinateurs et salles par défaut passeront sur « ${cible.intitule} », puis « ${fusion.item.intitule} » sera supprimée.`,
+      { confirmLabel: "Fusionner", danger: true },
+    )) return;
+    setFusionEnCours(true);
+    try {
+      const res = await post<{ fusionnee: string; dans: string; renommes: string }>(
+        `parametrages/matieres/${fusion.item.id}/fusionner`, { vers_id: cible.id },
+      );
+      toast.success(`« ${res.fusionnee} » fusionnée dans « ${res.dans} » (${res.renommes})`);
+      setFusion(null);
+      load();
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setFusionEnCours(false);
+    }
+  };
+
   const actives = items.filter((i) => i.active);
   const inactives = items.filter((i) => !i.active);
 
@@ -392,7 +418,26 @@ function ReferentielSection({
           </div>
         ) : (
           <div className="divide-y divide-black/5">
-            {actives.map((item) => (
+            {actives.map((item) => fusion?.item.id === item.id ? (
+              <div key={item.id} className="flex flex-wrap items-center gap-2 px-5 py-3 bg-amber-50/60">
+                <span className="text-sm text-gray-900">
+                  Fusionner <strong>{item.intitule}</strong> dans
+                </span>
+                <select
+                  aria-label={`Matière qui remplace ${item.intitule}`}
+                  value={fusion.versId}
+                  onChange={(e) => setFusion({ item, versId: e.target.value ? Number(e.target.value) : "" })}
+                  className="rounded-lg border border-black/15 bg-white px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-black/10"
+                >
+                  <option value="">— Choisir —</option>
+                  {items.filter((i) => i.id !== item.id).map((i) => (
+                    <option key={i.id} value={i.id}>{i.intitule}{i.active ? "" : " (inactive)"}</option>
+                  ))}
+                </select>
+                <Btn label={fusionEnCours ? "…" : "Fusionner"} small onClick={handleFusion} disabled={fusionEnCours || fusion.versId === ""} />
+                <Btn label="Annuler" small variant="ghost" onClick={() => setFusion(null)} disabled={fusionEnCours} />
+              </div>
+            ) : (
               <div key={item.id} className="flex items-center gap-3 px-5 py-3">
                 <span className="flex-1 text-sm font-medium text-gray-900">{item.intitule}</span>
                 {entite === "matieres" && (
@@ -418,8 +463,18 @@ function ReferentielSection({
                 >
                   Désactiver
                 </button>
+                {entite === "matieres" && items.length > 1 && (
+                  <button
+                    onClick={() => setFusion({ item, versId: "" })}
+                    title="Doublon (ex. « Math » / « Maths ») : tout passer sur une autre matière, puis supprimer celle-ci"
+                    className="text-xs text-gray-800 hover:text-black transition px-2 py-1 rounded border border-black/10 hover:border-black/30"
+                  >
+                    Fusionner…
+                  </button>
+                )}
                 <button
                   onClick={() => handleDelete(item)}
+                  aria-label={`Supprimer ${item.intitule}`}
                   className="text-gray-700 hover:text-red-500 transition"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
