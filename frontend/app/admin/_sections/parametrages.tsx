@@ -383,7 +383,7 @@ function ReferentielSection({
             {inactives.length > 0 && (
               <>
                 <div className="px-5 py-2 bg-black/[0.02]">
-                  <span className="text-[10px] font-semibold text-gray-700 uppercase tracking-wide">
+                  <span className="text-[11px] font-semibold text-gray-700 uppercase tracking-wide">
                     Inactives ({inactives.length})
                   </span>
                 </div>
@@ -976,7 +976,7 @@ export function ParametragesSection() {
                       <div className="flex items-center gap-2">
                         <span className="text-sm font-medium text-gray-900 truncate">{a.username}</span>
                         {a.role === "super_admin" && (
-                          <span className="text-[10px] font-semibold uppercase tracking-wide text-amber-700 bg-amber-50 border border-amber-200 rounded px-1.5 py-0.5 shrink-0">
+                          <span className="text-[11px] font-semibold uppercase tracking-wide text-amber-700 bg-amber-50 border border-amber-200 rounded px-1.5 py-0.5 shrink-0">
                             Super-admin
                           </span>
                         )}

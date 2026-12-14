@@ -352,19 +352,19 @@ export default function AdminPage() {
         {mobileSidebar && (
           <motion.div
             initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
+            animate={{ opacity: 1, transition: { duration: 0.25, ease: [0.23, 1, 0.32, 1] } }}
+            exit={{ opacity: 0, transition: { duration: 0.2, ease: [0.23, 1, 0.32, 1] } }}
             className="fixed inset-0 z-50 md:hidden"
           >
             <div
               className="absolute inset-0 bg-black/40"
               onClick={() => setMobileSidebar(false)}
             />
+            {/* Menu mobile : glissement net, sans rebond (ouverture 250 ms, fermeture plus rapide) */}
             <motion.div
-              initial={{ x: -240 }}
-              animate={{ x: 0 }}
-              exit={{ x: -240 }}
-              transition={{ type: "spring", stiffness: 280, damping: 26 }}
+              initial={{ transform: "translateX(-100%)" }}
+              animate={{ transform: "translateX(0%)", transition: { duration: 0.25, ease: [0.23, 1, 0.32, 1] } }}
+              exit={{ transform: "translateX(-100%)", transition: { duration: 0.2, ease: [0.23, 1, 0.32, 1] } }}
               className="absolute left-0 top-0 h-full"
             >
               <Sidebar active={section} onSelect={switchSection} nbConflits={nbConflits} nbCreneauxUrgents={nbCreneauxUrgents} onNotification={ouvrirNotification} onRecherche={() => { setMobileSidebar(false); setRechercheOuverte(true); }} />

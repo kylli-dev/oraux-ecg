@@ -113,19 +113,19 @@ export function ConflitsSection() {
                           </div>
                           <div className="grid grid-cols-2 gap-2">
                             <div className="rounded-lg bg-blue-50 px-3 py-2">
-                              <p className="text-[10px] text-blue-400 font-medium uppercase tracking-wide mb-0.5">Candidat</p>
+                              <p className="text-[11px] text-blue-400 font-medium uppercase tracking-wide mb-0.5">Candidat</p>
                               <p className="text-sm font-semibold text-blue-900">{c.candidat_prenom} {c.candidat_nom}</p>
                               <p className="text-xs text-blue-300">#{c.candidat_id}</p>
                             </div>
                             <div className="rounded-lg bg-purple-50 px-3 py-2">
-                              <p className="text-[10px] text-purple-400 font-medium uppercase tracking-wide mb-0.5">Examinateur</p>
+                              <p className="text-[11px] text-purple-400 font-medium uppercase tracking-wide mb-0.5">Examinateur</p>
                               <p className="text-sm font-semibold text-purple-900">{c.examinateur_prenom} {c.examinateur_nom}</p>
                               <p className="text-xs text-purple-300">#{c.examinateur_id}</p>
                             </div>
                           </div>
                         </div>
                         <div className="shrink-0 rounded-lg px-3 py-2 text-center" style={{ backgroundColor: RED + "12" }}>
-                          <p className="text-[10px] font-medium mb-0.5" style={{ color: RED }}>UAI</p>
+                          <p className="text-[11px] font-medium mb-0.5" style={{ color: RED }}>UAI</p>
                           <p className="text-sm font-bold font-mono" style={{ color: RED }}>{c.code_uai}</p>
                         </div>
                       </div>

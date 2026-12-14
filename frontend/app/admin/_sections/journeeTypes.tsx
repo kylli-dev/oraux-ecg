@@ -88,7 +88,7 @@ function BlocTimeline({
         {TL_HOURS.map((h) => (
           <div
             key={h}
-            className="absolute right-1 text-[10px] font-mono text-gray-700 -translate-y-1/2"
+            className="absolute right-1 text-[11px] font-mono text-gray-700 -translate-y-1/2"
             style={{ top: `${((h * 60 - TL_START) / TL_TOTAL) * 100}%` }}
           >
             {h}h
@@ -111,7 +111,7 @@ function BlocTimeline({
           />
         ))}
         <div
-          className="absolute left-1.5 text-[9px] font-medium text-gray-700 -translate-y-1/2"
+          className="absolute left-1.5 text-[11px] font-medium text-gray-700 -translate-y-1/2"
           style={{ top: `${((12 * 60 - TL_START) / TL_TOTAL) * 100}%` }}
         >
           midi
@@ -130,7 +130,7 @@ function BlocTimeline({
             <div
               key={bloc.id}
               onClick={(e) => { e.stopPropagation(); onSelect(selected ? null : bloc.id); }}
-              className={`absolute left-2 right-2 rounded-lg cursor-pointer transition-all overflow-hidden ${
+              className={`absolute left-2 right-2 rounded-lg cursor-pointer transition-[background-color,box-shadow] duration-150 overflow-hidden ${
                 isGen
                   ? selected
                     ? "bg-blue-500 ring-2 ring-blue-300 shadow-lg"
@@ -147,7 +147,7 @@ function BlocTimeline({
                     ? bloc.matieres.length ? bloc.matieres.join(" · ") : "GENERATION"
                     : "PAUSE"}
                 </div>
-                <div className="text-[10px] text-white/70">
+                <div className="text-[11px] text-white/70">
                   {hm(bloc.heure_debut)} – {hm(bloc.heure_fin)}
                   {isGen && ` · ${bloc.nb_slots ?? bloc.matieres.length ** 2} créneaux`}
                 </div>
@@ -374,7 +374,7 @@ function JourneeTypeEditor({ jt, onRename }: { jt: JourneeType; onRename?: (newN
 
         {selPlanning && (
           <div className="mt-5 pt-4 border-t border-black/5">
-            <p className="text-[10px] text-gray-700 font-medium uppercase tracking-wide mb-1">
+            <p className="text-[11px] text-gray-700 font-medium uppercase tracking-wide mb-1">
               Plage du planning
             </p>
             <p className="text-xs text-gray-800">
@@ -1684,7 +1684,7 @@ function CreateJourneeTypeForm({ onSuccess, editJt }: { onSuccess: () => void; e
               {allMC.map((mc) => (
                 <th key={mc.nom} className="text-center px-3 py-2 font-semibold border-b border-black/8 text-gray-900 whitespace-nowrap">
                   {mc.nom}
-                  <span className="block text-[10px] font-normal text-gray-700">{mc.duree_minutes}' · {mc.preparation_minutes}' prépa</span>
+                  <span className="block text-[11px] font-normal text-gray-700">{mc.duree_minutes}' · {mc.preparation_minutes}' prépa</span>
                 </th>
               ))}
             </tr>

@@ -39,7 +39,7 @@ function EnvBadge() {
   };
   return (
     <span
-      className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${styles[env] ?? "bg-gray-400 text-gray-900"}`}
+      className={`text-[11px] font-bold px-1.5 py-0.5 rounded ${styles[env] ?? "bg-gray-400 text-gray-900"}`}
     >
       {label[env] ?? env.toUpperCase()}
     </span>
@@ -138,7 +138,7 @@ export function Sidebar({
         {groupes.map(({ titre, items }) => (
           <div key={titre ?? "accueil"} className="mb-2">
             {titre && (
-              <div className="px-3 pt-2 pb-1 text-[10px] uppercase tracking-widest text-white/70 font-semibold">
+              <div className="px-3 pt-2 pb-1 text-[11px] uppercase tracking-widest text-white/70 font-semibold">
                 {titre}
               </div>
             )}

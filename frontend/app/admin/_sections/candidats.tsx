@@ -124,11 +124,11 @@ function BadgeNonPublie({ manques, planningId, date }: { manques?: string[]; pla
       className="inline-flex flex-col items-end gap-0.5 mr-2 align-middle"
       title="L'admin peut tout de même inscrire un candidat sur ce créneau."
     >
-      <span className="text-[10px] font-semibold text-orange-800 bg-orange-50 border border-orange-300 px-1.5 py-0.5 rounded">
+      <span className="text-[11px] font-semibold text-orange-800 bg-orange-50 border border-orange-300 px-1.5 py-0.5 rounded">
         Non visible candidats
       </span>
       {manques.map((m) => (
-        <span key={m} className="text-[10px] text-orange-800 whitespace-nowrap">
+        <span key={m} className="text-[11px] text-orange-800 whitespace-nowrap">
           Manque <LigneManque ligne={m} planningId={planningId} date={date} />
         </span>
       ))}
@@ -866,7 +866,7 @@ function CommentaireCandidat({ candidatId, initial, onSaved }: { candidatId: num
 
   return (
     <div>
-      <p className="text-[10px] font-semibold text-gray-700 uppercase tracking-wide mb-2">Commentaire</p>
+      <p className="text-[11px] font-semibold text-gray-700 uppercase tracking-wide mb-2">Commentaire</p>
       <textarea
         value={texte}
         onChange={(e) => setTexte(e.target.value)}
@@ -1125,7 +1125,7 @@ function CandidatGestionDrawer({
               <div className="p-4 space-y-4">
                 {/* Identity */}
                 <div>
-                  <p className="text-[10px] font-semibold text-gray-700 uppercase tracking-wide mb-2">Identité</p>
+                  <p className="text-[11px] font-semibold text-gray-700 uppercase tracking-wide mb-2">Identité</p>
                   <dl className="space-y-1.5 text-xs">
                     <div className="flex gap-1.5 flex-wrap"><dt className="text-gray-700 w-12 shrink-0">Email</dt><dd className="break-all min-w-0">{fiche.email}</dd></div>
                     {fiche.tel_portable && <div className="flex gap-1.5"><dt className="text-gray-700 w-12 shrink-0">Tél.</dt><dd>{fiche.tel_portable}</dd></div>}
@@ -1147,7 +1147,7 @@ function CandidatGestionDrawer({
                 {/* Incidents signalés par les surveillants */}
                 {(fiche.incidents ?? []).length > 0 && (
                   <div>
-                    <p className="text-[10px] font-semibold text-gray-700 uppercase tracking-wide mb-2">Incidents signalés</p>
+                    <p className="text-[11px] font-semibold text-gray-700 uppercase tracking-wide mb-2">Incidents signalés</p>
                     <div className="flex flex-col gap-1.5">
                       {(fiche.incidents ?? []).map((i) => (
                         <div key={i.epreuve_id} className="rounded-lg border border-black/15 bg-white px-2.5 py-1.5 text-xs text-gray-900">
@@ -1156,7 +1156,7 @@ function CandidatGestionDrawer({
                           </p>
                           <p className="whitespace-pre-line mt-0.5">{i.texte}</p>
                           {i.signale_par && (
-                            <p className="text-[10px] text-gray-700 mt-0.5">
+                            <p className="text-[11px] text-gray-700 mt-0.5">
                               Signalé par {i.signale_par}
                               {i.signale_le && ` le ${new Date(i.signale_le).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}`}
                             </p>
@@ -1170,10 +1170,10 @@ function CandidatGestionDrawer({
                 {/* Liste d'attente */}
                 {fiche.liste_attente.length > 0 && (
                   <div>
-                    <p className="text-[10px] font-semibold text-gray-700 uppercase tracking-wide mb-2">Liste d&apos;attente</p>
+                    <p className="text-[11px] font-semibold text-gray-700 uppercase tracking-wide mb-2">Liste d&apos;attente</p>
                     <div className="flex flex-col gap-1">
                       {fiche.liste_attente.map(la => (
-                        <span key={la.date} className="text-[10px] bg-amber-50 text-amber-700 border border-amber-200 px-2 py-0.5 rounded">
+                        <span key={la.date} className="text-[11px] bg-amber-50 text-amber-700 border border-amber-200 px-2 py-0.5 rounded">
                           {new Date(la.date + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" })}
                         </span>
                       ))}
@@ -1206,7 +1206,7 @@ function CandidatGestionDrawer({
                       ].map(({ label, val }) => (
                         <div key={label} className="flex items-center justify-between gap-1">
                           <div>
-                            <p className="text-[9px] text-gray-700 uppercase">{label}</p>
+                            <p className="text-[11px] text-gray-700 uppercase">{label}</p>
                             <p className="text-xs font-mono font-medium truncate max-w-[100px]">{val}</p>
                           </div>
                           <button
@@ -1357,7 +1357,7 @@ function CandidatGestionDrawer({
                 </p>
                 <button
                   onClick={() => { setModeLibre(o => !o); setLibresDate(""); setLibresData({}); setSelection({}); }}
-                  className={`text-[10px] px-2.5 py-1 rounded-lg border transition ${modeLibre ? "bg-orange-50 text-orange-700 border-orange-200 hover:bg-orange-100" : "bg-gray-50 text-gray-800 border-gray-200 hover:bg-gray-100"}`}
+                  className={`text-[11px] px-2.5 py-1 rounded-lg border transition ${modeLibre ? "bg-orange-50 text-orange-700 border-orange-200 hover:bg-orange-100" : "bg-gray-50 text-gray-800 border-gray-200 hover:bg-gray-100"}`}
                 >
                   {modeLibre ? "← Rotation N²" : "Assignation libre →"}
                 </button>
@@ -1456,19 +1456,19 @@ function CandidatGestionDrawer({
                                     <td className="px-3 py-2 text-right whitespace-nowrap">
                                       <BadgeNonPublie manques={t.manques_publication} planningId={planningId} date={t.date} />
                                       {t.type_slot === "PRERESERVEE" && (
-                                        <span className="mr-2 text-[10px] text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded">
+                                        <span className="mr-2 text-[11px] text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded">
                                           Préréservé
                                         </span>
                                       )}
                                       {t.type_slot === "INDISPONIBLE" && (
-                                        <span className="mr-2 text-[10px] text-gray-800 bg-gray-100 border border-gray-300 px-1.5 py-0.5 rounded" title={t.motif ?? undefined}>
+                                        <span className="mr-2 text-[11px] text-gray-800 bg-gray-100 border border-gray-300 px-1.5 py-0.5 rounded" title={t.motif ?? undefined}>
                                           Indisponible
                                         </span>
                                       )}
                                       <button
                                         onClick={() => doInscrire(t)}
                                         disabled={loadingAction}
-                                        className="text-[10px] px-2.5 py-1 rounded-lg text-white transition disabled:opacity-50 bg-[#C62828] hover:bg-[#B71C1C]"
+                                        className="text-[11px] px-2.5 py-1 rounded-lg text-white transition disabled:opacity-50 bg-[#C62828] hover:bg-[#B71C1C]"
                                       >
                                         Inscrire
                                       </button>
@@ -1504,7 +1504,7 @@ function CandidatGestionDrawer({
 
                   {Object.keys(libresData).length > 0 && (
                     <div className="space-y-2">
-                      <p className="text-[10px] text-gray-700">Choisir un créneau par matière (★ = préréservé)</p>
+                      <p className="text-[11px] text-gray-700">Choisir un créneau par matière (★ = préréservé)</p>
                       {Object.entries(libresData).map(([matiere, eps]) => (
                         <div key={matiere} className="flex items-center gap-2">
                           <span className="text-xs font-semibold w-24 shrink-0 truncate" title={matiere}>{matiere}</span>
@@ -1873,7 +1873,7 @@ function CompactageTab({
                             <div className="font-medium flex items-center gap-2">
                               {c.candidat_nom} {c.candidat_prenom}
                               {hasAbsence && (
-                                <span className="text-[10px] bg-red-100 text-red-600 px-1.5 py-0.5 rounded font-semibold">
+                                <span className="text-[11px] bg-red-100 text-red-600 px-1.5 py-0.5 rounded font-semibold">
                                   ABSENT PARTIEL
                                 </span>
                               )}
@@ -1898,7 +1898,7 @@ function CompactageTab({
                                         onClick={() => toggleAbsent(c.candidat_id, ep)}
                                         disabled={isBusy}
                                         title="Annuler l'absence"
-                                        className="text-[10px] px-1.5 py-0.5 rounded border border-red-300 bg-red-100 text-red-600 hover:bg-red-200 transition disabled:opacity-40"
+                                        className="text-[11px] px-1.5 py-0.5 rounded border border-red-300 bg-red-100 text-red-600 hover:bg-red-200 transition disabled:opacity-40"
                                       >
                                         {isBusy ? "…" : "✕ absent"}
                                       </button>
@@ -1907,7 +1907,7 @@ function CompactageTab({
                                         onClick={() => toggleAbsent(c.candidat_id, ep)}
                                         disabled={isBusy}
                                         title="Marquer absent sur cette épreuve"
-                                        className="text-[10px] px-1.5 py-0.5 rounded border border-black/15 text-gray-700 hover:border-red-300 hover:text-red-500 hover:bg-red-50 transition opacity-0 group-hover:opacity-100 disabled:opacity-40"
+                                        className="text-[11px] px-1.5 py-0.5 rounded border border-black/15 text-gray-700 hover:border-red-300 hover:text-red-500 hover:bg-red-50 transition opacity-0 group-hover:opacity-100 disabled:opacity-40"
                                       >
                                         {isBusy ? "…" : "absent"}
                                       </button>
@@ -2072,17 +2072,17 @@ function ListeAttenteTab({ planningId, candidatInitial = null }: { planningId: n
               <div className="font-medium truncate">{c.nom} {c.prenom}</div>
               <div className="flex items-center gap-1 mt-0.5 flex-wrap">
                 {c.code_candidat && <span className="font-mono text-gray-700">{c.code_candidat}</span>}
-                {c.profil && <span className="bg-blue-100 text-blue-700 px-1 rounded text-[10px]">{c.profil}</span>}
-                <span className="bg-amber-100 text-amber-700 px-1 rounded text-[10px]">{c.dates.length} date(s)</span>
+                {c.profil && <span className="bg-blue-100 text-blue-700 px-1 rounded text-[11px]">{c.profil}</span>}
+                <span className="bg-amber-100 text-amber-700 px-1 rounded text-[11px]">{c.dates.length} date(s)</span>
               </div>
-              <div className="text-[10px] text-gray-700 mt-0.5">depuis le {fmt_datetime(c.premier_enregistrement)}</div>
+              <div className="text-[11px] text-gray-700 mt-0.5">depuis le {fmt_datetime(c.premier_enregistrement)}</div>
             </button>
           ))}
           {filtered.length === 0 && (
             <p className="p-4 text-xs text-gray-700 text-center">Aucun résultat</p>
           )}
         </div>
-        <div className="px-3 py-2 border-t bg-black/[0.02] text-[10px] text-gray-700">
+        <div className="px-3 py-2 border-t bg-black/[0.02] text-[11px] text-gray-700">
           {liste.length} candidat(s) en liste d&apos;attente
         </div>
       </div>
@@ -2132,8 +2132,8 @@ function ListeAttenteTab({ planningId, candidatInitial = null }: { planningId: n
                     }`}
                   >
                     {new Date(d.date + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "long" })}
-                    {hasTriplets && <span className="ml-1 text-[10px]">({tripletsByDate[d.date].length} dispo.)</span>}
-                    {!hasTriplets && <span className="ml-1 text-[10px]">(complet)</span>}
+                    {hasTriplets && <span className="ml-1 text-[11px]">({tripletsByDate[d.date].length} dispo.)</span>}
+                    {!hasTriplets && <span className="ml-1 text-[11px]">(complet)</span>}
                   </span>
                 );
               })}
@@ -2194,14 +2194,14 @@ function ListeAttenteTab({ planningId, candidatInitial = null }: { planningId: n
                             <td className="px-4 py-2.5 text-right whitespace-nowrap">
                               <BadgeNonPublie manques={t.manques_publication} planningId={planningId} date={t.date} />
                               {t.type_slot === "PRERESERVEE" && (
-                                <span className="mr-2 text-[10px] text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded">
+                                <span className="mr-2 text-[11px] text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded">
                                   Préréservé
                                 </span>
                               )}
                               <button
                                 onClick={() => doInscrire(selected, t)}
                                 disabled={loadingAction}
-                                className="text-[10px] px-3 py-1.5 rounded-lg text-white transition disabled:opacity-50 bg-[#C62828] hover:bg-[#B71C1C] font-medium"
+                                className="text-[11px] px-3 py-1.5 rounded-lg text-white transition disabled:opacity-50 bg-[#C62828] hover:bg-[#B71C1C] font-medium"
                               >
                                 Inscrire
                               </button>
@@ -2378,9 +2378,9 @@ function GestionCandidatsTab({ planningId }: { planningId: number }) {
               <div className="font-medium truncate">{c.nom} {c.prenom}</div>
               <div className="flex items-center gap-1 mt-0.5 flex-wrap">
                 {c.code_candidat && <span className="font-mono text-gray-700">{c.code_candidat}</span>}
-                {c.is_inscrit && <span className="bg-green-100 text-green-700 px-1 py-0 rounded text-[10px]">Inscrit</span>}
-                {c.is_liste_attente && <span className="bg-amber-100 text-amber-700 px-1 py-0 rounded text-[10px]">L.A.</span>}
-                {c.commentaire && <span title={c.commentaire} className="bg-sky-100 text-sky-800 px-1 py-0 rounded text-[10px]">Commentaire</span>}
+                {c.is_inscrit && <span className="bg-green-100 text-green-700 px-1 py-0 rounded text-[11px]">Inscrit</span>}
+                {c.is_liste_attente && <span className="bg-amber-100 text-amber-700 px-1 py-0 rounded text-[11px]">L.A.</span>}
+                {c.commentaire && <span title={c.commentaire} className="bg-sky-100 text-sky-800 px-1 py-0 rounded text-[11px]">Commentaire</span>}
               </div>
             </button>
           ))}
@@ -2388,7 +2388,7 @@ function GestionCandidatsTab({ planningId }: { planningId: number }) {
             <p className="p-4 text-xs text-gray-700 text-center">Aucun candidat</p>
           )}
         </div>
-        <div className="px-3 py-2 border-t bg-black/[0.02] text-[10px] text-gray-700 flex justify-between">
+        <div className="px-3 py-2 border-t bg-black/[0.02] text-[11px] text-gray-700 flex justify-between">
           <span>{liste.filter(c => c.is_inscrit).length} inscrit(s)</span>
           <span>{liste.filter(c => c.is_liste_attente).length} en L.A.</span>
         </div>
@@ -2450,7 +2450,7 @@ function GestionCandidatsTab({ planningId }: { planningId: number }) {
                 <p className="text-xs font-semibold text-gray-800 mb-2">Liste d&apos;attente</p>
                 <div className="flex flex-wrap gap-1">
                   {fiche.liste_attente.map(la => (
-                    <span key={la.date} className="text-[10px] bg-amber-50 text-amber-700 border border-amber-200 px-2 py-0.5 rounded">
+                    <span key={la.date} className="text-[11px] bg-amber-50 text-amber-700 border border-amber-200 px-2 py-0.5 rounded">
                       {new Date(la.date + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" })}
                     </span>
                   ))}
@@ -2577,14 +2577,14 @@ function GestionCandidatsTab({ planningId }: { planningId: number }) {
                                   <td className="px-3 py-2 text-right whitespace-nowrap">
                                     <BadgeNonPublie manques={t.manques_publication} planningId={planningId} date={t.date} />
                                     {t.type_slot === "PRERESERVEE" && (
-                                      <span className="mr-2 text-[10px] text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded">
+                                      <span className="mr-2 text-[11px] text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded">
                                         Préréservé
                                       </span>
                                     )}
                                     <button
                                       onClick={() => doInscrire(t)}
                                       disabled={loadingAction}
-                                      className="text-[10px] px-2.5 py-1 rounded-lg text-white transition disabled:opacity-50 bg-[#C62828] hover:bg-[#B71C1C]"
+                                      className="text-[11px] px-2.5 py-1 rounded-lg text-white transition disabled:opacity-50 bg-[#C62828] hover:bg-[#B71C1C]"
                                     >
                                       Inscrire
                                     </button>

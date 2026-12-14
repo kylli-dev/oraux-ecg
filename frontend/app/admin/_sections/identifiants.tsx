@@ -64,7 +64,7 @@ export function CredentialsModal({
           ].map(({ label, value, key }) => (
             <div key={key} className="flex items-center justify-between bg-gray-50 rounded-lg border px-3 py-2">
               <div>
-                <p className="text-[10px] text-gray-700 uppercase tracking-wide">{label}</p>
+                <p className="text-[11px] text-gray-700 uppercase tracking-wide">{label}</p>
                 <p className="text-sm font-mono font-medium">{value}</p>
               </div>
               <button

@@ -207,7 +207,7 @@ export default function RechercheGlobale({ get, sections, onChoisir, onFermer }:
             placeholder="Candidat, examinateur, date d'oral (07/12), section…"
             className="flex-1 py-3.5 text-sm bg-transparent outline-none placeholder:text-gray-700"
           />
-          <kbd className="text-[10px] font-semibold text-gray-700 border border-black/15 rounded px-1.5 py-0.5">Échap</kbd>
+          <kbd className="text-[11px] font-semibold text-gray-700 border border-black/15 rounded px-1.5 py-0.5">Échap</kbd>
         </div>
         <div className="max-h-[60vh] overflow-y-auto py-2">
           {lignes === null ? (
@@ -219,7 +219,7 @@ export default function RechercheGlobale({ get, sections, onChoisir, onFermer }:
               const estRecents = b.cle === "recents";
               return (
                 <div key={b.cle} className="mb-1">
-                  <p className="flex items-center px-4 pt-2 pb-1 text-[10px] uppercase tracking-widest font-semibold text-gray-700">
+                  <p className="flex items-center px-4 pt-2 pb-1 text-[11px] uppercase tracking-widest font-semibold text-gray-700">
                     {estRecents && <Clock className="h-3 w-3 mr-1.5" />}
                     {b.titre}
                     {estRecents && (

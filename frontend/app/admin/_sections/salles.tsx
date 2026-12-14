@@ -1379,7 +1379,7 @@ export function SallesSection() {
                                         <div className="flex flex-col gap-1">
                                           {g.epreuves.map((e) => (
                                             <span key={e.id} className="whitespace-nowrap">
-                                              <span className="text-[9px] text-gray-700 font-mono mr-1">#{rangParallele.get(e.id)}</span>
+                                              <span className="text-[11px] text-gray-700 font-mono mr-1">#{rangParallele.get(e.id)}</span>
                                               <span className="text-xs font-bold px-2 py-0.5 rounded bg-gray-100 text-gray-900 tabular-nums">{e.triplet ?? "—"}</span>
                                             </span>
                                           ))}
@@ -1408,7 +1408,7 @@ export function SallesSection() {
                                             onClick={() => validerGroupe(g.epreuves.map((e) => e.id))}
                                             disabled={saving === -1}
                                             title="Confirmer que les salles de ce doublon ont bien été vérifiées"
-                                            className="text-[10px] px-1.5 py-0.5 rounded border border-amber-300 text-amber-700 bg-amber-50 hover:bg-amber-100 transition font-medium disabled:opacity-50"
+                                            className="text-[11px] px-1.5 py-0.5 rounded border border-amber-300 text-amber-700 bg-amber-50 hover:bg-amber-100 transition font-medium disabled:opacity-50"
                                           >
                                             Valider
                                           </button>
@@ -1425,7 +1425,7 @@ export function SallesSection() {
                                   </span>
                                 )}
                                 {(tailleCreneau.get(key) ?? 0) > 1 && (
-                                  <span className="text-[9px] text-gray-700 font-mono mr-1.5 align-middle">#{rangParallele.get(ep.id)}</span>
+                                  <span className="text-[11px] text-gray-700 font-mono mr-1.5 align-middle">#{rangParallele.get(ep.id)}</span>
                                 )}
                                 <select
                                   value={ep.salle_id ?? ""}

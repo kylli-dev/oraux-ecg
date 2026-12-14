@@ -820,14 +820,14 @@ function AffectationTab({ planningId, examinateurs, filtresInitiaux, onOuvrirExa
                             )}
                             {ep.heure_debut.slice(0,5)} – {ep.heure_fin.slice(0,5)}
                             {bloque && (
-                              <span title={bloque.detail} className="ml-1.5 text-[10px] bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded font-medium">{bloque.court}</span>
+                              <span title={bloque.detail} className="ml-1.5 text-[11px] bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded font-medium">{bloque.court}</span>
                             )}
                           </td>
                           <td className="px-4 py-3 font-medium text-xs text-gray-700 whitespace-nowrap">
                             {ep.matiere}
                             {estDoublon(ep) && (
                               <span
-                                className="ml-1.5 inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold align-middle"
+                                className="ml-1.5 inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-semibold align-middle"
                                 style={{ backgroundColor: "#EEF2FF", color: "#3730A3" }}
                                 title={`Créneau dédoublé : jury ${rangJury.get(ep.id)} sur ${tailleCreneau.get(cleCreneau(ep))}${ep.salle_intitule ? `, salle ${ep.salle_intitule}` : ", salle non affectée"}`}
                               >
@@ -1028,7 +1028,7 @@ function IndisponibilitesSection({ examinateurId, onLoad }: { examinateurId: num
         <span className="flex items-center gap-2">
           <span>Indisponibilités</span>
           {items.length > 0 && (
-            <span className="text-[10px] bg-amber-100 text-amber-700 rounded-full px-1.5 py-0.5 font-semibold">{items.length}</span>
+            <span className="text-[11px] bg-amber-100 text-amber-700 rounded-full px-1.5 py-0.5 font-semibold">{items.length}</span>
           )}
         </span>
         <span className="text-gray-700 text-xs">{open ? "▲" : "▼"}</span>

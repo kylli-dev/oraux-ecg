@@ -284,7 +284,7 @@ export function PretAPublierSection() {
                             {c.heure.slice(0, 5)} – {c.heureFin.slice(0, 5)}
                             {estUrgent(c) && (
                               <span
-                                className="block mt-0.5 font-sans text-[10px] font-semibold text-red-700"
+                                className="block mt-0.5 font-sans text-[11px] font-semibold text-red-700"
                                 title={avecInscrit(c) ? "Un candidat est déjà inscrit sur ce créneau incomplet" : "Créneau incomplet dans les 7 prochains jours"}
                               >
                                 ⚠ {avecInscrit(c) ? "Candidat inscrit" : "Sous 7 jours"}

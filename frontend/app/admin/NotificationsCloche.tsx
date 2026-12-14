@@ -118,7 +118,7 @@ export default function NotificationsCloche({
       >
         <Bell className="h-4 w-4" />
         {non_lues > 0 && (
-          <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-amber-400 text-[10px] font-bold text-gray-900 grid place-items-center">
+          <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-amber-400 text-[11px] font-bold text-gray-900 grid place-items-center">
             {non_lues > 99 ? "99+" : non_lues}
           </span>
         )}
@@ -158,7 +158,7 @@ export default function NotificationsCloche({
                 >
                   {label}
                   {nonLuesOnglet[k] > 0 && (
-                    <span className="ml-1.5 inline-grid place-items-center min-w-[18px] h-[18px] px-1 rounded-full bg-amber-400 text-[10px] font-bold text-gray-900">
+                    <span className="ml-1.5 inline-grid place-items-center min-w-[18px] h-[18px] px-1 rounded-full bg-amber-400 text-[11px] font-bold text-gray-900">
                       {nonLuesOnglet[k] > 99 ? "99+" : nonLuesOnglet[k]}
                     </span>
                   )}

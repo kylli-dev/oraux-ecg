@@ -842,7 +842,8 @@ export function Btn({
   // Retour au clic (léger enfoncement) et contour visible au clavier uniquement
   const base = `inline-flex items-center rounded-lg font-medium transition-[background-color,color,opacity,transform] duration-150 ease-out active:scale-[0.97] disabled:active:scale-100 motion-reduce:active:scale-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C62828]/50 focus-visible:ring-offset-1 disabled:opacity-50 ${size}`;
   const vars = {
-    primary: `text-white hover:opacity-90`,
+    // Survol : rouge plus foncé (une opacité réduite donnait l'air d'un bouton désactivé)
+    primary: `text-white bg-[#C62828] hover:bg-[#A51F1F]`,
     ghost: `text-gray-800 hover:bg-black/5`,
     danger: `text-red-600 bg-red-50 hover:bg-red-100`,
   };
@@ -852,7 +853,6 @@ export function Btn({
       onClick={onClick}
       disabled={disabled}
       className={`${base} ${vars[variant]}`}
-      style={variant === "primary" ? { backgroundColor: RED } : undefined}
     >
       {Icon && <Icon className={small ? "h-3.5 w-3.5" : "h-4 w-4"} />}
       {label}
@@ -872,7 +872,7 @@ export function Field({
   return (
     <div className="space-y-1">
       <label className="block text-xs font-medium text-gray-800 uppercase tracking-wide">{label}</label>
-      {hint && <p className="text-[10px] text-gray-700 -mt-0.5">{hint}</p>}
+      {hint && <p className="text-[11px] text-gray-700 -mt-0.5">{hint}</p>}
       {children}
     </div>
   );
@@ -1240,7 +1240,7 @@ function EpreuveRow({
               </span>
             )}
             {epreuve.salle_intitule && (
-              <span className="text-[10px] text-gray-700 font-mono">{epreuve.salle_intitule}</span>
+              <span className="text-[11px] text-gray-700 font-mono">{epreuve.salle_intitule}</span>
             )}
           </div>
         </div>
