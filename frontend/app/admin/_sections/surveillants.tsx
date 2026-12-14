@@ -214,7 +214,7 @@ function ChargeSurveillants({ planningId, surveillants }: { planningId: number; 
                             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5 text-xs text-gray-900">
                               {detail.map(({ e, role }) => (
                                 <div key={`${e.id}-${role}`} className="flex items-center gap-2 rounded-lg bg-white border border-black/5 px-2.5 py-1.5">
-                                  <span className="capitalize w-24 shrink-0 text-gray-800">{fmtJour(e.date)}</span>
+                                  <span className="inline-block first-letter:uppercase w-24 shrink-0 text-gray-800">{fmtJour(e.date)}</span>
                                   <span className="font-mono">{e.heure_debut.slice(0, 5)}</span>
                                   <span className="font-medium truncate">{e.matiere}</span>
                                   <span className="ml-auto text-gray-700 truncate">{e.salle_intitule ?? "sans salle"} · {role}</span>

@@ -981,7 +981,7 @@ export function Select(props: React.SelectHTMLAttributes<HTMLSelectElement>) {
   return (
     <select
       {...props}
-      className="w-full px-3 py-2 rounded-lg border border-black/10 text-sm focus:outline-none bg-white"
+      className="w-full px-3 py-2 rounded-lg border border-black/10 text-sm focus:outline-none focus:ring-2 focus:ring-black/10 bg-white"
     />
   );
 }
@@ -1558,7 +1558,7 @@ export function ApplyForm({
             <ul className="mt-2 space-y-0.5 text-xs text-gray-900">
               {results.map((r) => (
                 <li key={r.date}>
-                  ✓ <span className="capitalize">{formatDate(r.date)}</span> — {r.epreuves_created} épreuve(s)
+                  ✓ <span className="inline-block first-letter:uppercase">{formatDate(r.date)}</span> — {r.epreuves_created} épreuve(s)
                 </li>
               ))}
             </ul>
@@ -1673,7 +1673,7 @@ export function ApplyForm({
             {allDates.map((d) => (
               <label key={d} className="flex items-center gap-2.5 px-3 py-2 text-sm hover:bg-black/[0.02] cursor-pointer">
                 <input type="checkbox" checked={selectedDates.has(d)} onChange={() => toggleDate(d)} />
-                <span className="capitalize shrink-0">{formatDate(d)}</span>
+                <span className="inline-block first-letter:uppercase shrink-0">{formatDate(d)}</span>
                 {indicationDate(d, true)}
               </label>
             ))}

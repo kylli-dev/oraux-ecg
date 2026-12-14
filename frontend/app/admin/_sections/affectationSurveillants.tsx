@@ -376,7 +376,7 @@ export function AffectationSurveillants({ planningId, surveillants }: { planning
                       <input type="checkbox" checked={selection.has(e.id)} onChange={() => basculer(e.id)}
                         aria-label={`Cocher le créneau du ${e.date} à ${e.heure_debut.slice(0, 5)}`} className="accent-[#C62828] cursor-pointer" />
                     </td>
-                    <td className="px-3 py-2 capitalize whitespace-nowrap text-gray-900">{jour(e.date)}</td>
+                    <td className="px-3 py-2 first-letter:uppercase whitespace-nowrap text-gray-900">{jour(e.date)}</td>
                     <td className="px-3 py-2 whitespace-nowrap font-mono text-gray-900">{e.heure_debut.slice(0, 5)}–{e.heure_fin.slice(0, 5)}</td>
                     <td className="px-3 py-2 text-gray-900">{e.matiere}</td>
                     <td className="px-3 py-2 text-gray-900">{e.salle_intitule ?? <span className="italic text-gray-700">Sans salle</span>}</td>

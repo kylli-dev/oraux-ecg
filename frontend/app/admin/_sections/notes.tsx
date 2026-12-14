@@ -23,10 +23,10 @@ import {
   ChargementListe,
 } from "./commun";
 
-// Date affichée en jj-mm-aaaa (« 2026-12-02 » → « 02-12-2026 ») ; autre format : tel quel
+// Date courte, comme ailleurs dans l'admin (« 2026-12-02 » → « mer. 2 déc. ») ; autre format : tel quel
 const jjmmaaaa = (d: string | null | undefined) => {
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d ?? "");
-  return m ? `${m[3]}-${m[2]}-${m[1]}` : (d ?? "");
+  if (!/^\d{4}-\d{2}-\d{2}/.test(d ?? "")) return d ?? "";
+  return new Date(`${(d as string).slice(0, 10)}T12:00:00`).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" });
 };
 
 // ── NotesSection ───────────────────────────────────────────────────────────────
@@ -549,7 +549,7 @@ export function NotesSection() {
                         if (!n) {
                           return (
                             <React.Fragment key={mat}>
-                              <td className="px-2 py-2 text-center text-gray-700 border border-black/8" colSpan={3}>—</td>
+                              <td className="border border-black/8 bg-black/[0.03]" colSpan={3} title="Pas d'épreuve dans cette matière" />
                             </React.Fragment>
                           );
                         }
@@ -591,7 +591,7 @@ export function NotesSection() {
                               )}
                             </td>
                             <td className={`px-2 py-2 text-center border border-black/8 text-xs font-medium ${ecartColor}`}>
-                              {n.ecart !== null ? (n.ecart > 0 ? `+${fmtNote(n.ecart)}` : fmtNote(n.ecart)) : "—"}
+                              {n.ecart !== null ? (n.ecart > 0 ? `+${fmtNote(n.ecart)}` : fmtNote(n.ecart)) : ""}
                             </td>
                           </React.Fragment>
                         );
@@ -777,7 +777,7 @@ export function NotesSection() {
                               Enregistrer
                             </button>
                           ) : (
-                            <span className="text-xs text-gray-700" title="Aucun candidat assigné à cette épreuve">—</span>
+                            null
                           )}
                         </td>
                       </tr>

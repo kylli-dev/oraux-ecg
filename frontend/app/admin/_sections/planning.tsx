@@ -472,7 +472,7 @@ function ChampsReglagesPlanning({ valeurs, dateFin, onChange }: {
           {!delaiValide
             ? "Indiquez un nombre entier de jours entre 1 et 365, ou laissez vide."
             : dateFermeture
-              ? <>Le planning passera automatiquement en <strong>CLOS</strong> le <strong className="capitalize">{dateFermeture}</strong>. Les candidats ne verront plus que leur créneau acquis et leurs notes.</>
+              ? <>Le planning passera automatiquement en <strong>CLOS</strong> le <strong>{dateFermeture}</strong>. Les candidats ne verront plus que leur créneau acquis et leurs notes.</>
               : delai !== null
                 ? "Indiquez la date de fin pour voir la date de fermeture."
                 : "Aucune fermeture automatique : le planning reste ouvert jusqu'à ce que vous le fermiez."}

@@ -34,7 +34,7 @@ class NoteOut(BaseModel):
     note_harmonisee: Optional[float]
     commentaire: Optional[str]
     statut: str
-    # « Prénom Nom » des examinateurs du jury (principal puis 2e) — pour savoir qui relancer
+    # « NOM Prénom » des examinateurs du jury (principal puis 2e) — pour savoir qui relancer
     examinateurs: List[str] = []
     planning_id: Optional[int] = None
     # Traçabilité : auteur et date (ISO UTC) de la dernière saisie et de la validation
@@ -101,7 +101,7 @@ def list_notes(
     epreuves = db.query(Epreuve).filter(Epreuve.candidat_id.in_(cids)).all() if cids else []
     ex_ids = {i for e in epreuves for i in (e.examinateur_id, e.examinateur2_id) if i}
     noms = {
-        x.id: f"{x.prenom} {x.nom}".strip()
+        x.id: f"{x.nom} {x.prenom}".strip()
         for x in (db.query(Examinateur).filter(Examinateur.id.in_(ex_ids)).all() if ex_ids else [])
     }
     jury: dict = {}

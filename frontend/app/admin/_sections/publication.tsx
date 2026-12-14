@@ -193,13 +193,14 @@ export function PretAPublierSection() {
           <AlertTriangle className="h-5 w-5 shrink-0 text-red-700 mt-0.5" />
           <div className="flex-1 min-w-[220px] text-sm text-red-900 space-y-0.5">
             <p className="font-semibold">
-              {urgents.length} créneau{urgents.length > 1 ? "x" : ""} à compléter en priorité
-              {premierUrgent && <> — dès le <span className="capitalize">{fmtJour(premierUrgent)}</span></>}
+              {urgents.length} créneau{urgents.length > 1 ? "x" : ""} à compléter
+              {nbUrgentsProches === urgents.length ? " dans les 7 prochains jours" : " en priorité"}
+              {premierUrgent && <> — dès le {fmtJour(premierUrgent)}</>}
             </p>
             {nbUrgentsInscrits > 0 && (
               <p>{nbUrgentsInscrits} avec un candidat déjà inscrit (sa convocation peut être incomplète).</p>
             )}
-            {nbUrgentsProches > 0 && <p>{nbUrgentsProches} dans les 7 prochains jours.</p>}
+            {nbUrgentsProches > 0 && nbUrgentsProches < urgents.length && <p>{nbUrgentsProches} dans les 7 prochains jours.</p>}
           </div>
           <button
             type="button"
@@ -268,7 +269,7 @@ export function PretAPublierSection() {
               // figés en haut de la page au défilement, tant qu'on est dans la journée
               <div key={date} className="bg-white rounded-2xl border border-black/5 shadow-sm overflow-clip">
                 <div className="sticky top-0 z-20 h-10 px-4 bg-[#F7F7F7] border-b border-black/5 flex items-center justify-between">
-                  <span className="text-sm font-semibold text-gray-900 capitalize">{fmtJour(date)}</span>
+                  <span className="inline-block text-sm font-semibold text-gray-900 first-letter:uppercase">{fmtJour(date)}</span>
                   <span className={`text-xs font-medium ${complets === tousDuJour.length ? "text-emerald-700" : "text-amber-800"}`}>
                     {complets} / {tousDuJour.length} complet{complets > 1 ? "s" : ""}
                     {date < aujourdhui && <span className="ml-2 font-normal text-gray-800">· passé</span>}
@@ -289,11 +290,11 @@ export function PretAPublierSection() {
                     <tbody>
                       {lignes.map((c) => (
                         <tr key={c.cle} className="border-b border-black/[0.04] last:border-0">
-                          <td className="px-4 py-2.5 font-mono text-gray-800 whitespace-nowrap">
+                          <td className="px-4 py-2.5 tabular-nums text-gray-900 whitespace-nowrap">
                             {c.heure.slice(0, 5)} – {c.heureFin.slice(0, 5)}
                             {estUrgent(c) && (
                               <span
-                                className="block mt-0.5 font-sans text-[11px] font-semibold text-red-700"
+                                className="block mt-0.5 text-[11px] font-semibold text-red-700"
                                 title={avecInscrit(c) ? "Un candidat est déjà inscrit sur ce créneau incomplet" : "Créneau incomplet dans les 7 prochains jours"}
                               >
                                 ⚠ {avecInscrit(c) ? "Candidat inscrit" : "Sous 7 jours"}
@@ -315,8 +316,8 @@ export function PretAPublierSection() {
                                 const n = c.manques[manque];
                                 if (n === 0) {
                                   return (
-                                    <span key={manque} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-xs bg-emerald-50 border-emerald-200 text-emerald-800">
-                                      <CheckCircle2 className="h-3 w-3" /> {label}
+                                    <span key={manque} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-xs bg-white border-black/10 text-gray-800">
+                                      <CheckCircle2 className="h-3 w-3 text-emerald-600" /> {label}
                                     </span>
                                   );
                                 }

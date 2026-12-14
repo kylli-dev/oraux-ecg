@@ -13,3 +13,20 @@
 [data-admin] [data-menu-admin] :focus-visible:not([class*="focus-visible:"]) {
   outline-color: rgb(255 255 255 / 0.85);
 }
+
+/*
+ * Bordures sans couleur précisée (classe `border` seule) : depuis Tailwind v4 elles prennent
+ * la couleur du texte, donc noires. On rétablit un gris léger, comme dans le reste de l'admin.
+ * Dans la couche `base` : toute couleur explicite (`border-red-200`…) reste prioritaire.
+ */
+@layer base {
+  [data-admin] *,
+  [data-admin] ::before,
+  [data-admin] ::after {
+    border-color: rgb(0 0 0 / 0.1);
+  }
+  /* Champs de saisie : un peu plus marqués, pour rester repérables */
+  [data-admin] :is(input, select, textarea) {
+    border-color: rgb(0 0 0 / 0.22);
+  }
+}

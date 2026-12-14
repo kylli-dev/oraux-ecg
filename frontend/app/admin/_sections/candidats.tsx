@@ -1,7 +1,7 @@
 "use client";
 
 import { contientMots } from "../../rechercheTexte";
-import { useState, useEffect, useCallback, useContext } from "react";
+import { Fragment, useState, useEffect, useCallback, useContext } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useToast, useConfirm } from "../Toast";
 import {
@@ -1249,7 +1249,7 @@ function CandidatGestionDrawer({
             {fiche?.inscription ? (
               <div className="rounded-xl border bg-white shadow-sm p-4">
                 <p className="text-xs font-semibold text-green-700 mb-3">
-                  ✓ Inscrit(e) le <span className="capitalize">{fmt_date(fiche.inscription.date)}</span>
+                  ✓ Oraux le {fmt_date(fiche.inscription.date)}
                 </p>
                 <div className="rounded-lg border overflow-hidden text-sm mb-3 divide-y">
                   {fiche.inscription.epreuves.map(e => (
@@ -1370,7 +1370,7 @@ function CandidatGestionDrawer({
             <div className="rounded-xl border bg-white shadow-sm p-4">
               <div className="flex items-center justify-between mb-3">
                 <p className="text-xs font-semibold text-gray-800">
-                  {modeLibre ? "Assignation libre" : "Créneaux disponibles (rotation N²)"}
+                  {modeLibre ? "Assignation libre" : "Créneaux disponibles"}
                 </p>
                 <button
                   onClick={() => { setModeLibre(o => !o); setLibresDate(""); setLibresData({}); setSelection({}); }}
@@ -1443,7 +1443,7 @@ function CandidatGestionDrawer({
                       const allMatieres = [...new Set(trips.flatMap(t => t.epreuves.map(e => e.matiere)))].sort();
                       return (
                         <div key={date}>
-                          <p className="text-xs font-semibold text-gray-800 mb-2 capitalize">{fmt_date(date)}</p>
+                          <p className="text-xs font-semibold text-gray-800 mb-2 first-letter:uppercase">{fmt_date(date)}</p>
                           <div className="rounded-lg border overflow-hidden">
                             <div className="overflow-x-auto">
                             <table className="w-full text-xs">
@@ -1485,7 +1485,7 @@ function CandidatGestionDrawer({
                                       <button
                                         onClick={() => doInscrire(t)}
                                         disabled={loadingAction}
-                                        className="text-[11px] px-2.5 py-1 rounded-lg text-white transition disabled:opacity-50 bg-[#C62828] hover:bg-[#B71C1C]"
+                                        className="text-[11px] px-2.5 py-1 rounded-lg border border-[#C62828]/30 bg-white text-[#C62828] font-medium hover:bg-red-50 transition-colors disabled:opacity-50"
                                       >
                                         Inscrire
                                       </button>
@@ -1800,20 +1800,25 @@ function CompactageTab({
                 <table className="w-full text-sm">
                   <thead className="sticky top-0 z-10 bg-white shadow-[0_1px_0_rgba(0,0,0,0.10)]">
                     <tr className="text-left">
-                      {["Heure", "Matière", "Session", "Salle", "Motif", ""].map(h => (
+                      {["Heure", "Matière", "Salle", "Motif", ""].map(h => (
                         <th key={h} className="px-4 py-2 text-xs font-semibold text-gray-900">{h}</th>
                       ))}
                     </tr>
                   </thead>
                   <tbody>
                     {trousFiltres.length === 0 && (
-                      <tr><td colSpan={6} className="px-4 py-3 text-sm text-gray-800">Aucun créneau vide ne correspond aux filtres.</td></tr>
+                      <tr><td colSpan={5} className="px-4 py-3 text-sm text-gray-800">Aucun créneau vide ne correspond aux filtres.</td></tr>
                     )}
-                    {trousFiltres.map(e => (
-                      <tr key={e.id} className="border-t border-black/5">
-                        <td className="px-4 py-2 font-mono text-gray-900">{hm(e.heure_debut)}</td>
+                    {trousFiltres.map((e, i) => (
+                      <Fragment key={e.id}>
+                      {(i === 0 || trousFiltres[i - 1].session !== e.session) && (
+                        <tr className="border-t border-black/10 bg-gray-50">
+                          <td colSpan={5} className="px-4 py-1.5 text-xs font-semibold text-gray-900">{e.session}</td>
+                        </tr>
+                      )}
+                      <tr className="border-t border-black/5">
+                        <td className="px-4 py-2 tabular-nums text-gray-900">{hm(e.heure_debut)}</td>
                         <td className="px-4 py-2 text-gray-900">{e.matiere}</td>
-                        <td className="px-4 py-2 text-gray-900">{e.session}</td>
                         <td className="px-4 py-2 text-gray-900">{e.salle_intitule ?? <span className="italic text-gray-700">non assignée</span>}</td>
                         <td className="px-4 py-2">
                           <span className={`inline-block px-2 py-0.5 rounded-full border text-[11px] font-semibold ${statutEpreuveCls(e.statut)}`}>
@@ -1833,6 +1838,7 @@ function CompactageTab({
                           )}
                         </td>
                       </tr>
+                      </Fragment>
                     ))}
                   </tbody>
                 </table>
@@ -1855,7 +1861,7 @@ function CompactageTab({
             <>
               <p className="text-xs text-gray-700">
                 {filtresActifs ? `${inscritsFiltres.length} sur ` : ""}{inscrits.length} candidat(s) inscrit(s) le{" "}
-                <span className="font-medium text-gray-800 capitalize">{fmt_date(selectedDate)}</span>
+                <span className="inline-block font-medium text-gray-800 first-letter:uppercase">{fmt_date(selectedDate)}</span>
               </p>
 
               <div className="rounded-xl border bg-white shadow-sm overflow-clip">
@@ -2127,7 +2133,7 @@ function ListeAttenteTab({ planningId, candidatInitial = null }: { planningId: n
                 <span className="text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded font-medium">{selected.profil}</span>
               )}
               <span className="text-xs bg-amber-100 text-amber-700 px-2 py-0.5 rounded">
-                L.A. depuis le {fmt_datetime(selected.premier_enregistrement)}
+                En liste d&apos;attente depuis le {fmt_datetime(selected.premier_enregistrement)}
               </span>
             </div>
           </div>
@@ -2176,7 +2182,7 @@ function ListeAttenteTab({ planningId, candidatInitial = null }: { planningId: n
                   // est dans cette journée ; overflow-clip pour ne pas casser le figé
                   <div key={date} className="rounded-xl border bg-white shadow-sm overflow-clip">
                     <div className="sticky top-0 z-20 h-11 px-4 border-b bg-gray-50 flex items-center justify-between gap-3">
-                      <p className="text-xs font-semibold capitalize">{fmt_date(date)}</p>
+                      <p className="text-xs font-semibold first-letter:uppercase">{fmt_date(date)}</p>
                       <button
                         onClick={() => doPrevenir(selected, date)}
                         disabled={loadingAction}
@@ -2219,7 +2225,7 @@ function ListeAttenteTab({ planningId, candidatInitial = null }: { planningId: n
                               <button
                                 onClick={() => doInscrire(selected, t)}
                                 disabled={loadingAction}
-                                className="text-[11px] px-3 py-1.5 rounded-lg text-white transition disabled:opacity-50 bg-[#C62828] hover:bg-[#B71C1C] font-medium"
+                                className="text-[11px] px-3 py-1.5 rounded-lg border border-[#C62828]/30 bg-white text-[#C62828] font-medium hover:bg-red-50 transition-colors disabled:opacity-50"
                               >
                                 Inscrire
                               </button>
@@ -2398,7 +2404,7 @@ function GestionCandidatsTab({ planningId }: { planningId: number }) {
               <div className="flex items-center gap-1 mt-0.5 flex-wrap">
                 {c.code_candidat && <span className="font-mono text-gray-700">{c.code_candidat}</span>}
                 {c.is_inscrit && <span className="bg-green-100 text-green-700 px-1 py-0 rounded text-[11px]">Inscrit</span>}
-                {c.is_liste_attente && <span className="bg-amber-100 text-amber-700 px-1 py-0 rounded text-[11px]">L.A.</span>}
+                {c.is_liste_attente && <span className="bg-amber-100 text-amber-700 px-1 py-0 rounded text-[11px]">Liste d&apos;attente</span>}
                 {c.commentaire && <span title={c.commentaire} className="bg-sky-100 text-sky-800 px-1 py-0 rounded text-[11px]">Commentaire</span>}
               </div>
             </button>
@@ -2409,7 +2415,7 @@ function GestionCandidatsTab({ planningId }: { planningId: number }) {
         </div>
         <div className="px-3 py-2 border-t bg-black/[0.02] text-[11px] text-gray-700 flex justify-between">
           <span>{liste.filter(c => c.is_inscrit).length} inscrit(s)</span>
-          <span>{liste.filter(c => c.is_liste_attente).length} en L.A.</span>
+          <span>{liste.filter(c => c.is_liste_attente).length} en liste d&apos;attente</span>
         </div>
       </div>
 
@@ -2496,7 +2502,7 @@ function GestionCandidatsTab({ planningId }: { planningId: number }) {
                     </thead>
                     <tbody>
                       <tr>
-                        <td className="px-3 py-2 font-medium capitalize">{fmt_date(fiche.inscription.date)}</td>
+                        <td className="px-3 py-2 font-medium first-letter:uppercase">{fmt_date(fiche.inscription.date)}</td>
                         {[...fiche.inscription.epreuves].sort((a, b) => a.matiere.localeCompare(b.matiere)).map(e => (
                           <td key={e.id} className="px-3 py-2">{e.heure_debut}</td>
                         ))}
@@ -2569,7 +2575,7 @@ function GestionCandidatsTab({ planningId }: { planningId: number }) {
                       <div key={date}>
                         {/* Jour puis en-têtes figés en haut de la colonne (qui défile) tant qu'on
                             est dans cette journée ; overflow-clip pour ne pas casser le figé */}
-                        <p className="sticky top-0 z-20 h-8 flex items-center bg-white text-xs font-semibold text-gray-800 capitalize">{fmt_date(date)}</p>
+                        <p className="sticky top-0 z-20 h-8 flex items-center bg-white text-xs font-semibold text-gray-800 first-letter:uppercase">{fmt_date(date)}</p>
                         <div className="rounded-lg border overflow-clip">
                           <div className="overflow-x-clip">
                           <table className="w-full text-xs">
@@ -2603,7 +2609,7 @@ function GestionCandidatsTab({ planningId }: { planningId: number }) {
                                     <button
                                       onClick={() => doInscrire(t)}
                                       disabled={loadingAction}
-                                      className="text-[11px] px-2.5 py-1 rounded-lg text-white transition disabled:opacity-50 bg-[#C62828] hover:bg-[#B71C1C]"
+                                      className="text-[11px] px-2.5 py-1 rounded-lg border border-[#C62828]/30 bg-white text-[#C62828] font-medium hover:bg-red-50 transition-colors disabled:opacity-50"
                                     >
                                       Inscrire
                                     </button>
