@@ -10,6 +10,7 @@ from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.core.admin_guard import require_admin, require_super_admin
@@ -19,7 +20,7 @@ from app.models.audit_log import AuditLog
 from app.models.candidat import Candidat
 from app.models.examinateur import Examinateur
 from app.models.surveillant import Surveillant
-from app.services.monitoring import JOURS_CONSERVATION, libelle_action, maintenant_utc
+from app.services.monitoring import JOURS_CONSERVATION, ROUTES_CONSULTATION_POST, libelle_action, maintenant_utc
 
 router = APIRouter(
     prefix="/admin/monitoring",
@@ -122,7 +123,9 @@ def journal(
     if acteur_type in TYPES:
         q = q.filter(AuditLog.acteur_type == acteur_type)
     if not avec_consultations:
-        q = q.filter(AuditLog.methode != "GET")
+        q = q.filter(AuditLog.methode != "GET").filter(
+            or_(AuditLog.route.is_(None), AuditLog.methode != "POST", AuditLog.route.notin_(ROUTES_CONSULTATION_POST))
+        )
     if avant_id is not None:
         q = q.filter(AuditLog.id < avant_id)
     lignes = q.order_by(AuditLog.id.desc()).limit(limite).all()

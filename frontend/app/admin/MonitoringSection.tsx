@@ -62,6 +62,13 @@ export default function MonitoringSection({ get }: { get: <T>(chemin: string) =>
   const [erreur, setErreur] = useState("");
   const [majA, setMajA] = useState<Date | null>(null);
   const [chargement, setChargement] = useState(false);
+  const [monIdentifiant, setMonIdentifiant] = useState<string | null>(null);
+  useEffect(() => {
+    fetch("/api/auth/me")
+      .then((rep) => (rep.ok ? rep.json() : null))
+      .then((d) => setMonIdentifiant(typeof d?.username === "string" ? d.username : null))
+      .catch(() => {});
+  }, []);
 
   const LIMITE = 100;
   const paramsJournal = useCallback(
@@ -123,8 +130,11 @@ export default function MonitoringSection({ get }: { get: <T>(chemin: string) =>
   };
 
   // Personnes en ligne, par type
-  const parType = (enLigne ?? []).reduce<Record<string, number>>((acc, p) => ({ ...acc, [p.acteur_type]: (acc[p.acteur_type] ?? 0) + 1 }), {});
-  const nbEnLigne = enLigne?.length ?? 0;
+  const parType = (enLigne ?? []).filter((p) => !(p.acteur_type === "admin" && !!monIdentifiant && p.nom === monIdentifiant)).reduce<Record<string, number>>((acc, p) => ({ ...acc, [p.acteur_type]: (acc[p.acteur_type] ?? 0) + 1 }), {});
+  // Soi-même (en train de regarder cet écran) ne compte pas : l'alerte ne concerne que les autres
+  const estMoi = (p: EnLigne) => p.acteur_type === "admin" && !!monIdentifiant && p.nom === monIdentifiant;
+  const autres = (enLigne ?? []).filter((p) => !estMoi(p));
+  const nbEnLigne = autres.length;
 
   // Créneaux d'une heure les plus calmes en journée (8 h – 20 h), du lundi au dimanche
   const calmes = freq
@@ -166,7 +176,7 @@ export default function MonitoringSection({ get }: { get: <T>(chemin: string) =>
             }`}
           >
             {nbEnLigne === 0 ? (
-              <><strong>Personne n&apos;est actif.</strong> C&apos;est un bon moment pour déployer.</>
+              <><strong>Personne d&apos;autre n&apos;est actif.</strong> C&apos;est un bon moment pour déployer.</>
             ) : (
               <>
                 <strong>{nbEnLigne} personne{nbEnLigne > 1 ? "s" : ""} active{nbEnLigne > 1 ? "s" : ""}</strong>
@@ -176,12 +186,13 @@ export default function MonitoringSection({ get }: { get: <T>(chemin: string) =>
             )}
           </div>
         )}
-        {nbEnLigne > 0 && (
+        {(enLigne?.length ?? 0) > 0 && (
           <div className="divide-y divide-black/5 rounded-xl border border-black/10">
             {enLigne!.map((p) => (
               <div key={`${p.acteur_type}-${p.acteur_id}-${p.nom}`} className="flex items-center gap-3 px-4 py-2.5 text-sm flex-wrap">
                 <BadgeType type={p.acteur_type} />
                 <span className="font-medium text-gray-900">{p.nom}</span>
+                {estMoi(p) && <span className="text-[11px] font-semibold text-gray-900 bg-gray-100 border border-gray-300 rounded px-1.5 py-0.5">Vous</span>}
                 <span className="text-gray-700">{p.derniere_action}</span>
                 <span className="ml-auto text-xs text-gray-700">{ilYa(p.derniere_activite)}</span>
               </div>

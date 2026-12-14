@@ -347,7 +347,65 @@ _LIBELLES = {
     "POST /admin/planches/epreuves/{epreuve_id}/assigner": "Planche assignée",
     "DELETE /admin/planches/epreuves/{epreuve_id}/assigner": "Planche retirée d'une épreuve",
     "DELETE /admin/planches/{planche_id}": "Suppression d'une planche",
+    "PATCH /admin/planches/{planche_id}": "Modification d'une planche",
+    "POST /admin/planches/batch-cartouche": "Téléchargement de cartouches",
+    # Planning (compléments)
+    "POST /admin/plannings/{planning_id}/numeroter-triplets": "Numérotation des triplets",
+    "POST /admin/plannings/{planning_id}/sessions": "Création d'une session",
+    "POST /admin/plannings/{planning_id}/import": "Import Excel du planning",
+    "POST /admin/demi-journees/": "Création d'une demi-journée",
+    "PUT /admin/demi-journees/{dj_id}": "Modification d'une demi-journée",
+    "POST /admin/epreuves/": "Création d'une épreuve",
+    "POST /admin/epreuves/{epreuve_id}/liberer-hors-inscription": "Libération d'une épreuve",
+    "POST /admin/epreuves/swap-rows": "Échange de deux triplets",
+    # Identifiants et rappels
+    "POST /admin/candidats/{candidat_id}/envoyer-identifiants": "Envoi d'identifiants à un candidat",
+    "POST /admin/examinateurs/{examinateur_id}/envoyer-identifiants": "Envoi d'identifiants à un examinateur",
+    "POST /admin/parametrages/candidats/reset-password-by-email": "Réinitialisation du mot de passe d'un candidat",
+    "POST /examinateur/code-perdu": "Code perdu (examinateur)",
+    "POST /admin/gestion-candidats/rappel": "Envoi d'un rappel J-1",
+    "POST /admin/gestion-candidats/{planning_id}/journee/ouvrir": "Ouverture d'une journée",
+    # Examinateurs (compléments)
+    "PATCH /admin/examinateurs/{examinateur_id}/plannings/{planning_id}": "Examinateur actif / inactif sur le planning",
+    "POST /admin/examinateurs/desaffecter-bulk": "Retrait d'examinateurs",
+    "POST /admin/examinateurs/{examinateur_id}/remplacer": "Remplacement d'un examinateur",
+    "POST /admin/examinateurs/{examinateur_id}/indisponibilites": "Ajout d'une indisponibilité",
+    "PUT /admin/examinateurs/{examinateur_id}/indisponibilites/{indispo_id}": "Modification d'une indisponibilité",
+    "DELETE /admin/examinateurs/{examinateur_id}/indisponibilites/{indispo_id}": "Suppression d'une indisponibilité",
+    # Surveillants (compléments)
+    "POST /admin/surveillants/import": "Import de surveillants",
+    "POST /admin/surveillants/export-pdf": "Export PDF des surveillants",
+    "PATCH /admin/surveillants/{surveillant_id}/plannings/{planning_id}": "Surveillant actif / inactif sur le planning",
+    "PATCH /admin/surveillants/{surveillant_id}/actif": "Surveillant activé / désactivé",
+    "POST /surveillant/me/changements/vu": "Changements vus (surveillant)",
+    "POST /surveillant/me/epreuves/{epreuve_id}/marquer-present": "Candidat marqué présent (surveillant)",
+    "DELETE /surveillant/me/epreuves/{epreuve_id}/marquer-present": "Présence annulée (surveillant)",
+    "PUT /surveillant/me/epreuves/{epreuve_id}/incident": "Incident signalé (surveillant)",
+    "POST /surveillant/me/probleme": "Problème signalé (surveillant)",
+    # Paramétrages
+    "POST /admin/parametrages/matieres/": "Création d'une matière",
+    "PATCH /admin/parametrages/matieres/{matiere_id}": "Modification d'une matière",
+    "DELETE /admin/parametrages/matieres/{matiere_id}": "Suppression d'une matière",
+    "POST /admin/parametrages/salles/": "Création d'une salle",
+    "PATCH /admin/parametrages/salles/{salle_id}": "Modification d'une salle",
+    "DELETE /admin/parametrages/salles/{salle_id}": "Suppression d'une salle",
+    "POST /admin/parametrages/etablissements/": "Création d'un établissement",
+    "DELETE /admin/parametrages/etablissements/{etablissement_id}": "Suppression d'un établissement",
+    "POST /admin/notes/{note_id}/depublier": "Note dépubliée",
+    # Notifications
+    "POST /admin/notifications/{notification_id}/lue": "Notification lue",
+    "POST /admin/notifications/tout-lu": "Notifications toutes lues",
 }
+
+# Envois sans effet sur les données (lecture d'une notification, téléchargement) : rangés avec
+# les consultations dans le journal, donc masqués tant qu'on ne demande pas les consultations
+ROUTES_CONSULTATION_POST = (
+    "/admin/notifications/{notification_id}/lue",
+    "/admin/notifications/tout-lu",
+    "/admin/planches/batch-cartouche",
+    "/admin/surveillants/export-pdf",
+    "/surveillant/me/changements/vu",
+)
 
 _GENERIQUES = [
     (re.compile(r"^/admin/parametrages"), "Paramétrages"),
