@@ -36,6 +36,7 @@ import {
   post,
   put,
   useFiltre,
+  MenuLigne,
 } from "./commun";
 import { ReglesMotDePasse, motDePasseValide } from "../../_espace/securite";
 
@@ -590,6 +591,7 @@ export function ParametragesSection() {
   const [resetPwValue, setResetPwValue] = useState("");
   const [newAdminSuperAdmin, setNewAdminSuperAdmin] = useState(false);
   const [myRole, setMyRole] = useState<"admin" | "super_admin" | null>(null);
+  const [monIdentifiant, setMonIdentifiant] = useState<string | null>(null);
   const [messages, setMessages] = useState<MessageType[]>([]);
   const [selected, setSelected] = useState<MessageType | null>(null);
   const [sujet, setSujet] = useState("");
@@ -664,7 +666,10 @@ export function ParametragesSection() {
   useEffect(() => {
     fetch("/api/auth/me")
       .then((r) => (r.ok ? r.json() : null))
-      .then((data) => setMyRole(data?.role === "super_admin" ? "super_admin" : "admin"))
+      .then((data) => {
+        setMyRole(data?.role === "super_admin" ? "super_admin" : "admin");
+        setMonIdentifiant(typeof data?.username === "string" ? data.username : null);
+      })
       .catch(() => setMyRole("admin"));
   }, []);
 
@@ -706,6 +711,10 @@ export function ParametragesSection() {
   };
 
   const toggleAdminActif = async (a: AdminAccount) => {
+    if (a.actif && !await confirmAdmins(
+      `Désactiver le compte « ${a.username} » ? Il ne pourra plus se connecter tant qu'il n'est pas réactivé.`,
+      { confirmLabel: "Désactiver", danger: true },
+    )) return;
     try {
       await patch<AdminAccount>(`comptes/${a.id}`, { actif: !a.actif });
       loadAdmins();
@@ -715,6 +724,13 @@ export function ParametragesSection() {
   };
 
   const toggleAdminRole = async (a: AdminAccount) => {
+    const versSuper = a.role !== "super_admin";
+    if (!await confirmAdmins(
+      versSuper
+        ? `Promouvoir « ${a.username} » super-admin ? Il aura accès à la gestion des comptes et au Monitoring.`
+        : `Retirer les droits super-admin de « ${a.username} » ?`,
+      { confirmLabel: versSuper ? "Promouvoir" : "Retirer les droits", danger: !versSuper },
+    )) return;
     try {
       await patch<AdminAccount>(`comptes/${a.id}`, { role: a.role === "super_admin" ? "admin" : "super_admin" });
       loadAdmins();
@@ -789,9 +805,13 @@ export function ParametragesSection() {
       <div className="flex items-start justify-between mb-6">
         <div>
           <h1 className="text-xl font-bold text-gray-900 mb-1">Paramétrages</h1>
-          <p className="text-sm text-gray-700">Configuration des messages automatiques et gestion des accès.</p>
+          <p className="text-sm text-gray-700">Matières, salles, établissements, messages et comptes.</p>
         </div>
-        <Btn label="Exporter Excel" icon={Download} variant="ghost" onClick={doExportParametrages} />
+        {tab !== "comptes" && (
+          <span title="Matières, salles et établissements, en un fichier Excel">
+            <Btn label="Exporter les référentiels" icon={Download} variant="ghost" onClick={doExportParametrages} />
+          </span>
+        )}
       </div>
 
       {/* Tabs */}
@@ -1024,6 +1044,9 @@ export function ParametragesSection() {
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
                         <span className="text-sm font-medium text-gray-900 truncate">{a.username}</span>
+                        {a.username === monIdentifiant && (
+                          <span className="text-[11px] font-semibold text-gray-900 bg-gray-100 border border-gray-300 rounded px-1.5 py-0.5 shrink-0">Vous</span>
+                        )}
                         {a.role === "super_admin" && (
                           <span className="text-[11px] font-semibold uppercase tracking-wide text-amber-700 bg-amber-50 border border-amber-200 rounded px-1.5 py-0.5 shrink-0">
                             Super-admin
@@ -1068,23 +1091,12 @@ export function ParametragesSection() {
                     </div>
                   ) : (
                     <div className="flex items-center gap-2 shrink-0">
-                      <button
-                        onClick={() => toggleAdminActif(a)}
-                        className={`flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg border font-medium transition ${
-                          a.actif
-                            ? "bg-green-50 text-green-700 border-green-200 hover:bg-green-100"
-                            : "bg-orange-50 text-orange-700 border-orange-200 hover:bg-orange-100"
-                        }`}
-                      >
+                      <span className={`flex items-center gap-1.5 text-xs px-2 py-1 rounded-full border font-medium ${
+                        a.actif ? "bg-green-50 text-green-800 border-green-200" : "bg-orange-50 text-orange-800 border-orange-200"
+                      }`}>
                         <span className={`h-1.5 w-1.5 rounded-full ${a.actif ? "bg-green-500" : "bg-orange-400"}`} />
                         {a.actif ? "Actif" : "Inactif"}
-                      </button>
-                      <Btn
-                        label="Email"
-                        small
-                        variant="ghost"
-                        onClick={() => { setEmailFor(a.id); setEmailValue(a.email ?? ""); setResetPwFor(null); }}
-                      />
+                      </span>
                       <Btn
                         label="Mot de passe"
                         icon={Key}
@@ -1092,19 +1104,18 @@ export function ParametragesSection() {
                         variant="ghost"
                         onClick={() => { setResetPwFor(a.id); setResetPwValue(""); setEmailFor(null); }}
                       />
-                      <Btn
-                        label={a.role === "super_admin" ? "Rétrograder" : "Promouvoir"}
-                        small
-                        variant="ghost"
-                        onClick={() => toggleAdminRole(a)}
+                      {/* Son propre compte : ni désactivation, ni changement de rôle, ni suppression */}
+                      <MenuLigne
+                        nom={a.username}
+                        actions={[
+                          { libelle: "Modifier l'email", onClick: () => { setEmailFor(a.id); setEmailValue(a.email ?? ""); setResetPwFor(null); } },
+                          ...(a.username === monIdentifiant ? [] : [
+                            { libelle: a.role === "super_admin" ? "Retirer les droits super-admin" : "Promouvoir super-admin", onClick: () => toggleAdminRole(a) },
+                            { libelle: a.actif ? "Désactiver le compte" : "Réactiver le compte", onClick: () => toggleAdminActif(a) },
+                          ]),
+                        ]}
+                        onSupprimer={a.username === monIdentifiant ? undefined : () => deleteAdmin(a)}
                       />
-                      <button
-                        onClick={() => deleteAdmin(a)}
-                        className="p-1.5 rounded-lg text-red-400 hover:bg-red-50 hover:text-red-600 transition"
-                        title="Supprimer"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
                     </div>
                   )}
                 </div>

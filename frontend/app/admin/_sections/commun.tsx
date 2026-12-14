@@ -541,9 +541,11 @@ export function erreurChargement(e: unknown) {
 
 // Menu « ⋯ » d'une ligne : la suppression, rare et irréversible, n'est pas affichée en
 // permanence sur chaque ligne (une corbeille rouge par ligne). Fermeture : clic à côté ou Échap.
-export function MenuLigne({ nom, onSupprimer, aideSuppression, libelleSuppression = "Supprimer" }: {
+export function MenuLigne({ nom, onSupprimer, aideSuppression, libelleSuppression = "Supprimer", actions = [] }: {
   nom: string;
-  onSupprimer: () => void;
+  onSupprimer?: () => void;
+  /** Actions secondaires, au-dessus de la suppression */
+  actions?: { libelle: string; onClick: () => void }[];
   aideSuppression?: string;
   libelleSuppression?: string;
 }) {
@@ -575,16 +577,32 @@ export function MenuLigne({ nom, onSupprimer, aideSuppression, libelleSuppressio
       </button>
       {ouvert && (
         <div role="menu" className="absolute right-0 top-full mt-1 z-30 min-w-[160px] whitespace-nowrap rounded-lg bg-white py-1 shadow-lg ring-1 ring-black/10 text-left">
-          <button
-            role="menuitem"
-            type="button"
-            title={aideSuppression}
-            onClick={() => { setOuvert(false); onSupprimer(); }}
-            className="w-full flex items-center gap-2 px-3 py-2 text-sm text-red-700 hover:bg-red-50 transition-colors"
-          >
-            <Trash2 className="h-4 w-4 shrink-0" /> {libelleSuppression}
-          </button>
-          {aideSuppression && <p className="px-3 pb-2 text-[11px] leading-snug text-gray-800 max-w-[220px]">{aideSuppression}</p>}
+          {actions.map((a) => (
+            <button
+              key={a.libelle}
+              role="menuitem"
+              type="button"
+              onClick={() => { setOuvert(false); a.onClick(); }}
+              className="w-full flex items-center px-3 py-2 text-sm text-gray-900 hover:bg-black/5 transition-colors"
+            >
+              {a.libelle}
+            </button>
+          ))}
+          {onSupprimer && (
+            <>
+              {actions.length > 0 && <div className="my-1 border-t border-black/10" />}
+              <button
+                role="menuitem"
+                type="button"
+                title={aideSuppression}
+                onClick={() => { setOuvert(false); onSupprimer(); }}
+                className="w-full flex items-center gap-2 px-3 py-2 text-sm text-red-700 hover:bg-red-50 transition-colors"
+              >
+                <Trash2 className="h-4 w-4 shrink-0" /> {libelleSuppression}
+              </button>
+              {aideSuppression && <p className="px-3 pb-2 text-[11px] leading-snug text-gray-800 max-w-[220px] whitespace-normal">{aideSuppression}</p>}
+            </>
+          )}
         </div>
       )}
     </div>
