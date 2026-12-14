@@ -522,6 +522,66 @@ def fusionner_matiere(matiere_id: int, body: FusionMatiereIn, db: Session = Depe
     return {"fusionnee": ancien, "dans": nouveau, "renommes": _decrire_usages(usages) or "aucune référence"}
 
 
+def _noms_references(db: Session) -> set:
+    """Tous les noms de matière recopiés en texte (épreuves, notes, historique des planches,
+    blocs de journée type, fiches examinateurs, salles par défaut)."""
+    from app.models.epreuve import Epreuve
+    from app.models.note import Note
+    from app.models.journee_type_bloc import JourneeTypeBloc
+    from app.models.examinateur import Examinateur
+    from app.models.planning_salle_defaut import PlanningMatiereSalleDefaut
+    from app.models.planche_historique import PlancheHistorique
+    noms = set()
+    for col in (Epreuve.matiere, Note.matiere, PlancheHistorique.matiere, PlanningMatiereSalleDefaut.matiere):
+        noms.update(v for (v,) in db.query(col).distinct() if v)
+    for b in db.query(JourneeTypeBloc).all():
+        noms.update(_nom_entree(x) for x in b.matieres or [])
+    for x in db.query(Examinateur).all():
+        noms.update(_nom_entree(m) for m in x.matieres or [])
+    noms.discard("")
+    return noms
+
+
+@router.get("/matieres/orphelines")
+def matieres_orphelines(db: Session = Depends(get_db)):
+    """Noms encore utilisés alors que leur matière a été supprimée (ex. « Math » supprimée
+    avant que la suppression d'une matière utilisée soit refusée). `suggestion` : la matière
+    existante de même clé (« Maths »), s'il y en a une."""
+    matieres = db.query(Matiere).all()
+    existants = {m.intitule for m in matieres}
+    res = []
+    for nom in sorted(_noms_references(db) - existants):
+        proche = next((m for m in matieres if _cle_matiere(m.intitule) == _cle_matiere(nom)), None)
+        res.append({
+            "intitule": nom,
+            "usages": _decrire_usages(_usages_matiere(db, nom)),
+            "suggestion_id": proche.id if proche else None,
+        })
+    return res
+
+
+class RattacherOrphelineIn(BaseModel):
+    intitule: str
+    vers_id: int
+
+
+@router.post("/matieres/orphelines/rattacher")
+def rattacher_orpheline(body: RattacherOrphelineIn, db: Session = Depends(get_db)):
+    """Remplace partout un nom orphelin par celui d'une matière existante."""
+    cible = db.get(Matiere, body.vers_id)
+    if not cible:
+        raise HTTPException(status_code=404, detail="Matière introuvable")
+    if db.query(Matiere.id).filter(Matiere.intitule == body.intitule).first():
+        raise HTTPException(status_code=409, detail=f"« {body.intitule} » est une matière existante : utilisez « Fusionner… ».")
+    usages = _usages_matiere(db, body.intitule)
+    if not any(usages.values()):
+        raise HTTPException(status_code=404, detail=f"« {body.intitule} » n'est plus utilisée nulle part.")
+    _renommer_references(db, body.intitule, cible.intitule)
+    oublier_cache_matieres(db)
+    db.commit()
+    return {"ancien": body.intitule, "dans": cible.intitule, "renommes": _decrire_usages(usages)}
+
+
 def _renommer_references(db: Session, ancien: str, nouveau: str) -> None:
     """Remplace le nom `ancien` par `nouveau` partout où il est recopié en texte (épreuves,
     notes, historique des planches, blocs de journée type, fiches examinateurs, salles par

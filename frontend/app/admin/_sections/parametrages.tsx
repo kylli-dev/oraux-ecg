@@ -281,14 +281,46 @@ function ReferentielSection({
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState("");
 
+  // Matières : noms encore utilisés (épreuves, notes…) dont la fiche a été supprimée
+  type Orpheline = { intitule: string; usages: string; suggestion_id: number | null };
+  const [orphelines, setOrphelines] = useState<Orpheline[]>([]);
+  const [choixOrphelines, setChoixOrphelines] = useState<Record<string, number | "">>({});
+  const [rattachementEnCours, setRattachementEnCours] = useState("");
+
   const load = useCallback(async () => {
     setLoading(true);
     try {
       setItems(await get<ReferentielItem[]>(`parametrages/${entite}/`));
+      if (entite === "matieres") {
+        // Chargé à part : en cas d'échec, l'encadré ne s'affiche simplement pas
+        get<Orpheline[]>("parametrages/matieres/orphelines").then(setOrphelines).catch(() => setOrphelines([]));
+      }
     } finally {
       setLoading(false);
     }
   }, [entite]);
+
+  const rattacher = async (o: Orpheline) => {
+    const versId = choixOrphelines[o.intitule] ?? o.suggestion_id ?? "";
+    const cible = items.find((i) => i.id === versId);
+    if (!cible) return;
+    if (!await confirm(
+      `Remplacer « ${o.intitule} » par « ${cible.intitule} » partout (${o.usages}) ?`,
+      { confirmLabel: "Remplacer" },
+    )) return;
+    setRattachementEnCours(o.intitule);
+    try {
+      const res = await post<{ ancien: string; dans: string; renommes: string }>(
+        "parametrages/matieres/orphelines/rattacher", { intitule: o.intitule, vers_id: cible.id },
+      );
+      toast.success(`« ${res.ancien} » remplacée par « ${res.dans} » (${res.renommes})`);
+      load();
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setRattachementEnCours("");
+    }
+  };
 
   useEffect(() => { load(); }, [load]);
 
@@ -505,6 +537,40 @@ function ReferentielSection({
             </p>
           )}
         </div>
+
+        {/* Noms orphelins : matière supprimée mais nom encore utilisé */}
+        {entite === "matieres" && orphelines.length > 0 && (
+          <div role="status" className="px-5 py-4 border-b border-amber-200 bg-amber-50 text-sm text-amber-950 space-y-3">
+            <p>
+              <strong>Matière{orphelines.length > 1 ? "s" : ""} supprimée{orphelines.length > 1 ? "s" : ""} mais encore utilisée{orphelines.length > 1 ? "s" : ""}</strong>
+              {" "}: remplacez {orphelines.length > 1 ? "ces noms" : "ce nom"} par une matière de la liste.
+            </p>
+            {orphelines.map((o) => (
+              <div key={o.intitule} className="flex flex-wrap items-center gap-2">
+                <span className="min-w-0">
+                  <strong>« {o.intitule} »</strong> <span className="text-amber-900">({o.usages})</span> →
+                </span>
+                <select
+                  aria-label={`Matière qui remplace ${o.intitule}`}
+                  value={choixOrphelines[o.intitule] ?? o.suggestion_id ?? ""}
+                  onChange={(e) => setChoixOrphelines((c) => ({ ...c, [o.intitule]: e.target.value ? Number(e.target.value) : "" }))}
+                  className="rounded-lg border border-black/15 bg-white px-2 py-1 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-black/10"
+                >
+                  <option value="">— Choisir —</option>
+                  {items.map((i) => (
+                    <option key={i.id} value={i.id}>{i.intitule}{i.active ? "" : " (inactive)"}</option>
+                  ))}
+                </select>
+                <Btn
+                  label={rattachementEnCours === o.intitule ? "…" : "Remplacer"}
+                  small
+                  onClick={() => rattacher(o)}
+                  disabled={!!rattachementEnCours || (choixOrphelines[o.intitule] ?? o.suggestion_id ?? "") === ""}
+                />
+              </div>
+            ))}
+          </div>
+        )}
 
         {/* Liste */}
         {loading ? (
