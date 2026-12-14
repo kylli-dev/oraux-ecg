@@ -15,7 +15,6 @@ import {
   LayoutGrid,
   AlertTriangle,
   Pencil,
-  MoreHorizontal,
 } from "lucide-react";
 import {
   ApplyForm,
@@ -42,6 +41,7 @@ import {
   useMatieres,
   erreurChargement,
   STATUT_BADGE,
+  MenuLigne,
 } from "./commun";
 
 type Bloc = {
@@ -1979,51 +1979,6 @@ function EditBlocForm({
         <Btn label={loading ? "Enregistrement…" : "Enregistrer"} onClick={submit} disabled={loading} small />
         <Btn label="Annuler" onClick={onCancel} small variant="ghost" />
       </div>
-    </div>
-  );
-}
-
-// Menu « ⋯ » d'une ligne : la suppression, rare et irréversible, n'est plus affichée en
-// permanence sur chaque ligne. Fermeture : clic à côté ou Échap.
-function MenuLigne({ nom, onSupprimer }: { nom: string; onSupprimer: () => void }) {
-  const [ouvert, setOuvert] = useState(false);
-  const ref = React.useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!ouvert) return;
-    const clic = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOuvert(false); };
-    const touche = (e: KeyboardEvent) => { if (e.key === "Escape") setOuvert(false); };
-    document.addEventListener("mousedown", clic);
-    document.addEventListener("keydown", touche);
-    return () => {
-      document.removeEventListener("mousedown", clic);
-      document.removeEventListener("keydown", touche);
-    };
-  }, [ouvert]);
-  return (
-    <div ref={ref} className="relative">
-      <button
-        type="button"
-        aria-label={`Autres actions — ${nom}`}
-        title="Autres actions"
-        aria-haspopup="menu"
-        aria-expanded={ouvert}
-        onClick={() => setOuvert((o) => !o)}
-        className="h-8 w-8 grid place-items-center rounded-lg text-gray-800 hover:bg-black/5 transition-[background-color,transform] duration-150 active:scale-[0.97]"
-      >
-        <MoreHorizontal className="h-4 w-4" />
-      </button>
-      {ouvert && (
-        <div role="menu" className="absolute right-0 top-full mt-1 z-30 min-w-[160px] rounded-lg bg-white py-1 shadow-lg ring-1 ring-black/10">
-          <button
-            role="menuitem"
-            type="button"
-            onClick={() => { setOuvert(false); onSupprimer(); }}
-            className="w-full flex items-center gap-2 px-3 py-2 text-sm text-red-700 hover:bg-red-50 transition-colors"
-          >
-            <Trash2 className="h-4 w-4" /> Supprimer
-          </button>
-        </div>
-      )}
     </div>
   );
 }

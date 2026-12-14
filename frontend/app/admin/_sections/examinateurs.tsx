@@ -1,7 +1,7 @@
 "use client";
 
 import { contientMots } from "../../rechercheTexte";
-import { useState, useEffect, useCallback, useRef, useContext } from "react";
+import { Fragment, useState, useEffect, useCallback, useRef, useContext } from "react";
 import { useToast, useConfirm } from "../Toast";
 import {
   Plus,
@@ -42,7 +42,6 @@ import {
   intentions,
   memoriserPlanning,
   patch,
-  plageAvecPrepa,
   planningMemorise,
   post,
   put,
@@ -1173,6 +1172,12 @@ function CreneauxExaminateur({
     return true;
   });
   const filtresActifs = !!(fExaminateur.trim() || fCandidat.trim() || heure || fJour || matiere || fOccupe);
+  // Affichage : par jour puis par heure ; colonne Matière seulement si l'examinateur en a plusieurs
+  const parOrdre = [...filtrees].sort((a, b) => a.date.localeCompare(b.date) || a.heure_debut.localeCompare(b.heure_debut));
+  const parJour = new Map<string, number>();
+  for (const e of parOrdre) parJour.set(e.date, (parJour.get(e.date) ?? 0) + 1);
+  const plusieursMatieres = matieresCreneaux.length > 1;
+  const nbColonnes = plusieursMatieres ? 6 : 5;
   const champ = "text-xs text-gray-900 border border-black/15 rounded-lg px-2.5 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-black/10";
 
   return (
@@ -1218,9 +1223,8 @@ function CreneauxExaminateur({
         <thead>
           <tr className="bg-black/[0.03] border-b text-xs text-gray-800">
             <th className="px-3 py-2 w-6" />
-            <th className="px-3 py-2 text-left font-medium">Matière</th>
-            <th className="px-3 py-2 text-left font-medium">Jour</th>
-            <th className="px-3 py-2 text-left font-medium">Heure passage</th>
+            {plusieursMatieres && <th className="px-3 py-2 text-left font-medium">Matière</th>}
+            <th className="px-3 py-2 text-left font-medium">Oral</th>
             <th className="px-3 py-2 text-left font-medium">Examinateur</th>
             <th className="px-3 py-2 text-left font-medium">Candidat</th>
             <th className="px-3 py-2 text-left font-medium">Alerte</th>
@@ -1228,21 +1232,32 @@ function CreneauxExaminateur({
         </thead>
         <tbody>
           {filtrees.length === 0 && (
-            <tr><td colSpan={7} className="px-3 py-6 text-center text-sm text-gray-700">Aucun créneau ne correspond aux filtres.</td></tr>
+            <tr><td colSpan={nbColonnes} className="px-3 py-6 text-center text-sm text-gray-700">Aucun créneau ne correspond aux filtres.</td></tr>
           )}
-          {filtrees.map((e) => {
+          {parOrdre.map((e, i) => {
             const indispo = isIndispo(e.date, e.heure_debut);
+            const nouveauJour = i === 0 || parOrdre[i - 1].date !== e.date;
             return (
-              <tr key={e.id} className={`border-b last:border-0 ${indispo ? "bg-red-50/60" : "hover:bg-black/[0.01]"}`}>
+              <Fragment key={e.id}>
+              {/* Un intertitre par jour au lieu de la date répétée sur chaque ligne */}
+              {nouveauJour && (
+                <tr className="bg-gray-50 border-b">
+                  <td colSpan={nbColonnes} className="px-3 py-1.5 text-xs font-semibold text-gray-900">
+                    {formatDate(e.date)}
+                    <span className="font-normal text-gray-800"> · {parJour.get(e.date)} créneau{(parJour.get(e.date) ?? 0) > 1 ? "x" : ""}</span>
+                  </td>
+                </tr>
+              )}
+              <tr className={`border-b last:border-0 ${indispo ? "bg-red-50/60" : "hover:bg-black/[0.01]"}`}>
                 <td className="px-3 py-2 text-center">
                   <span className={`inline-block h-2 w-2 rounded-full ${indispo ? "bg-red-400" : "bg-green-400"}`} />
                 </td>
-                <td className="px-3 py-2 font-medium">{e.matiere}</td>
-                <td className="px-3 py-2 whitespace-nowrap text-gray-800">{formatDate(e.date)}</td>
+                {plusieursMatieres && <td className="px-3 py-2 font-medium">{e.matiere}</td>}
+                {/* Horaire de l'oral lui-même ; la préparation (qui commence avant) en dessous */}
                 <td className="px-3 py-2 whitespace-nowrap" title={detailPrepa(e)}>
-                  <span className="font-mono text-gray-900">{plageAvecPrepa(e)}</span>
+                  <span className="font-mono text-gray-900">{e.heure_debut.slice(0, 5)}–{e.heure_fin.slice(0, 5)}</span>
                   {!!e.preparation_minutes && (
-                    <span className="block text-[11px] text-gray-700">prépa {debutPrepa(e)} · oral {e.heure_debut}</span>
+                    <span className="block text-[11px] text-gray-800">prépa dès {debutPrepa(e)}</span>
                   )}
                 </td>
                 <td className="px-3 py-2 text-gray-800">
@@ -1261,6 +1276,7 @@ function CreneauxExaminateur({
                   )}
                 </td>
               </tr>
+              </Fragment>
             );
           })}
         </tbody>

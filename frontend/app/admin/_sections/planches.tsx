@@ -4,7 +4,6 @@ import { contientMots } from "../../rechercheTexte";
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useToast, useConfirm } from "../Toast";
 import {
-  Trash2,
   X,
   Loader2,
   Download,
@@ -42,6 +41,7 @@ import {
   useMatieres,
   erreurChargement,
   ChargementListe,
+  MenuLigne,
 } from "./commun";
 
 type PlancheItem = {
@@ -1306,7 +1306,7 @@ export function PlanchesSection() {
                             </span>
                           </td>
                           <td className="px-4 py-3 text-right">
-                            <div className="flex gap-1.5 justify-end">
+                            <div className="flex items-center gap-1.5 justify-end">
                               <a
                                 href={`/api/backend/planches/${p.id}/download`}
                                 target="_blank"
@@ -1317,13 +1317,11 @@ export function PlanchesSection() {
                                 PDF
                               </a>
                               <Btn label="Modifier" small variant="ghost" icon={Edit2} onClick={() => startEdit(p)} />
-                              <button
-                                onClick={() => doDelete(p.id)}
-                                title={p.assignee ? "Supprimer (désassigne automatiquement les épreuves liées)" : "Supprimer"}
-                                className="inline-flex items-center gap-1 text-xs text-red-500 px-2 py-1 rounded hover:bg-red-50 transition"
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </button>
+                              <MenuLigne
+                                nom={p.nom}
+                                onSupprimer={() => doDelete(p.id)}
+                                aideSuppression={p.assignee ? "Les épreuves liées perdront cette planche." : undefined}
+                              />
                             </div>
                           </td>
                         </>
@@ -1600,9 +1598,11 @@ export function PlanchesSection() {
                               })()}
                               <button
                                 onClick={() => doDesassign(ep.id)}
-                                className="inline-flex items-center gap-1 text-xs text-red-500 px-2 py-1 rounded hover:bg-red-50 transition"
+                                title="Retirer la planche de cette épreuve (la planche elle-même n'est pas supprimée)"
+                                className="inline-flex items-center gap-1 text-xs text-red-700 px-2 py-1 rounded hover:bg-red-50 transition-colors"
                               >
                                 <X className="h-3.5 w-3.5" />
+                                Retirer
                               </button>
                             </>
                           )}
@@ -1917,8 +1917,8 @@ export function PlanchesSection() {
                     return (
                       <tr
                         key={ep.id}
-                        className={`border-t border-black/5 transition ${
-                          !printable ? "opacity-40" : checked ? "bg-blue-50/50" : "hover:bg-black/[0.012]"
+                        className={`border-t border-black/5 transition-colors ${
+                          !printable ? "bg-black/[0.015]" : checked ? "bg-blue-50/50" : "hover:bg-black/[0.012]"
                         }`}
                       >
                         <td className="px-4 py-3">
@@ -1926,6 +1926,8 @@ export function PlanchesSection() {
                             type="checkbox"
                             checked={checked}
                             disabled={!printable}
+                            title={!printable ? "Rien à imprimer : aucun candidat sur ce créneau" : undefined}
+                            aria-label={!printable ? "Non imprimable : aucun candidat" : `Imprimer la planche de ${ep.candidat_nom ?? ""}`}
                             onChange={(ev) => {
                               const next = new Set(impSelected);
                               ev.target.checked ? next.add(ep.id) : next.delete(ep.id);
@@ -1940,7 +1942,7 @@ export function PlanchesSection() {
                         <td className="px-4 py-3 text-sm">
                           {ep.candidat_nom
                             ? <span className="font-medium">{ep.candidat_nom} {ep.candidat_prenom}</span>
-                            : <span className="text-gray-700 italic">Non attribué</span>}
+                            : <span className="inline-block text-[11px] font-semibold px-1.5 py-0.5 rounded border border-gray-300 bg-white text-gray-800">Non attribué</span>}
                         </td>
                         <td className="px-4 py-3">
                           {ep.planche_nom
