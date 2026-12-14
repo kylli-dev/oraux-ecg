@@ -541,10 +541,11 @@ export function erreurChargement(e: unknown) {
 
 // Menu « ⋯ » d'une ligne : la suppression, rare et irréversible, n'est pas affichée en
 // permanence sur chaque ligne (une corbeille rouge par ligne). Fermeture : clic à côté ou Échap.
-export function MenuLigne({ nom, onSupprimer, aideSuppression }: {
+export function MenuLigne({ nom, onSupprimer, aideSuppression, libelleSuppression = "Supprimer" }: {
   nom: string;
   onSupprimer: () => void;
   aideSuppression?: string;
+  libelleSuppression?: string;
 }) {
   const [ouvert, setOuvert] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -573,7 +574,7 @@ export function MenuLigne({ nom, onSupprimer, aideSuppression }: {
         <MoreHorizontal className="h-4 w-4" />
       </button>
       {ouvert && (
-        <div role="menu" className="absolute right-0 top-full mt-1 z-30 min-w-[160px] rounded-lg bg-white py-1 shadow-lg ring-1 ring-black/10 text-left">
+        <div role="menu" className="absolute right-0 top-full mt-1 z-30 min-w-[160px] whitespace-nowrap rounded-lg bg-white py-1 shadow-lg ring-1 ring-black/10 text-left">
           <button
             role="menuitem"
             type="button"
@@ -581,7 +582,7 @@ export function MenuLigne({ nom, onSupprimer, aideSuppression }: {
             onClick={() => { setOuvert(false); onSupprimer(); }}
             className="w-full flex items-center gap-2 px-3 py-2 text-sm text-red-700 hover:bg-red-50 transition-colors"
           >
-            <Trash2 className="h-4 w-4" /> Supprimer
+            <Trash2 className="h-4 w-4 shrink-0" /> {libelleSuppression}
           </button>
           {aideSuppression && <p className="px-3 pb-2 text-[11px] leading-snug text-gray-800 max-w-[220px]">{aideSuppression}</p>}
         </div>

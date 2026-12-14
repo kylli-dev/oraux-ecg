@@ -45,6 +45,7 @@ export function PretAPublierSection() {
   const [filtreDate, setFiltreDate] = useFiltre("publication:date", "", planningId);
   const [seulementIncomplets, setSeulementIncomplets] = useFiltre("publication:incomplets", true);
   // Arrivée depuis la notification « Créneaux à compléter » : créneaux urgents seulement
+  const [voirPasses, setVoirPasses] = useState(false);
   const [seulementUrgents, setSeulementUrgents] = useState(() => !!intentions.publication?.urgents);
   useEffect(() => { intentions.publication = null; }, []);
 
@@ -116,6 +117,12 @@ export function PretAPublierSection() {
   const parDate = dates
     .map((d) => ({ date: d, lignes: affiches.filter((c) => c.date === d), tousDuJour: tous.filter((c) => c.date === d) }))
     .filter((g) => g.lignes.length > 0);
+  // Jours passés : repliés en bas, sauf si l'on a choisi ce jour-là dans le filtre
+  const joursPasses = filtreDate ? [] : parDate.filter((g) => g.date < aujourdhui);
+  const joursAffiches = filtreDate ? parDate : [
+    ...parDate.filter((g) => g.date >= aujourdhui),
+    ...(voirPasses ? joursPasses : []),
+  ];
 
   const fmtJour = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("fr-FR", {
     weekday: "long", day: "numeric", month: "long",
@@ -254,7 +261,7 @@ export function PretAPublierSection() {
         </div>
       ) : (
         <div className="space-y-4">
-          {parDate.map(({ date, lignes, tousDuJour }) => {
+          {joursAffiches.map(({ date, lignes, tousDuJour }) => {
             const complets = tousDuJour.filter(estComplet).length;
             return (
               // overflow-clip (et non hidden / auto) : le jour et les en-têtes de colonnes restent
@@ -263,7 +270,8 @@ export function PretAPublierSection() {
                 <div className="sticky top-0 z-20 h-10 px-4 bg-[#F7F7F7] border-b border-black/5 flex items-center justify-between">
                   <span className="text-sm font-semibold text-gray-900 capitalize">{fmtJour(date)}</span>
                   <span className={`text-xs font-medium ${complets === tousDuJour.length ? "text-emerald-700" : "text-amber-800"}`}>
-                    {complets} / {tousDuJour.length} créneau(x) complet(s)
+                    {complets} / {tousDuJour.length} complet{complets > 1 ? "s" : ""}
+                    {date < aujourdhui && <span className="ml-2 font-normal text-gray-800">· passé</span>}
                   </span>
                 </div>
                 <div className="overflow-x-clip">
@@ -333,6 +341,18 @@ export function PretAPublierSection() {
               </div>
             );
           })}
+          {joursPasses.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setVoirPasses((v) => !v)}
+              aria-expanded={voirPasses}
+              className="w-full rounded-2xl border border-dashed border-black/15 bg-white px-4 py-3 text-sm font-medium text-gray-900 hover:bg-black/[0.02] transition-colors"
+            >
+              {voirPasses
+                ? "Masquer les jours passés"
+                : `Afficher les ${joursPasses.length} jour${joursPasses.length > 1 ? "s" : ""} passé${joursPasses.length > 1 ? "s" : ""}`}
+            </button>
+          )}
         </div>
       )}
     </div>

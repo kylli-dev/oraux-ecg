@@ -55,6 +55,7 @@ import {
   useFiltre,
   erreurChargement,
   ChargementListe,
+  MenuLigne,
 } from "./commun";
 
 type Candidat = {
@@ -90,6 +91,14 @@ type CandidatListeItem = {
 const nomCourtPers = (nom?: string | null, prenom?: string | null) =>
   nom ? `${nom}${prenom ? " " + prenom[0] + "." : ""}` : "";
 
+
+// Créneaux disponibles : par heure de début, puis par heures des épreuves suivantes
+// (l'API les renvoie dans un ordre qui paraissait aléatoire)
+function ordreTriplets(a: TripletDisponible, b: TripletDisponible): number {
+  const cle = (t: TripletDisponible) =>
+    [t.heure_debut, ...t.epreuves.map((e) => e.heure_debut).sort()].map((h) => h.padStart(5, "0")).join("|");
+  return cle(a).localeCompare(cle(b));
+}
 function AffectationsEpreuve({ e, planningId, date }: { e: TripletEpreuveGestion; planningId: number; date: string }) {
   const allerAffecter = useContext(NavAffectationContext);
   const examinateurs = [nomCourtPers(e.examinateur_nom, e.examinateur_prenom), nomCourtPers(e.examinateur2_nom, e.examinateur2_prenom)].filter(Boolean).join(" / ");
@@ -331,19 +340,19 @@ export function CandidatsSection() {
             small
           />
           <Btn
-            label="Tout supprimer"
-            icon={Trash2}
-            onClick={handleDeleteAll}
-            disabled={!planningId || candidats.length === 0}
-            variant="danger"
-            small
-          />
-          <Btn
             label="Ajouter un candidat"
             icon={UserPlus}
             onClick={() => setShowCreate(true)}
             disabled={!planningId}
           />
+          {/* Suppression de masse : rangée dans un menu, loin du bouton d'ajout */}
+          {planningId && candidats.length > 0 && (
+            <MenuLigne
+              nom="candidats du planning"
+              libelleSuppression={`Supprimer les ${candidats.length} candidats`}
+              onSupprimer={handleDeleteAll}
+            />
+          )}
         </div>
       </div>
 
@@ -485,13 +494,9 @@ export function CandidatsSection() {
                               >
                                 Gérer
                               </button>
-                              <button
-                                onClick={(e) => { e.stopPropagation(); handleDelete(c.id); }}
-                                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg transition text-red-600 bg-red-50 hover:bg-red-100"
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                                Supprimer
-                              </button>
+                              <div onClick={(e) => e.stopPropagation()}>
+                                <MenuLigne nom={`${c.nom} ${c.prenom}`} onSupprimer={() => handleDelete(c.id)} />
+                              </div>
                             </div>
                           </td>
                         </tr>
@@ -1087,6 +1092,7 @@ function CandidatGestionDrawer({
     if (!tripletsByDate[t.date]) tripletsByDate[t.date] = [];
     tripletsByDate[t.date].push(t);
   }
+  for (const d in tripletsByDate) tripletsByDate[d].sort(ordreTriplets);
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end">
@@ -1138,15 +1144,15 @@ function CandidatGestionDrawer({
                 <div>
                   <p className="text-[11px] font-semibold text-gray-700 uppercase tracking-wide mb-2">Identité</p>
                   <dl className="space-y-1.5 text-xs">
-                    <div className="flex gap-1.5 flex-wrap"><dt className="text-gray-700 w-12 shrink-0">Email</dt><dd className="break-all min-w-0">{fiche.email}</dd></div>
-                    {fiche.tel_portable && <div className="flex gap-1.5"><dt className="text-gray-700 w-12 shrink-0">Tél.</dt><dd>{fiche.tel_portable}</dd></div>}
-                    {fiche.profil && <div className="flex gap-1.5"><dt className="text-gray-700 w-12 shrink-0">Profil</dt><dd className="font-medium text-blue-700">{fiche.profil}</dd></div>}
-                    {fiche.classe && <div className="flex gap-1.5"><dt className="text-gray-700 w-12 shrink-0">Classe</dt><dd>{fiche.classe}</dd></div>}
-                    {fiche.etablissement && <div className="flex gap-1.5 flex-wrap"><dt className="text-gray-700 w-12 shrink-0">Établ.</dt><dd className="break-words min-w-0">{fiche.etablissement}</dd></div>}
-                    {fiche.qualite && <div className="flex gap-1.5"><dt className="text-gray-700 w-12 shrink-0">Qualité</dt><dd>{fiche.qualite}</dd></div>}
-                    {fiche.numero_ine && <div className="flex gap-1.5"><dt className="text-gray-700 w-12 shrink-0">INE</dt><dd className="font-mono">{fiche.numero_ine}</dd></div>}
+                    <div className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-2"><dt className="text-gray-700">Email</dt><dd className="break-all min-w-0">{fiche.email}</dd></div>
+                    {fiche.tel_portable && <div className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-2"><dt className="text-gray-700">Tél.</dt><dd>{fiche.tel_portable}</dd></div>}
+                    {fiche.profil && <div className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-2"><dt className="text-gray-700">Profil</dt><dd className="font-medium text-blue-700">{fiche.profil}</dd></div>}
+                    {fiche.classe && <div className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-2"><dt className="text-gray-700">Classe</dt><dd>{fiche.classe}</dd></div>}
+                    {fiche.etablissement && <div className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-2"><dt className="text-gray-700">Établ.</dt><dd className="break-words min-w-0">{fiche.etablissement}</dd></div>}
+                    {fiche.qualite && <div className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-2"><dt className="text-gray-700">Qualité</dt><dd>{fiche.qualite}</dd></div>}
+                    {fiche.numero_ine && <div className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-2"><dt className="text-gray-700">INE</dt><dd className="font-mono">{fiche.numero_ine}</dd></div>}
                     {fiche.handicape !== null && fiche.handicape !== undefined && (
-                      <div className="flex gap-1.5"><dt className="text-gray-700 w-12 shrink-0">Handicap</dt>
+                      <div className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-2"><dt className="text-gray-700">Handicap</dt>
                         <dd className={fiche.handicape ? "text-amber-700 font-semibold" : ""}>{fiche.handicape ? "Oui" : "Non"}</dd>
                       </div>
                     )}
@@ -2005,6 +2011,7 @@ function ListeAttenteTab({ planningId, candidatInitial = null }: { planningId: n
     if (!tripletsByDate[t.date]) tripletsByDate[t.date] = [];
     tripletsByDate[t.date].push(t);
   }
+  for (const d in tripletsByDate) tripletsByDate[d].sort(ordreTriplets);
 
   const doInscrire = async (c: ListeAttenteAdminItem, t: TripletDisponible) => {
     if (!await confirm(`Inscrire ${c.nom} ${c.prenom} sur le créneau du ${fmt_date(t.date)} à ${t.heure_debut} ?`, { confirmLabel: "Inscrire" })) return;
@@ -2334,6 +2341,7 @@ function GestionCandidatsTab({ planningId }: { planningId: number }) {
     if (!tripletsByDate[t.date]) tripletsByDate[t.date] = [];
     tripletsByDate[t.date].push(t);
   }
+  for (const d in tripletsByDate) tripletsByDate[d].sort(ordreTriplets);
   const matieres = fiche?.inscription?.epreuves.map(e => e.matiere) ?? (triplets[0]?.epreuves.map(e => e.matiere) ?? []);
 
   return (
@@ -2481,7 +2489,7 @@ function GestionCandidatsTab({ planningId }: { planningId: number }) {
                     <thead>
                       <tr className="bg-gray-50 text-left">
                         <th className="px-3 py-2 text-xs font-semibold text-gray-700">Jour</th>
-                        {fiche.inscription.epreuves.map(e => (
+                        {[...fiche.inscription.epreuves].sort((a, b) => a.matiere.localeCompare(b.matiere)).map(e => (
                           <th key={e.id} className="px-3 py-2 text-xs font-semibold text-gray-700">{e.matiere}</th>
                         ))}
                       </tr>
@@ -2489,7 +2497,7 @@ function GestionCandidatsTab({ planningId }: { planningId: number }) {
                     <tbody>
                       <tr>
                         <td className="px-3 py-2 font-medium capitalize">{fmt_date(fiche.inscription.date)}</td>
-                        {fiche.inscription.epreuves.map(e => (
+                        {[...fiche.inscription.epreuves].sort((a, b) => a.matiere.localeCompare(b.matiere)).map(e => (
                           <td key={e.id} className="px-3 py-2">{e.heure_debut}</td>
                         ))}
                       </tr>

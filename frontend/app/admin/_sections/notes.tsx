@@ -322,7 +322,7 @@ export function NotesSection() {
   // "" = toutes, "a_saisir" = candidat sans note, "BROUILLON" / "VALIDE" / "HARMONISE" /
   // "PUBLIE", "sans_candidat" = créneau libre
   const [sEtat, setSEtat] = useFiltre("notes:saisie:etat", "");
-  const [sMasquerLibres, setSMasquerLibres] = useFiltre("notes:saisie:masquer-libres", false);
+  const [sMasquerLibres, setSMasquerLibres] = useFiltre("notes:saisie:masquer-sans-candidat", true);
   const [saisieExams, setSaisieExams] = useState<Examinateur[]>([]);
   const [saisieRows, setSaisieRows] = useState<SaisieEpreuve[]>([]);
   const [saisieLoading, setSaisieLoading] = useState(false);
@@ -612,7 +612,7 @@ export function NotesSection() {
         const etatLigne = (r: SaisieEpreuve) =>
           !r.candidat_id ? "sans_candidat" : r.valeur === null || !r.statut ? "a_saisir" : r.statut;
         const lignesSaisie = saisieRows
-          .filter((r) => !sMasquerLibres || r.candidat_id)
+          .filter((r) => !sMasquerLibres || r.candidat_id || sEtat === "sans_candidat")
           .filter((r) => !sDate || r.date === sDate)
           .filter((r) => !sMatiere || r.matiere === sMatiere)
           .filter((r) => !sEtat || etatLigne(r) === sEtat)
@@ -620,8 +620,9 @@ export function NotesSection() {
         const datesSaisie = [...new Set(saisieRows.map((r) => r.date))].sort();
         const matieresSaisie = [...new Set(saisieRows.map((r) => r.matiere))].sort((a, b) => a.localeCompare(b, "fr"));
         const nbASaisir = saisieRows.filter((r) => etatLigne(r) === "a_saisir").length;
-        const filtresSaisieActifs = !!(sRecherche || sDate || sMatiere || sEtat || sMasquerLibres);
-        const resetFiltresSaisie = () => { setSRecherche(""); setSDate(""); setSMatiere(""); setSEtat(""); setSMasquerLibres(false); };
+        // Masquer les créneaux sans candidat est le réglage par défaut : ce n'est pas un « filtre actif »
+        const filtresSaisieActifs = !!(sRecherche || sDate || sMatiere || sEtat || !sMasquerLibres);
+        const resetFiltresSaisie = () => { setSRecherche(""); setSDate(""); setSMatiere(""); setSEtat(""); setSMasquerLibres(true); };
         const examinateursTries = [...saisieExams].sort((a, b) => `${a.nom} ${a.prenom}`.localeCompare(`${b.nom} ${b.prenom}`, "fr"));
         return (
         <div className="space-y-5">
@@ -728,6 +729,7 @@ export function NotesSection() {
                             : <span className="text-gray-700 italic">Non assigné</span>}
                         </td>
                         <td className="px-2 py-1.5 border border-black/8">
+                          {row.candidat_id ? (
                           <input aria-label="Note"
                             type="text"
                             inputMode="decimal"
@@ -736,8 +738,10 @@ export function NotesSection() {
                             placeholder="—"
                             className="w-16 px-2 py-1 rounded border border-black/15 text-sm text-center focus:outline-none focus:border-gray-700"
                           />
+                          ) : <span className="block text-center text-gray-700">—</span>}
                         </td>
                         <td className="px-2 py-1.5 border border-black/8">
+                          {row.candidat_id && (
                           <input aria-label="Commentaire"
                             type="text"
                             value={draft.commentaire}
@@ -745,6 +749,7 @@ export function NotesSection() {
                             placeholder="Commentaire…"
                             className="w-48 px-2 py-1 rounded border border-black/15 text-sm focus:outline-none focus:border-gray-700"
                           />
+                          )}
                         </td>
                         <td className="px-3 py-2 border border-black/8 text-xs">
                           {row.statut === "PUBLIE" ? (
@@ -955,7 +960,7 @@ export function NotesSection() {
                               className="inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg border border-red-300 text-red-700 bg-white font-medium hover:bg-red-50 transition disabled:opacity-40"
                             >
                               {publishing[note.id] ? <Loader2 className="h-3 w-3 animate-spin" /> : <Undo2 className="h-3 w-3" />}
-                              Retirer
+                              Dépublier
                             </button>
                           )}
                         </td>
