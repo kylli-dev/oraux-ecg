@@ -17,7 +17,7 @@ import {
   Save,
   GraduationCap,
   Eye,
-  MapPin,
+  MapPin, RotateCw,
 } from "lucide-react";
 import {
   Btn,
@@ -53,6 +53,8 @@ import {
   put,
   statutEpreuveCls,
   useFiltre,
+  erreurChargement,
+  ChargementListe,
 } from "./commun";
 
 type Candidat = {
@@ -228,7 +230,7 @@ export function CandidatsSection() {
         setPlannings(ps);
         setPlanningId((cur) => cur || planningMemorise(ps) || cur);
       })
-      .catch(() => {});
+      .catch(erreurChargement);
   }, []);
   useEffect(() => memoriserPlanning(planningId), [planningId]);
 
@@ -389,7 +391,7 @@ export function CandidatsSection() {
           {tab === "liste" && (
             <>
               <div className="mb-3 flex items-center gap-2 flex-wrap">
-                <input
+                <input aria-label="Rechercher par nom ou prénom"
                   type="text"
                   placeholder="Rechercher par nom ou prénom…"
                   value={searchCand}
@@ -415,7 +417,7 @@ export function CandidatsSection() {
                 </div>
               </div>
               {loading ? (
-                <div className="flex justify-center py-16 text-gray-700"><Spinner /></div>
+                <ChargementListe />
               ) : error ? (
                 <ErrorMsg msg={error} />
               ) : candidats.length === 0 ? (
@@ -643,7 +645,7 @@ function CreateCandidatForm({
   const [chargement, setChargement] = useState(edition);
 
   useEffect(() => {
-    get<EtablissementItem[]>("parametrages/etablissements/").then(setEtablissements).catch(() => {});
+    get<EtablissementItem[]>("parametrages/etablissements/").then(setEtablissements).catch(erreurChargement);
   }, []);
 
   useEffect(() => {
@@ -867,7 +869,7 @@ function CommentaireCandidat({ candidatId, initial, onSaved }: { candidatId: num
   return (
     <div>
       <p className="text-[11px] font-semibold text-gray-700 uppercase tracking-wide mb-2">Commentaire</p>
-      <textarea
+      <textarea aria-label="Absence, changement de créneau, échange avec la famille"
         value={texte}
         onChange={(e) => setTexte(e.target.value)}
         maxLength={2000}
@@ -935,10 +937,12 @@ function CandidatGestionDrawer({
   const [fHeure, setFHeure] = useState("");
   const [fStatut, setFStatut] = useState("");
   const [fAVenir, setFAVenir] = useState(true);
+  const [ficheErreur, setFicheErreur] = useState(false);
 
   const loadData = useCallback(() => {
-    get<FicheCandidat>(`gestion-candidats/candidat/${candidatId}/fiche`).then(setFiche).catch(() => {});
-    get<TripletDisponible[]>(`gestion-candidats/${planningId}/triplets`).then(setTriplets).catch(() => {});
+    setFicheErreur(false);
+    get<FicheCandidat>(`gestion-candidats/candidat/${candidatId}/fiche`).then(setFiche).catch(() => setFicheErreur(true));
+    get<TripletDisponible[]>(`gestion-candidats/${planningId}/triplets`).then(setTriplets).catch(erreurChargement);
     get<{ date: string | null; matieres_manquantes: string[]; creneaux: CreneauCompatible[] }>(
       `gestion-candidats/candidat/${candidatId}/creneaux-compatibles`
     ).then(setCompat).catch(() => setCompat(null));
@@ -1120,7 +1124,14 @@ function CandidatGestionDrawer({
           {/* Left: identity card */}
           <div className="w-56 shrink-0 border-r flex flex-col overflow-y-auto bg-gray-50/50">
             {!fiche ? (
-              <div className="flex justify-center p-6"><Spinner /></div>
+              ficheErreur ? (
+                <div className="p-6 text-center space-y-3">
+                  <p className="text-sm text-gray-900">Impossible de charger la fiche de ce candidat.</p>
+                  <Btn label="Réessayer" icon={RotateCw} small variant="ghost" onClick={loadData} />
+                </div>
+              ) : (
+                <div className="flex justify-center p-6"><Spinner /></div>
+              )
             ) : (
               <div className="p-4 space-y-4">
                 {/* Identity */}
@@ -1704,7 +1715,7 @@ function CompactageTab({
       </div>
 
       {loading ? (
-        <div className="flex justify-center py-16"><Spinner /></div>
+        <ChargementListe />
       ) : (
         <>
           {/* Filtres */}
@@ -1712,7 +1723,7 @@ function CompactageTab({
             <div className="rounded-xl border bg-white shadow-sm p-3 flex flex-wrap items-end gap-3">
               <label className="text-xs text-gray-900 space-y-1">
                 <span className="block font-medium">Candidat</span>
-                <input
+                <input aria-label="Nom, prénom, code"
                   value={fRecherche}
                   onChange={e => setFRecherche(e.target.value)}
                   placeholder="Nom, prénom, code…"
@@ -1971,7 +1982,7 @@ function ListeAttenteTab({ planningId, candidatInitial = null }: { planningId: n
     Promise.all([
       get<ListeAttenteAdminItem[]>(`gestion-candidats/${planningId}/liste-attente`),
       get<TripletDisponible[]>(`gestion-candidats/${planningId}/triplets`),
-    ]).then(([l, t]) => { setListe(l); setTriplets(t); }).catch(() => {}).finally(() => setLoading(false));
+    ]).then(([l, t]) => { setListe(l); setTriplets(t); }).catch(erreurChargement).finally(() => setLoading(false));
   }, [planningId]);
 
   useEffect(() => { loadAll(); }, [loadAll]);
@@ -2036,7 +2047,7 @@ function ListeAttenteTab({ planningId, candidatInitial = null }: { planningId: n
     return !q || contientMots(`${c.nom} ${c.prenom} ${c.email} ${c.code_candidat ?? ""}`, q);
   });
 
-  if (loading) return <div className="flex justify-center py-16 text-gray-700"><Spinner /></div>;
+  if (loading) return <ChargementListe />;
 
   if (liste.length === 0) {
     return (
@@ -2052,7 +2063,7 @@ function ListeAttenteTab({ planningId, candidatInitial = null }: { planningId: n
       {/* ── Colonne gauche : liste candidats en L.A. ── */}
       <div className="w-64 flex-shrink-0 flex flex-col border rounded-xl bg-white shadow-sm overflow-hidden">
         <div className="p-2.5 border-b">
-          <input
+          <input aria-label="Rechercher"
             type="text"
             placeholder="Rechercher…"
             value={search}
@@ -2131,7 +2142,7 @@ function ListeAttenteTab({ planningId, candidatInitial = null }: { planningId: n
                         : "bg-gray-50 text-gray-700 border-gray-200"
                     }`}
                   >
-                    {new Date(d.date + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "long" })}
+                    {new Date(d.date + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" })}
                     {hasTriplets && <span className="ml-1 text-[11px]">({tripletsByDate[d.date].length} dispo.)</span>}
                     {!hasTriplets && <span className="ml-1 text-[11px]">(complet)</span>}
                   </span>
@@ -2240,20 +2251,20 @@ function GestionCandidatsTab({ planningId }: { planningId: number }) {
   const loadListe = useCallback(() => {
     get<CandidatListeItem[]>(`gestion-candidats/${planningId}/candidats`)
       .then(setListe)
-      .catch(() => {});
+      .catch(erreurChargement);
   }, [planningId]);
 
   const loadTriplets = useCallback(() => {
     get<TripletDisponible[]>(`gestion-candidats/${planningId}/triplets`)
       .then(setTriplets)
-      .catch(() => {});
+      .catch(erreurChargement);
   }, [planningId]);
 
   const loadFiche = useCallback(() => {
     if (!selectedId) { setFiche(null); return; }
     get<FicheCandidat>(`gestion-candidats/candidat/${selectedId}/fiche`)
       .then(setFiche)
-      .catch(() => {});
+      .catch(erreurChargement);
   }, [selectedId]);
 
   useEffect(() => { loadListe(); loadTriplets(); }, [loadListe, loadTriplets]);
@@ -2330,7 +2341,7 @@ function GestionCandidatsTab({ planningId }: { planningId: number }) {
       {/* ── Colonne gauche : liste candidats ── */}
       <div className="w-60 flex-shrink-0 flex flex-col border rounded-xl bg-white shadow-sm overflow-hidden">
         <div className="p-2.5 border-b">
-          <input
+          <input aria-label="Rechercher"
             type="text"
             placeholder="Rechercher…"
             value={search}

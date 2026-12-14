@@ -18,6 +18,7 @@ import {
   put,
   useFiltre,
   useIntentionAffectation,
+  erreurChargement,
 } from "./commun";
 
 type Salle = {
@@ -195,14 +196,14 @@ export function SallesSection() {
   }, []);
 
   const reloadSalles = useCallback(() => {
-    get<Salle[]>("parametrages/salles/").then(setSalles).catch(() => {});
+    get<Salle[]>("parametrages/salles/").then(setSalles).catch(erreurChargement);
   }, []);
 
   useEffect(() => {
     get<Planning[]>("plannings/").then((ps) => {
       setPlannings(ps);
       setPlanningId((cur) => cur || planningMemorise(ps) || cur);
-    }).catch(() => {});
+    }).catch(erreurChargement);
     reloadSalles();
   }, [reloadSalles]);
   useEffect(() => memoriserPlanning(planningId), [planningId]);
@@ -216,7 +217,7 @@ export function SallesSection() {
       get<SurveillantItem[]>(`surveillants/?planning_id=${planningId}`),
     ])
       .then(([eps, defs, survs]) => { setEpreuves(eps); setDefaults(defs); setDefautsEnregistres(defs); setSurveillants(survs); })
-      .catch(() => {})
+      .catch(erreurChargement)
       .finally(() => setLoading(false));
   }, [planningId]);
 
@@ -622,7 +623,7 @@ export function SallesSection() {
   const matieres = Array.from(new Set(epreuves.map((e) => e.matiere))).sort();
   const heures = Array.from(new Set(epreuves.map((e) => e.heure_debut))).sort();
   const joursPlanning = Array.from(new Set(epreuves.map((e) => e.date))).sort();
-  const libJour = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric" });
+  const libJour = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" });
   const triplets = Array.from(new Set(epreuves.flatMap((e) => (e.triplet ? [e.triplet] : []))))
     .sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)));
   const filtered = epreuves
@@ -738,7 +739,7 @@ export function SallesSection() {
 
           {/* Ajouter une salle */}
           <div className="flex gap-1.5 max-w-sm">
-            <input
+            <input aria-label="Nom de la nouvelle salle"
               type="text"
               value={newSalle}
               onChange={(e) => setNewSalle(e.target.value)}

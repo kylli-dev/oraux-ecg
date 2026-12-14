@@ -7,7 +7,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Loader2, UserCheck, UserMinus } from "lucide-react";
 import { useConfirm, useToast } from "../Toast";
-import { Btn, Empty, EpreuveFlat, Field, Select, Spinner, get, post, useFiltre } from "./commun";
+import { Btn, Empty, EpreuveFlat, Field, Select, get, post, useFiltre, ChargementListe } from "./commun";
 import { DonneesExport, MenuExport, jjmmaaaa } from "./exportTableau";
 
 type SurveillantLite = {
@@ -20,7 +20,7 @@ type SurveillantLite = {
 
 const hm = (t: string) => { const [h, m] = t.split(":").map(Number); return h * 60 + (m || 0); };
 const jour = (d: string) =>
-  new Date(d + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "short", day: "2-digit", month: "2-digit" });
+  new Date(d + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" });
 const nomComplet = (nom?: string | null, prenom?: string | null) => (nom ? `${nom} ${prenom ?? ""}`.trim() : "");
 
 // ── Décompte (export) ─────────────────────────────────────────────────────────
@@ -125,7 +125,7 @@ export function AffectationSurveillants({ planningId, surveillants }: { planning
   );
   const surv = candidatsSurv.find((s) => s.id === survId) ?? null;
 
-  if (epreuves === null) return <div className="p-8 text-center"><Spinner /></div>;
+  if (epreuves === null) return <ChargementListe />;
   if (epreuves.length === 0) return <Empty message="Aucun créneau dans ce planning" />;
 
   const dates = [...new Set(epreuves.map((e) => e.date))].sort();

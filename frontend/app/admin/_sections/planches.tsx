@@ -28,7 +28,6 @@ import {
   Planning,
   RED,
   Select,
-  Spinner,
   couleurPlancheAuto,
   del,
   formatDateCourte,
@@ -41,6 +40,8 @@ import {
   useFiltre,
   useIntentionAffectation,
   useMatieres,
+  erreurChargement,
+  ChargementListe,
 } from "./commun";
 
 type PlancheItem = {
@@ -285,7 +286,7 @@ function SelecteurCouleurPlanche({
                 style={{ backgroundColor: hexValide ? perso : actuelle }}
                 title="Aperçu"
               />
-              <input
+              <input aria-label="Couleur personnalisée (code #RRGGBB)"
                 type="text"
                 value={perso}
                 onChange={(e) => setPerso(e.target.value.trim().toUpperCase())}
@@ -380,7 +381,7 @@ function HistoriquePlanches() {
     get<Planning[]>("plannings/").then((ps) => {
       setPlannings(ps);
       setPlanningId((cur) => cur || String(planningMemorise(ps) ?? ""));
-    }).catch(() => {});
+    }).catch(erreurChargement);
   }, []);
   useEffect(() => memoriserPlanning(planningId), [planningId]);
   useEffect(() => {
@@ -477,7 +478,7 @@ function HistoriquePlanches() {
       </div>
 
       {loading ? (
-        <div className="flex justify-center py-12 text-gray-700"><Spinner /></div>
+        <ChargementListe />
       ) : filtres.length === 0 ? (
         <Empty
           message={items.length === 0 ? "Aucun événement enregistré" : "Aucun événement ne correspond aux filtres"}
@@ -646,7 +647,7 @@ export function PlanchesSection() {
     setLoadingP(true);
     get<PlancheItem[]>("planches/")
       .then((ps) => { enregistrerCouleursPlanches(ps); setPlanches(ps); })
-      .catch(() => {})
+      .catch(erreurChargement)
       .finally(() => setLoadingP(false));
   }, []);
 
@@ -673,8 +674,8 @@ export function PlanchesSection() {
         setPlanningId((cur) => cur || id);
         setImpPlanningId((cur) => cur || id);
       }
-    }).catch(() => {});
-    get<Examinateur[]>("examinateurs/").then(setExaminateurs).catch(() => {});
+    }).catch(erreurChargement);
+    get<Examinateur[]>("examinateurs/").then(setExaminateurs).catch(erreurChargement);
   }, [loadPlanches]);
   useEffect(() => memoriserPlanning(planningId), [planningId]);
   useEffect(() => memoriserPlanning(impPlanningId), [impPlanningId]);
@@ -684,7 +685,7 @@ export function PlanchesSection() {
     setLoadingEp(true);
     get<EpreuveFlat[]>(`plannings/${planningId}/epreuves`)
       .then(setEpreuves)
-      .catch(() => {})
+      .catch(erreurChargement)
       .finally(() => setLoadingEp(false));
   }, [planningId]);
 
@@ -1145,7 +1146,7 @@ export function PlanchesSection() {
 
           {/* Table */}
           {loadingP ? (
-            <div className="flex justify-center py-12 text-gray-700"><Spinner /></div>
+            <ChargementListe />
           ) : planningId === "" ? (
             <Empty message="Sélectionnez un planning" sub="Les sujets sont rattachés à un planning." />
           ) : planchesDuPlanning.length === 0 ? (
@@ -1486,7 +1487,7 @@ export function PlanchesSection() {
           {!planningId ? (
             <Empty message="Sélectionnez un planning" />
           ) : loadingEp ? (
-            <div className="flex justify-center py-12 text-gray-700"><Spinner /></div>
+            <ChargementListe />
           ) : epreuves.length === 0 ? (
             <Empty message="Aucune épreuve" />
           ) : epreuvesFiltrees.length === 0 ? (
@@ -1653,9 +1654,9 @@ export function PlanchesSection() {
                     : "Cochez les planches dans l'ordre voulu : elles seront distribuées en rotation, dans l'ordre des horaires (1, 2, 3, 1, 2, 3…)."}
                 </p>
 
-                <div className="rounded-xl border overflow-hidden">
+                <div className="rounded-xl border overflow-clip">
                   <table className="w-full text-sm">
-                    <thead>
+                    <thead className="[&_th]:sticky [&_th]:z-10 [&_th]:bg-[#F5F5F5] [&_th]:shadow-[inset_0_-1px_0_rgba(0,0,0,0.08)] [&_th]:top-[var(--haut-filtres,0px)]">
                       <tr className="bg-[#F5F5F5]">
                         {[modeMulti === "repartir" ? "Ordre" : null, "Nom", "Auteur", modeMulti === "meme" ? "" : null]
                           .filter((h): h is string => h !== null)
@@ -1760,9 +1761,9 @@ export function PlanchesSection() {
                     sub="Assurez-vous d'avoir injecté des sujets actifs avec la matière correspondante."
                   />
                 ) : (
-                  <div className="rounded-xl border overflow-hidden">
+                  <div className="rounded-xl border overflow-clip">
                     <table className="w-full text-sm">
-                      <thead>
+                      <thead className="[&_th]:sticky [&_th]:z-10 [&_th]:bg-[#F5F5F5] [&_th]:shadow-[inset_0_-1px_0_rgba(0,0,0,0.08)] [&_th]:top-[var(--haut-filtres,0px)]">
                         <tr className="bg-[#F5F5F5]">
                           {["Nom", "Auteur", ""].map((h) => (
                             <th key={h} className="px-4 py-2.5 text-left text-xs font-semibold text-gray-800">{h}</th>
@@ -1872,7 +1873,7 @@ export function PlanchesSection() {
           {!impPlanningId ? (
             <Empty message="Sélectionnez un planning" />
           ) : impLoading ? (
-            <div className="flex justify-center py-12 text-gray-700"><Spinner /></div>
+            <ChargementListe />
           ) : impEpreuves.length === 0 ? (
             <Empty
               message="Aucune planche assignée pour cette sélection"

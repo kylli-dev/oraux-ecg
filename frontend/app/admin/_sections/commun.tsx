@@ -528,6 +528,27 @@ async function apiCall<T = unknown>(
 }
 
 export const get = <T,>(p: string) => apiCall<T>("GET", p);
+
+// Échec d'un chargement de données : signalé (toast d'erreur, voir Toast.tsx) au lieu d'un
+// écran vide ou d'une liste vide trompeuse. Serveur injoignable : sa bannière suffit.
+export function erreurChargement(e: unknown) {
+  if (typeof window === "undefined") return;
+  const message = e instanceof Error ? e.message : "";
+  if (/^Le serveur (reste injoignable|ne répond pas)/.test(message)) return;
+  window.dispatchEvent(new CustomEvent("admin:erreur-chargement", { detail: message }));
+}
+
+// Chargement d'une liste ou d'un tableau : lignes fantômes à la place du contenu
+export function ChargementListe({ lignes = 6 }: { lignes?: number }) {
+  return (
+    <div className="space-y-2 py-4" aria-busy="true" aria-label="Chargement…" role="status">
+      {Array.from({ length: lignes }, (_, i) => (
+        <div key={i} className="h-10 rounded-lg bg-black/[0.05] animate-pulse motion-reduce:animate-none"
+          style={{ opacity: 1 - i * 0.12 }} />
+      ))}
+    </div>
+  );
+}
 export const post = <T,>(p: string, b: unknown) => apiCall<T>("POST", p, b);
 export const put = <T,>(p: string, b: unknown) => apiCall<T>("PUT", p, b);
 export const patch = <T,>(p: string, b: unknown) => apiCall<T>("PATCH", p, b);
@@ -1304,7 +1325,7 @@ function EpreuveRow({
       </div>
       {editOpen && (
         <div className="px-4 py-3 bg-blue-50/40 border-t border-blue-100 flex items-center gap-2 flex-wrap">
-          <input
+          <input aria-label="Matière"
             value={editMatiere}
             onChange={(e) => setEditMatiere(e.target.value)}
             className="text-sm border rounded-lg px-2 py-1 w-28 focus:outline-none focus:ring-1 focus:ring-blue-300"
@@ -1385,7 +1406,7 @@ export function ApplyForm({
   useEffect(() => {
     get<(GabaritDemiJournee & { date: string })[]>(`plannings/${planningId}/gabarits-appliques`)
       .then((l) => setDejaAppliques(gabaritsParDate(l)))
-      .catch(() => {});
+      .catch(erreurChargement);
   }, [planningId]);
   const nbDatesGenerees = allDates.filter((d) => dejaAppliques[d]).length;
   const indicationDate = (d: string, compacte = false) => {
@@ -1626,7 +1647,7 @@ export type MatiereItem = { id: number; intitule: string; active: boolean };
 export function useMatieres() {
   const [matieres, setMatieres] = useState<MatiereItem[]>([]);
   useEffect(() => {
-    get<MatiereItem[]>("parametrages/matieres/").then(setMatieres).catch(() => {});
+    get<MatiereItem[]>("parametrages/matieres/").then(setMatieres).catch(erreurChargement);
   }, []);
   return matieres;
 }

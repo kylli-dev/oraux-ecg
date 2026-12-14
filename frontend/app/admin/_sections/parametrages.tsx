@@ -124,9 +124,26 @@ function RichTextEditor({ value, onChange }: { value: string; onChange: (html: s
     emit();
   };
 
+  // Insertion d'un lien : panneau intégré (au lieu de la fenêtre native du navigateur).
+  // La sélection du texte est mémorisée à l'ouverture puis rétablie avant d'insérer.
+  const [lien, setLien] = useState<string | null>(null);
+  const selection = useRef<Range | null>(null);
+  const ouvrirLien = () => {
+    const sel = window.getSelection();
+    selection.current = sel && sel.rangeCount && ref.current?.contains(sel.anchorNode) ? sel.getRangeAt(0).cloneRange() : null;
+    setLien("https://");
+  };
   const insertLink = () => {
-    const url = window.prompt("URL du lien :", "https://");
-    if (url) exec("createLink", url);
+    const url = (lien ?? "").trim();
+    setLien(null);
+    if (!url || url === "https://") return;
+    ref.current?.focus();
+    if (selection.current) {
+      const sel = window.getSelection();
+      sel?.removeAllRanges();
+      sel?.addRange(selection.current);
+    }
+    exec("createLink", url);
   };
 
   return (
@@ -142,8 +159,9 @@ function RichTextEditor({ value, onChange }: { value: string; onChange: (html: s
         <button
           type="button"
           onMouseDown={(e) => e.preventDefault()}
-          onClick={insertLink}
+          onClick={ouvrirLien}
           title="Insérer un lien"
+          aria-label="Insérer un lien"
           className="p-1.5 rounded hover:bg-black/5 text-gray-800 hover:text-black transition"
         >
           <Link2 className="h-3.5 w-3.5" />
@@ -158,6 +176,32 @@ function RichTextEditor({ value, onChange }: { value: string; onChange: (html: s
           <Eraser className="h-3.5 w-3.5" />
         </button>
       </div>
+      {lien !== null && (
+        <div className="flex items-center gap-2 px-2 py-1.5 border-b border-black/10 bg-white">
+          <Link2 className="h-3.5 w-3.5 text-gray-700 shrink-0" />
+          <input
+            autoFocus
+            type="url"
+            value={lien}
+            onChange={(e) => setLien(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") { e.preventDefault(); insertLink(); }
+              if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setLien(null); }
+            }}
+            aria-label="Adresse du lien"
+            placeholder="https://…"
+            className="flex-1 min-w-0 text-sm px-2 py-1 rounded border border-black/15 focus:outline-none focus:ring-2 focus:ring-black/10"
+          />
+          <button type="button" onClick={insertLink}
+            className="text-xs font-semibold px-2.5 py-1 rounded bg-black text-white hover:bg-black/80 transition-colors">
+            Insérer
+          </button>
+          <button type="button" onClick={() => setLien(null)}
+            className="text-xs px-2.5 py-1 rounded border border-black/10 hover:bg-black/5 transition-colors">
+            Annuler
+          </button>
+        </div>
+      )}
       <div
         ref={ref}
         contentEditable
@@ -311,7 +355,7 @@ function ReferentielSection({
             Nouvelle {label.toLowerCase()}
           </p>
           <div className="flex gap-2">
-            <input
+            <input aria-label={`Intitulé de la ${label.toLowerCase()}…`}
               type="text"
               value={newIntitule}
               onChange={(e) => setNewIntitule(e.target.value)}
@@ -481,7 +525,7 @@ function EtablissementsSection() {
           <input ref={fileRef} type="file" accept=".xlsx,.xls" className="hidden"
             onChange={(e) => { const f = e.target.files?.[0]; if (f) handleImport(f); }} />
         </div>
-        <input
+        <input aria-label="Rechercher"
           className="border rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-black/10 w-56"
           placeholder="Rechercher…"
           value={search}

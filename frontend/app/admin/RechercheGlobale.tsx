@@ -199,7 +199,7 @@ export default function RechercheGlobale({ get, sections, onChoisir, onFermer }:
       >
         <div className="flex items-center gap-3 px-4 border-b border-black/10">
           <Search className="h-4 w-4 text-gray-700 shrink-0" />
-          <input
+          <input aria-label="Candidat, examinateur, date d'oral (07/12), section"
             ref={inputRef}
             value={texte}
             onChange={(e) => { setTexte(e.target.value); setActif(0); }}

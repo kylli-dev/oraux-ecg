@@ -13,13 +13,14 @@ import {
   Planning,
   RED,
   Select,
-  Spinner,
   get,
   memoriserPlanning,
   patch,
   planningMemorise,
   post,
   useFiltre,
+  erreurChargement,
+  ChargementListe,
 } from "./commun";
 
 // Date affichée en jj-mm-aaaa (« 2026-12-02 » → « 02-12-2026 ») ; autre format : tel quel
@@ -125,7 +126,7 @@ export function NotesSection() {
     get<Planning[]>("plannings/").then((ps) => {
       setPlannings(ps);
       setPlanningId((cur) => cur || planningMemorise(ps) || cur);
-    }).catch(() => {});
+    }).catch(erreurChargement);
   }, []);
   useEffect(() => memoriserPlanning(planningId), [planningId]);
 
@@ -134,7 +135,7 @@ export function NotesSection() {
     setLoadingT(true);
     get<TableauData>(`notes/tableau?planning_id=${planningId}`)
       .then(setTableau)
-      .catch(() => {})
+      .catch(erreurChargement)
       .finally(() => setLoadingT(false));
   }, [planningId]);
 
@@ -332,7 +333,7 @@ export function NotesSection() {
   useEffect(() => {
     if (tab !== "saisie") return;
     const q = saisiePlanningId ? `?planning_id=${saisiePlanningId}` : "";
-    get<Examinateur[]>(`examinateurs/${q}`).then(setSaisieExams).catch(() => {});
+    get<Examinateur[]>(`examinateurs/${q}`).then(setSaisieExams).catch(erreurChargement);
   }, [tab, saisiePlanningId]);
 
   useEffect(() => {
@@ -352,7 +353,7 @@ export function NotesSection() {
         });
         setSaisieDraft(drafts);
       })
-      .catch(() => {})
+      .catch(erreurChargement)
       .finally(() => setSaisieLoading(false));
   }, [tab, saisieExamId, saisiePlanningId]);
 
@@ -509,7 +510,7 @@ export function NotesSection() {
           {!planningId ? (
             <Empty message="Sélectionnez un planning" />
           ) : loadingT ? (
-            <div className="flex justify-center py-12 text-gray-700"><Spinner /></div>
+            <ChargementListe />
           ) : !tableau || tableau.candidats.length === 0 ? (
             <Empty message="Aucune note disponible pour ce planning" sub="Les notes apparaîtront ici dès leur saisie par les examinateurs." />
           ) : candidatsFiltres.length === 0 ? (
@@ -562,7 +563,7 @@ export function NotesSection() {
                             <td className="px-1 py-1 text-center border border-black/8 min-w-[64px]">
                               {isEditingH ? (
                                 <div className="flex items-center gap-1">
-                                  <input
+                                  <input aria-label="Note"
                                     autoFocus
                                     type="text"
                                     inputMode="decimal"
@@ -697,7 +698,7 @@ export function NotesSection() {
           {!saisieExamId ? (
             <Empty message="Sélectionnez un examinateur" sub="Choisissez éventuellement un planning pour filtrer la liste." />
           ) : saisieLoading ? (
-            <div className="flex justify-center py-12 text-gray-700"><Spinner /></div>
+            <ChargementListe />
           ) : saisieRows.length === 0 ? (
             <Empty message="Aucune épreuve trouvée pour cet examinateur" />
           ) : lignesSaisie.length === 0 ? (
@@ -727,7 +728,7 @@ export function NotesSection() {
                             : <span className="text-gray-700 italic">Non assigné</span>}
                         </td>
                         <td className="px-2 py-1.5 border border-black/8">
-                          <input
+                          <input aria-label="Note"
                             type="text"
                             inputMode="decimal"
                             value={draft.valeur}
@@ -737,7 +738,7 @@ export function NotesSection() {
                           />
                         </td>
                         <td className="px-2 py-1.5 border border-black/8">
-                          <input
+                          <input aria-label="Commentaire"
                             type="text"
                             value={draft.commentaire}
                             onChange={(e) => setSaisieDraft((prev) => ({ ...prev, [row.epreuve_id]: { ...draft, commentaire: e.target.value } }))}

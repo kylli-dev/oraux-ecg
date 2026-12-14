@@ -49,6 +49,8 @@ import {
   useFiltre,
   useIntentionAffectation,
   useMatieres,
+  erreurChargement,
+  ChargementListe,
 } from "./commun";
 import { CredentialsModal, IdentifiantsGeneres } from "./identifiants";
 import { RemplacerExaminateurModal } from "./remplacerExaminateur";
@@ -241,7 +243,7 @@ function AffectationTab({ planningId, examinateurs, filtresInitiaux, onOuvrirExa
   const joursARemplacer = selectedExId === "" ? [] : Array.from(new Set(
     epreuves.filter((e) => e.date >= aujourdhuiIso && (e.examinateur_id === selectedExId || e.examinateur2_id === selectedExId)).map((e) => e.date),
   )).sort();
-  const libJour = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric" });
+  const libJour = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" });
 
   // ── Incohérences : examinateur sur deux épreuves en même temps ───────────────
   // Cherchées sur tout le planning, quels que soient les filtres (mêmes règles que l'encadré
@@ -726,7 +728,7 @@ function AffectationTab({ planningId, examinateurs, filtresInitiaux, onOuvrirExa
 
       {/* Slots by date */}
       {loading ? (
-        <div className="p-8 text-center"><Spinner /></div>
+        <ChargementListe />
       ) : filtered.length === 0 ? (
         <div className="rounded-xl border border-dashed border-black/15 p-14 text-center">
           <p className="text-gray-700 font-medium">{selectedExId ? "Aucun créneau pour les matières de cet examinateur" : "Aucun créneau"}</p>
@@ -756,9 +758,9 @@ function AffectationTab({ planningId, examinateurs, filtresInitiaux, onOuvrirExa
                   {new Date(date + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}
                 </p>
               </div>
-              <div className="bg-white rounded-xl shadow-sm overflow-hidden border border-black/5">
+              <div className="bg-white rounded-xl shadow-sm overflow-clip border border-black/5">
                 <table className="w-full text-sm">
-                  <thead>
+                  <thead className="[&_th]:sticky [&_th]:z-10 [&_th]:bg-[#F5F5F5] [&_th]:shadow-[inset_0_-1px_0_rgba(0,0,0,0.08)] [&_th]:top-0">
                     <tr className="border-b bg-black/[0.02]">
                       <th className="w-8 px-3 py-2" />
                       <th
@@ -1351,7 +1353,7 @@ function ExaminateurFiche({
   const [showEtabList, setShowEtabList] = useState(false);
 
   useEffect(() => {
-    get<EtablissementItem[]>("parametrages/etablissements/").then(setEtablissements).catch(() => {});
+    get<EtablissementItem[]>("parametrages/etablissements/").then(setEtablissements).catch(erreurChargement);
   }, []);
 
   useEffect(() => {
@@ -1502,7 +1504,7 @@ function ExaminateurFiche({
           <MatieresCheckboxes selected={selectedMatieres} onChange={setSelectedMatieres} matieres={matieres} />
         </Field>
         <Field label="Commentaire">
-          <textarea
+          <textarea aria-label="Remarques sur cet examinateur"
             value={commentaire}
             onChange={(e) => setCommentaire(e.target.value)}
             rows={2}
@@ -1607,7 +1609,7 @@ function CreateExaminateurForm({
   const [showEtabList, setShowEtabList] = useState(false);
 
   useEffect(() => {
-    get<EtablissementItem[]>("parametrages/etablissements/").then(setEtablissements).catch(() => {});
+    get<EtablissementItem[]>("parametrages/etablissements/").then(setEtablissements).catch(erreurChargement);
   }, []);
 
   const filteredEtabs = etablissements.filter((e) => {
@@ -1725,7 +1727,7 @@ export function ExaminateursSection() {
     get<Planning[]>("plannings/").then((ps) => {
       setPlannings(ps);
       if (ps.length > 0) setSelectedPlanningId((cur) => cur ?? planningMemorise(ps) ?? ps[0].id);
-    }).catch(() => {});
+    }).catch(erreurChargement);
   }, []);
   useEffect(() => memoriserPlanning(selectedPlanningId), [selectedPlanningId]);
 
@@ -1867,7 +1869,7 @@ export function ExaminateursSection() {
                   </button>
                 ))}
               </div>
-              <input
+              <input aria-label="Nom, e-mail, établissement"
                 type="text"
                 placeholder="Nom, e-mail, établissement…"
                 value={searchEx}

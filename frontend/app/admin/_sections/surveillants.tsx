@@ -26,7 +26,6 @@ import {
   Modal,
   NavAffectationContext,
   Planning,
-  Spinner,
   del,
   get,
   intentions,
@@ -35,6 +34,8 @@ import {
   planningMemorise,
   post,
   useFiltre,
+  erreurChargement,
+  ChargementListe,
 } from "./commun";
 
 type Surveillant = {
@@ -66,7 +67,7 @@ function ChargeSurveillants({ planningId, surveillants }: { planningId: number; 
     return () => { annule = true; };
   }, [planningId]);
 
-  if (!donnees || donnees.pid !== planningId) return <div className="p-8 text-center"><Spinner /></div>;
+  if (!donnees || donnees.pid !== planningId) return <ChargementListe />;
 
   const actives = donnees.epreuves.filter((e) => e.statut !== "ANNULEE");
   const dates = Array.from(new Set(actives.map((e) => e.date))).sort();
@@ -155,9 +156,9 @@ function ChargeSurveillants({ planningId, surveillants }: { planningId: number; 
       {lignes.length === 0 ? (
         <Empty message="Aucun surveillant actif sur ce planning" />
       ) : (
-        <div className="bg-white rounded-2xl border border-black/5 shadow-sm overflow-hidden">
+        <div className="bg-white rounded-2xl border border-black/5 shadow-sm overflow-clip">
           <table className="w-full text-sm">
-            <thead>
+            <thead className="[&_th]:sticky [&_th]:z-10 [&_th]:bg-[#F5F5F5] [&_th]:shadow-[inset_0_-1px_0_rgba(0,0,0,0.08)] [&_th]:top-0">
               <tr className="border-b border-black/5 bg-black/[0.02] text-xs">
                 <th className="text-left px-4 py-2 text-gray-700 font-medium">Surveillant</th>
                 <th className="text-left px-4 py-2 text-gray-700 font-medium w-[40%]">Créneaux</th>
@@ -258,7 +259,7 @@ export function SurveillantsSection() {
     get<Planning[]>("plannings/").then((ps) => {
       setPlannings(ps);
       if (ps.length > 0) setSelectedPlanningId((cur) => cur ?? planningMemorise(ps) ?? ps[0].id);
-    }).catch(() => {});
+    }).catch(erreurChargement);
   }, []);
   useEffect(() => memoriserPlanning(selectedPlanningId), [selectedPlanningId]);
 
@@ -414,7 +415,7 @@ export function SurveillantsSection() {
                   </button>
                 ))}
               </div>
-              <input
+              <input aria-label="Rechercher"
                 type="text"
                 placeholder="Rechercher…"
                 value={search}
@@ -425,7 +426,7 @@ export function SurveillantsSection() {
           )}
 
           {loading ? (
-            <div className="p-8 text-center"><Spinner /></div>
+            <ChargementListe />
           ) : filtered.length === 0 ? (
             <Empty message="Aucun surveillant" sub="Créez le premier surveillant dans le pool global." />
           ) : (
@@ -437,9 +438,9 @@ export function SurveillantsSection() {
                 <button onClick={() => setSelection(new Set())} className="text-xs text-gray-800 underline hover:text-gray-900">Désélectionner</button>
               </div>
             )}
-            <div className="rounded-xl border bg-white shadow-sm overflow-hidden">
+            <div className="rounded-xl border bg-white shadow-sm overflow-clip">
               <table className="w-full text-sm">
-                <thead>
+                <thead className="[&_th]:sticky [&_th]:z-10 [&_th]:bg-[#F5F5F5] [&_th]:shadow-[inset_0_-1px_0_rgba(0,0,0,0.08)] [&_th]:top-0">
                   <tr className="bg-[#F5F5F5] border-b">
                     <th className="pl-5 pr-1 py-3 w-8">
                       <input type="checkbox" checked={toutSelectionne} onChange={basculerTout} aria-label="Tout sélectionner" className="accent-[#C62828] cursor-pointer" />

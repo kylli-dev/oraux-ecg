@@ -9,13 +9,14 @@ import {
   EpreuveFlat,
   NavAffectationContext,
   Planning,
-  Spinner,
   get,
   intentions,
   manquesPublication,
   memoriserPlanning,
   planningMemorise,
   useFiltre,
+  erreurChargement,
+  ChargementListe,
 } from "./commun";
 
 // ── Gestion des salles ─────────────────────────────────────────────────────────
@@ -52,7 +53,7 @@ export function PretAPublierSection() {
       setPlannings(ps);
       // Planning retenu introuvable (supprimé) ou aucun : on prend le premier
       setPlanningId(planningMemorise(ps) ?? ps[0]?.id ?? "");
-    }).catch(() => {});
+    }).catch(erreurChargement);
   }, []);
 
   // Épreuves chargées, avec le planning auquel elles appartiennent : tant qu'elles ne
@@ -240,7 +241,7 @@ export function PretAPublierSection() {
       )}
 
       {loading ? (
-        <div className="p-8 text-center"><Spinner /></div>
+        <ChargementListe />
       ) : !pid ? (
         <Empty message="Sélectionnez un planning" />
       ) : tous.length === 0 ? (

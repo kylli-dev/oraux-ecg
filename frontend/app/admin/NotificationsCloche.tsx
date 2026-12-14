@@ -6,6 +6,7 @@
 // Données : /admin/notifications (backend/app/api/notifications.py), relues toutes les minutes.
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Bell, X } from "lucide-react";
+import { erreurChargement } from "./_sections/commun";
 
 export type NotificationAdmin = {
   id: number;
@@ -59,7 +60,7 @@ export default function NotificationsCloche({
   const ref = useRef<HTMLDivElement>(null);
 
   const charger = useCallback(() => {
-    get<Reponse>(`notifications/?categorie=${onglet}`).then(setDonnees).catch(() => {});
+    get<Reponse>(`notifications/?categorie=${onglet}`).then(setDonnees).catch(erreurChargement);
   }, [get, onglet]);
 
   useEffect(() => {

@@ -278,9 +278,9 @@ export default function MonitoringSection({ get }: { get: <T>(chemin: string) =>
         {journal.length === 0 ? (
           <p className="text-sm text-gray-700">Aucune activité enregistrée.</p>
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-black/10">
+          <div className="overflow-auto max-h-[70vh] rounded-xl border border-black/10">
             <table className="w-full text-xs">
-              <thead className="bg-gray-50 text-gray-900">
+              <thead className="bg-gray-50 text-gray-900 [&_th]:sticky [&_th]:top-0 [&_th]:z-10 [&_th]:bg-gray-50 [&_th]:shadow-[inset_0_-1px_0_rgba(0,0,0,0.08)]">
                 <tr>
                   <th className="text-left px-3 py-2 font-semibold">Date</th>
                   <th className="text-left px-3 py-2 font-semibold">Qui</th>

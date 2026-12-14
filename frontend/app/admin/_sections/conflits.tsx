@@ -8,10 +8,10 @@ import {
   NavAffectationContext,
   NavFicheCandidatContext,
   RED,
-  Spinner,
   formatDate,
   get,
   hm,
+  ChargementListe,
 } from "./commun";
 
 type Conflit = {
@@ -77,7 +77,7 @@ export function ConflitsSection() {
       <ErrorMsg msg={err} />
 
       {loading ? (
-        <div className="flex justify-center py-16"><Spinner /></div>
+        <ChargementListe />
       ) : conflits.length === 0 ? (
         <div className="rounded-2xl border-2 border-dashed border-gray-200 p-16 text-center">
           <CheckCircle2 className="h-10 w-10 mx-auto mb-3 text-green-400" />

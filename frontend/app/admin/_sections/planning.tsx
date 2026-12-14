@@ -88,6 +88,7 @@ import {
   put,
   statutEpreuveCls,
   useFiltre,
+  ChargementListe,
 } from "./commun";
 
 // Téléchargement CSV (séparateur « ; » + BOM : s'ouvre directement dans Excel en français)
@@ -803,7 +804,7 @@ function PlanningTableauView({ planningId, planning }: { planningId: number; pla
     }
   };
 
-  if (loading) return <div className="flex justify-center py-16 text-gray-700"><Spinner /></div>;
+  if (loading) return <ChargementListe />;
   if (epreuves.length === 0)
     return <Empty message="Aucun créneau" sub="Appliquez un gabarit pour générer les créneaux du planning." />;
 
@@ -1446,7 +1447,7 @@ export function PlanningDaySection({
 
           {/* Day content */}
           {loading ? (
-            <div className="flex justify-center py-16 text-gray-700"><Spinner /></div>
+            <ChargementListe />
           ) : !dayData || dayData.demi_journees.length === 0 ? (
             <div className="rounded-xl border border-dashed border-black/15 p-14 text-center">
               <CalendarDays className="h-8 w-8 mx-auto mb-3 text-gray-700" />
@@ -1836,7 +1837,7 @@ function TripletsAdminView({ planningId, planningNom }: { planningId: number; pl
     );
   };
 
-  if (loading) return <div className="flex justify-center py-16 text-gray-700"><Spinner /></div>;
+  if (loading) return <ChargementListe />;
 
   return (
     <div className="space-y-4">

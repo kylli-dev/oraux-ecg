@@ -39,6 +39,7 @@ import {
   put,
   useFiltre,
   useMatieres,
+  erreurChargement,
 } from "./commun";
 
 type Bloc = {
@@ -203,7 +204,7 @@ function JourneeTypeEditor({ jt, onRename }: { jt: JourneeType; onRename?: (newN
 
   useEffect(() => {
     load();
-    get<Planning[]>("plannings/").then(setPlannings).catch(() => {});
+    get<Planning[]>("plannings/").then(setPlannings).catch(erreurChargement);
   }, [load]);
 
   const selectedBloc = blocs.find((b) => b.id === selectedBlocId) ?? null;

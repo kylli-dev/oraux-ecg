@@ -12,7 +12,7 @@ import {
   RotateCw,
   ChevronRight,
 } from "lucide-react";
-import { Btn, Planning, SectionKey, STATUT_BADGE, Spinner, get, memoriserPlanning, planningMemorise } from "./commun";
+import { Btn, Planning, SectionKey, STATUT_BADGE, Spinner, get, memoriserPlanning, planningMemorise, erreurChargement } from "./commun";
 
 type DashboardData = {
   planning_id: number;
@@ -148,7 +148,7 @@ export function DashboardSection({ onNavigate }: { onNavigate?: (s: SectionKey) 
     get<Planning[]>("plannings/").then((ps) => {
       setPlannings(ps);
       if (ps.length > 0) setSelectedPlanningId(planningMemorise(ps) ?? ps[0].id);
-    }).catch(() => {});
+    }).catch(erreurChargement);
   }, []);
   useEffect(() => memoriserPlanning(selectedPlanningId), [selectedPlanningId]);
 

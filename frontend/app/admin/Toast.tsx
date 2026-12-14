@@ -242,6 +242,22 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
+  // Chargements en échec (erreurChargement, commun.tsx) : un toast, pas de doublon rapproché
+  const dernierEchec = useRef({ message: "", t: 0 });
+  useEffect(() => {
+    const surEchec = (e: Event) => {
+      const detail = (e as CustomEvent<string>).detail || "";
+      const maintenant = Date.now();
+      if (dernierEchec.current.message === detail && maintenant - dernierEchec.current.t < 8000) return;
+      dernierEchec.current = { message: detail, t: maintenant };
+      const id = ++counter.current;
+      const texte = "Impossible de charger certaines données" + (detail && detail.length < 160 ? ` : ${detail}` : "") + ". Rechargez la page pour réessayer.";
+      setToasts((prev) => [...prev, { id, kind: "error", message: texte }]);
+    };
+    window.addEventListener("admin:erreur-chargement", surEchec);
+    return () => window.removeEventListener("admin:erreur-chargement", surEchec);
+  }, []);
+
   const push = useCallback((kind: ToastKind, message: string) => {
     const id = ++counter.current;
     setToasts((prev) => [...prev, { id, kind, message }]);
