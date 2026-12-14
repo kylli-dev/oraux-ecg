@@ -3,7 +3,7 @@
 import { API_ESPACE } from "../../_espace/api";
 import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
-import { Star, Lock } from "lucide-react";
+import { Star } from "lucide-react";
 import { RED, PageLoader, PageHeader, Alert } from "../_ui";
 
 const API_BASE = API_ESPACE;
@@ -70,13 +70,7 @@ export default function NotesPage() {
       {error && <Alert tone="error" className="mb-5">{error}</Alert>}
 
       {notes.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-gray-300 bg-white p-12 text-center">
-          <div
-            className="h-12 w-12 rounded-2xl flex items-center justify-center mx-auto mb-4"
-            style={{ backgroundColor: RED + "14", color: RED }}
-          >
-            <Lock className="h-6 w-6" />
-          </div>
+        <div className="rounded-xl border border-dashed border-gray-300 bg-white p-12 text-center">
           <p className="text-sm font-semibold text-gray-900">Vos notes ne sont pas encore disponibles</p>
           <p className="text-sm text-gray-700 mt-1">
             Elles apparaîtront ici dès leur publication.
@@ -87,7 +81,7 @@ export default function NotesPage() {
           {notes.map((note) => (
             <div
               key={note.matiere}
-              className="relative overflow-hidden rounded-2xl bg-white border border-black/5 shadow-sm p-5 flex flex-col"
+              className="relative overflow-hidden rounded-xl bg-white border border-black/10 p-5 flex flex-col"
             >
               <div className="absolute inset-x-0 top-0 h-1" style={{ backgroundColor: RED }} />
               <p className="text-sm font-semibold text-gray-900">{note.matiere}</p>

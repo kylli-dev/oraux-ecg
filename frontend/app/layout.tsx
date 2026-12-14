@@ -1,11 +1,18 @@
 import type { Metadata } from "next";
-import { Inter, Geist_Mono } from "next/font/google";
+import { Inter, Geist_Mono, Source_Serif_4 } from "next/font/google";
 import "./globals.css";
 import "./defilement.css";
 
 const inter = Inter({
   variable: "--font-inter",
   subsets: ["latin"],
+});
+
+// Titres des espaces candidat / examinateur / surveillant (classe .titre-espace)
+const sourceSerif = Source_Serif_4({
+  variable: "--font-titre",
+  subsets: ["latin", "latin-ext"],
+  axes: ["opsz"],
 });
 
 const geistMono = Geist_Mono({
@@ -26,7 +33,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body
-        className={`${inter.variable} ${geistMono.variable} antialiased`}
+        className={`${inter.variable} ${geistMono.variable} ${sourceSerif.variable} antialiased`}
         suppressHydrationWarning
       >
         {children}

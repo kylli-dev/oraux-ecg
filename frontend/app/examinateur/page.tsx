@@ -74,7 +74,7 @@ export default function ExaminateurLoginPage() {
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="space-y-1.5">
-          <label className="block text-xs font-semibold text-gray-800 uppercase tracking-wide">Adresse email</label>
+          <label className="block text-sm font-medium text-gray-900">Adresse email</label>
           <input
             type="email"
             value={email}
@@ -87,7 +87,7 @@ export default function ExaminateurLoginPage() {
           />
         </div>
         <div className="space-y-1.5">
-          <label className="block text-xs font-semibold text-gray-800 uppercase tracking-wide">Mot de passe</label>
+          <label className="block text-sm font-medium text-gray-900">Mot de passe</label>
           <div className="relative">
             <input
               type={showPassword ? "text" : "password"}

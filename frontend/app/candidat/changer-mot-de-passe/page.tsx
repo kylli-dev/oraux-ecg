@@ -17,7 +17,7 @@ function CadrePage({ icon, title, subtitle, children }: React.ComponentProps<typ
   return (
     <div className="max-w-3xl mx-auto px-4 py-10">
       <PageHeader icon={icon} title={title ?? ""} subtitle={subtitle} />
-      <div className="max-w-md bg-white rounded-2xl border border-black/5 shadow-sm p-6">{children}</div>
+      <div className="max-w-md bg-white rounded-xl border border-black/10 p-6">{children}</div>
     </div>
   );
 }
@@ -123,7 +123,7 @@ export default function ChangerMotDePassePage() {
           { label: "Confirmer le nouveau mot de passe", value: confirm, set: setConfirm, auto: "new-password" },
         ].map(({ label, value, set, auto }, i) => (
           <div key={label} className="space-y-1.5">
-            <label className="block text-xs font-semibold text-gray-800 uppercase tracking-wide">
+            <label className="block text-sm font-medium text-gray-900">
               {label}
             </label>
             <div className="relative">

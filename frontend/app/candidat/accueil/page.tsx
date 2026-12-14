@@ -4,9 +4,9 @@ import { API_ESPACE } from "../../_espace/api";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { CalendarClock, CheckCircle2, ChevronRight, Info, KeyRound, ListChecks, Star, AlertTriangle } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { RED, PageLoader } from "../_ui";
-import { ServeurIndisponible, lireMe } from "../../_espace/ui";
+import { ServeurIndisponible, lireMe, AccueilTitre, Section } from "../../_espace/ui";
 import { nettoyerHtml } from "../../_espace/nettoyerHtml";
 
 const API_BASE = API_ESPACE;
@@ -28,38 +28,12 @@ interface InscriptionResume {
     id: number;
     matiere: string;
     heure_debut: string;
+    heure_fin?: string;
     heure_prepa: string | null;
     salle_intitule: string | null;
     salle_preparation_intitule: string | null;
   }[];
 }
-
-const actions = [
-  {
-    href: "/candidat/planning",
-    icon: <CalendarClock className="h-5 w-5" />,
-    label: "Mes créneaux d'oral",
-    desc: "Consulter et gérer votre inscription aux épreuves.",
-  },
-  {
-    href: "/candidat/notes",
-    icon: <Star className="h-5 w-5" />,
-    label: "Mes notes",
-    desc: "Consulter vos notes une fois publiées.",
-  },
-  {
-    href: "/candidat/liste-attente",
-    icon: <ListChecks className="h-5 w-5" />,
-    label: "Liste d'attente",
-    desc: "Indiquer vos disponibilités si vous n'êtes pas encore inscrit.",
-  },
-  {
-    href: "/candidat/changer-mot-de-passe",
-    icon: <KeyRound className="h-5 w-5" />,
-    label: "Changer mon mot de passe",
-    desc: "Modifier le mot de passe reçu lors de votre admission.",
-  },
-];
 
 function formatDate(d: string) {
   return new Date(d + "T12:00:00").toLocaleDateString("fr-FR", {
@@ -70,14 +44,23 @@ function formatDate(d: string) {
 // « Aujourd'hui » / « Demain » pour une date au format AAAA-MM-JJ (heure locale), sinon null
 function jourRelatif(d: string): string | null {
   const ajout = (n: number) => { const x = new Date(); x.setDate(x.getDate() + n); return x.toLocaleDateString("sv-SE"); };
-  return d === ajout(0) ? "Aujourd'hui" : d === ajout(1) ? "Demain" : null;
+  return d === ajout(0) ? "aujourd'hui" : d === ajout(1) ? "demain" : null;
 }
 
+// « Préparation en salle 1004, puis oral à 09:00 en salle 1003 »
+function phraseEpreuve(e: NonNullable<InscriptionResume["epreuves"]>[number]): string {
+  const oral = `oral à ${e.heure_debut}${e.salle_intitule ? ` en salle ${e.salle_intitule}` : ""}`;
+  if (!e.heure_prepa) return oral.charAt(0).toUpperCase() + oral.slice(1);
+  return `Préparation${e.salle_preparation_intitule ? ` en salle ${e.salle_preparation_intitule}` : ""}, puis ${oral}`;
+}
+
+// Accueil : le contenu d'abord (vos oraux), pas de grille de raccourcis — les pages sont
+// déjà dans la barre du haut.
 export default function AccueilCandidatPage() {
   const router = useRouter();
   const [me, setMe] = useState<CandidatMe | null>(null);
   const [consignes, setConsignes] = useState<string | null>(null);
-  // undefined = pas encore chargée (ou en erreur : le bandeau ne s'affiche pas), null = aucune
+  // undefined = pas encore chargée (ou en erreur : la section ne s'affiche pas), null = aucune
   const [inscription, setInscription] = useState<InscriptionResume | null | undefined>(undefined);
   const [loading, setLoading] = useState(true);
   const [erreur, setErreur] = useState(false);
@@ -101,9 +84,8 @@ export default function AccueilCandidatPage() {
       })
       .finally(() => setLoading(false));
 
-    // Encadré "Consignes importantes" — éditable côté admin (Paramétrages > Messages-type,
-    // code CONSIGNES_ACCUEIL). Chargé indépendamment : si ça échoue, l'encadré ne s'affiche
-    // simplement pas, sans bloquer le reste de la page.
+    // Encadré "Consignes" — éditable côté admin (Paramétrages > Messages-type, code
+    // CONSIGNES_ACCUEIL). Chargé indépendamment : si ça échoue, il ne s'affiche simplement pas.
     fetch(`${API_BASE}/portal/consignes-accueil`, {
       headers: { Authorization: `Bearer ${token}` },
     })
@@ -112,7 +94,7 @@ export default function AccueilCandidatPage() {
       .then((data) => setConsignes(nettoyerHtml(data?.corps_html ?? "").trim() || null))
       .catch(() => {});
 
-    // Résumé de l'inscription en tête de page, chargé lui aussi indépendamment
+    // Inscription, chargée elle aussi indépendamment
     fetch(`${API_BASE}/portal/me/inscription`, {
       headers: { Authorization: `Bearer ${token}` },
     })
@@ -125,147 +107,74 @@ export default function AccueilCandidatPage() {
   if (erreur) return <ServeurIndisponible />;
   if (!me) return null;
 
-  const initiales = `${me.prenom?.[0] ?? ""}${me.nom?.[0] ?? ""}`.toUpperCase();
-  // Planning fermé : plus de liste d'attente ; « Mes créneaux » ne sert plus qu'à consulter
+  // Planning fermé : plus d'inscription ni de liste d'attente
   const clos = !!me.planning_clos;
-  const accesRapides = clos
-    ? actions
-        .filter((a) => a.href !== "/candidat/liste-attente")
-        .map((a) => a.href === "/candidat/planning" ? { ...a, desc: "Consulter votre créneau d'oral." } : a)
-    : inscription
-      ? actions.filter((a) => a.href !== "/candidat/liste-attente")
-      : actions;
+  const epreuves = inscription?.epreuves ?? [];
 
   return (
     <div className="max-w-3xl mx-auto px-4 py-10">
-      {/* ── Bienvenue ── */}
-      <div className="relative overflow-hidden rounded-2xl bg-white border border-black/5 shadow-sm mb-6">
-        <div className="p-6">
-          <div className="flex flex-wrap items-center gap-4">
-            <div
-              className="h-14 w-14 rounded-2xl flex items-center justify-center text-lg font-bold text-white shadow-sm shrink-0"
-              style={{ backgroundColor: RED }}
-            >
-              {initiales}
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-sm text-gray-700">Bienvenue,</p>
-              <h1 className="text-2xl font-bold text-gray-900 truncate">
-                {me.prenom} {me.nom}
-              </h1>
-            </div>
-            {me.profil && (
-              <span
-                className="text-xs font-semibold px-3 py-1 rounded-full"
-                style={{ backgroundColor: RED + "14", color: RED }}
-              >
-                Filière {me.profil}
-              </span>
-            )}
-          </div>
+      <AccueilTitre
+        prenom={me.prenom}
+        detail={[me.profil && `Filière ${me.profil}`, me.email].filter(Boolean).join(" · ")}
+      />
 
-          {inscription === null && clos ? (
-            <div className="mt-5 flex items-center gap-3 rounded-xl border px-4 py-3 text-sm bg-gray-50 border-gray-200 text-gray-900">
-              <Info className="h-5 w-5 shrink-0 text-gray-700" />
-              <span className="flex-1">
-                Les inscriptions sont closes : vous n&apos;êtes inscrit à aucun créneau.
-              </span>
-            </div>
-          ) : inscription !== undefined && (
-            <Link
-              href="/candidat/planning"
-              className={`mt-5 flex items-center gap-3 rounded-xl border px-4 py-3 text-sm transition hover:shadow-sm ${
-                inscription
-                  ? "bg-green-50 border-green-200 text-green-900"
-                  : "bg-amber-50 border-amber-200 text-amber-900"
-              }`}
-            >
-              {inscription ? (
-                <CheckCircle2 className="h-5 w-5 shrink-0 text-green-700" />
-              ) : (
-                <AlertTriangle className="h-5 w-5 shrink-0 text-amber-700" />
-              )}
-              <span className="flex-1">
-                {inscription ? (
-                  <>
-                    Vous êtes inscrit aux oraux du{" "}
-                    <strong>{formatDate(inscription.date)}</strong>
-                    {jourRelatif(inscription.date) && <> ({jourRelatif(inscription.date)?.toLowerCase()})</>}.
-                  </>
-                ) : (
-                  "Vous n'avez pas encore choisi votre triplet de créneaux."
+      {inscription !== undefined && (
+        <Section titre="Vos oraux">
+          {inscription ? (
+            <>
+              <p className="text-lg font-semibold text-gray-900 first-letter:uppercase">
+                {formatDate(inscription.date)}
+                {jourRelatif(inscription.date) && (
+                  <span className="ml-2 text-base font-medium" style={{ color: RED }}>{jourRelatif(inscription.date)}</span>
                 )}
-              </span>
-              <span className="hidden sm:inline font-semibold whitespace-nowrap">
-                {inscription ? "Voir le détail" : "Choisir un créneau"}
-              </span>
-              <ChevronRight className="h-4 w-4 shrink-0" />
-            </Link>
+              </p>
+              {epreuves.length > 0 && (
+                <ol className="mt-3 divide-y divide-black/10 border-y border-black/10">
+                  {epreuves.map((e) => (
+                    <li key={e.id} className="grid grid-cols-[4.5rem_1fr] sm:grid-cols-[4.5rem_8rem_1fr] gap-x-4 gap-y-0.5 py-3 text-sm">
+                      <span className="tabular-nums text-base font-semibold text-gray-900">{e.heure_prepa ?? e.heure_debut}</span>
+                      <span className="text-base font-semibold text-gray-900">{e.matiere}</span>
+                      <span className="col-start-2 sm:col-start-3 text-gray-800">{phraseEpreuve(e)}</span>
+                    </li>
+                  ))}
+                </ol>
+              )}
+              <Link href="/candidat/planning" className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold hover:underline underline-offset-4" style={{ color: RED }}>
+                {clos ? "Voir le détail" : "Gérer mon inscription"}
+                <ArrowRight className="h-4 w-4" aria-hidden />
+              </Link>
+            </>
+          ) : clos ? (
+            <p className="text-sm text-gray-900">Les inscriptions sont closes : vous n&apos;êtes inscrit à aucun créneau.</p>
+          ) : (
+            <>
+              <p className="text-sm text-gray-900">Vous n&apos;avez pas encore choisi votre triplet de créneaux.</p>
+              <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2">
+                <Link
+                  href="/candidat/planning"
+                  className="inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold text-white hover:opacity-90 transition"
+                  style={{ backgroundColor: RED }}
+                >
+                  Choisir un créneau
+                  <ArrowRight className="h-4 w-4" aria-hidden />
+                </Link>
+                <Link href="/candidat/liste-attente" className="text-sm font-medium text-gray-900 underline underline-offset-4 hover:text-black">
+                  Aucun créneau ne vous convient ? Liste d&apos;attente
+                </Link>
+              </div>
+            </>
           )}
-
-          {/* Les trois épreuves directement à l'accueil : heure de préparation, matière,
-              salles — l'information que le candidat vient chercher le jour J */}
-          {inscription && (inscription.epreuves?.length ?? 0) > 0 && (
-            <ol className="mt-4 divide-y divide-black/5 rounded-xl border border-black/5">
-              {inscription.epreuves!.map((e) => (
-                <li key={e.id} className="flex flex-wrap items-baseline gap-x-4 gap-y-0.5 px-4 py-2.5 text-sm">
-                  <span className="w-24 shrink-0 tabular-nums font-semibold text-gray-900">
-                    {e.heure_prepa ?? e.heure_debut}
-                  </span>
-                  <span className="min-w-0 flex-1 font-medium text-gray-900">{e.matiere}</span>
-                  <span className="text-xs text-gray-800">
-                    {e.heure_prepa && <>Préparation{e.salle_preparation_intitule ? ` salle ${e.salle_preparation_intitule}` : ""} · </>}
-                    Oral à {e.heure_debut}{e.salle_intitule ? `, salle ${e.salle_intitule}` : ""}
-                  </span>
-                </li>
-              ))}
-            </ol>
-          )}
-        </div>
-      </div>
-
-      {/* ── Consignes ── */}
-      {consignes && (
-        // Même style que les cartes d'accès rapide ci-dessous (fond blanc, pastille rouge)
-        <div className="bg-white border border-black/5 shadow-sm rounded-2xl p-5 mb-6 text-sm text-gray-800">
-          <p className="font-semibold text-gray-900 mb-3 flex items-center gap-3">
-            <span
-              className="flex-shrink-0 flex items-center justify-center h-8 w-8 rounded-lg"
-              style={{ backgroundColor: RED + "14", color: RED }}
-            >
-              <Info className="h-4 w-4" />
-            </span>
-            Consignes importantes
-          </p>
-          <div
-            className="[&_ul]:list-disc [&_ul]:list-inside [&_ul]:space-y-1 [&_ol]:list-decimal [&_ol]:list-inside [&_ol]:space-y-1 [&_a]:underline [&_p+p]:mt-2"
-            dangerouslySetInnerHTML={{ __html: consignes }}
-          />
-        </div>
+        </Section>
       )}
 
-      {/* ── Accès rapides ── */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        {accesRapides.map((a) => (
-          <Link
-            key={a.href}
-            href={a.href}
-            className="group flex items-center gap-4 bg-white rounded-2xl border border-black/5 shadow-sm p-5 transition hover:shadow-md hover:-translate-y-0.5 hover:border-[#C62828]/30"
-          >
-            <div
-              className="flex-shrink-0 flex items-center justify-center h-11 w-11 rounded-xl transition group-hover:scale-105"
-              style={{ backgroundColor: RED + "14", color: RED }}
-            >
-              {a.icon}
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-semibold text-gray-900">{a.label}</p>
-              <p className="text-xs text-gray-700 mt-0.5">{a.desc}</p>
-            </div>
-            <ChevronRight className="h-4 w-4 text-gray-700 shrink-0 transition group-hover:translate-x-0.5 group-hover:text-[#C62828]" />
-          </Link>
-        ))}
-      </div>
+      {consignes && (
+        <Section titre="Consignes">
+          <div
+            className="text-sm text-gray-900 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:space-y-1 [&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:space-y-1 [&_a]:underline [&_p+p]:mt-2"
+            dangerouslySetInnerHTML={{ __html: consignes }}
+          />
+        </Section>
+      )}
     </div>
   );
 }

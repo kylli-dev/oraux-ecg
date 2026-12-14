@@ -3,7 +3,7 @@
 import { API_ESPACE } from "../../_espace/api";
 import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, Check, ListChecks, AlertTriangle, CalendarDays } from "lucide-react";
+import { Loader2, Check, ListChecks, CalendarDays } from "lucide-react";
 import { RED, PageLoader, PageHeader, Alert, PAGE_MIN_H } from "../_ui";
 import { lireMe } from "../../_espace/ui";
 
@@ -125,10 +125,7 @@ export default function ListeAttentePage() {
   if (clos) {
     return (
       <div className={`flex items-center justify-center ${PAGE_MIN_H} px-4 py-10`}>
-        <div className="w-full max-w-md bg-white rounded-2xl border border-black/5 shadow-sm p-8 text-center">
-          <div className="h-12 w-12 rounded-2xl bg-gray-100 flex items-center justify-center mx-auto mb-4">
-            <ListChecks className="h-6 w-6 text-gray-700" />
-          </div>
+        <div className="w-full max-w-md bg-white rounded-xl border border-black/10 p-8 text-center">
           <h1 className="text-lg font-semibold text-gray-900 mb-2">Les inscriptions sont closes</h1>
           <p className="text-sm text-gray-700 mb-6">
             Le planning des oraux est fermé : la liste d&apos;attente n&apos;est plus disponible.
@@ -149,10 +146,7 @@ export default function ListeAttentePage() {
   if (dejaInscrit) {
     return (
       <div className={`flex items-center justify-center ${PAGE_MIN_H} px-4 py-10`}>
-        <div className="w-full max-w-md bg-white rounded-2xl border border-black/5 shadow-sm p-8 text-center">
-          <div className="h-12 w-12 rounded-2xl bg-amber-50 flex items-center justify-center mx-auto mb-4">
-            <AlertTriangle className="h-6 w-6 text-amber-600" />
-          </div>
+        <div className="w-full max-w-md bg-white rounded-xl border border-black/10 p-8 text-center">
           <h1 className="text-lg font-semibold text-gray-900 mb-2">
             Vous êtes déjà inscrit aux oraux
           </h1>
@@ -192,7 +186,7 @@ export default function ListeAttentePage() {
       )}
 
       {journees.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-gray-300 bg-white p-12 text-center">
+        <div className="rounded-xl border border-dashed border-gray-300 bg-white p-12 text-center">
           <CalendarDays className="h-8 w-8 mx-auto mb-3" style={{ color: RED }} />
           <p className="text-sm font-medium text-gray-900">Aucune journée disponible pour l&apos;instant.</p>
         </div>

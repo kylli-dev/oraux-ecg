@@ -154,7 +154,7 @@ function StatsBloc({ label, data, accent: accentDemande }: { label: string; data
       className={`rounded-xl p-4 border ${accent ? "" : "bg-gray-50 border-gray-100"}`}
       style={accent ? { backgroundColor: RED + "0A", borderColor: RED + "33" } : undefined}
     >
-      <p className="text-xs font-semibold uppercase tracking-wide text-gray-800 mb-3">{label}</p>
+      <p className="text-sm font-medium text-gray-900 mb-3">{label}</p>
       {data.count === 0 ? (
         <p className="text-sm text-gray-700 italic">Aucune note</p>
       ) : (
@@ -415,7 +415,7 @@ export function PlanningNotes({ mode }: { mode: ModeExaminateur }) {
 
         {/* ── Avancement de la saisie ── */}
         {mode === "notes" && !loading && avecCandidat.length > 0 && (
-          <div className="bg-white rounded-2xl border border-black/5 shadow-sm p-5">
+          <div className="bg-white rounded-xl border border-black/10 p-5">
             <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3">
               <p className="text-sm font-semibold text-gray-900 flex items-center gap-2">
                 <Users className="h-4 w-4" style={{ color: RED }} />
@@ -435,7 +435,7 @@ export function PlanningNotes({ mode }: { mode: ModeExaminateur }) {
         {mode === "notes" && matieres.map((mat) => {
           const s = stats[mat];
           return (
-            <div key={mat} className="bg-white rounded-2xl border border-black/5 shadow-sm p-5">
+            <div key={mat} className="bg-white rounded-xl border border-black/10 p-5">
               <p className="text-sm font-semibold text-gray-900 mb-4 flex items-center gap-2">
                 <BarChart3 className="h-4 w-4" style={{ color: RED }} />
                 {mat} — Tableau de bord
@@ -450,7 +450,7 @@ export function PlanningNotes({ mode }: { mode: ModeExaminateur }) {
 
         {/* ── Filtres ── */}
         {!loading && base.length > 0 && (
-          <div className="bg-white rounded-2xl border border-black/5 shadow-sm p-4 space-y-3">
+          <div className="bg-white rounded-xl border border-black/10 p-4 space-y-3">
             {mode === "notes" && (
               <div className="flex flex-wrap gap-2">
                 {([
@@ -521,7 +521,7 @@ export function PlanningNotes({ mode }: { mode: ModeExaminateur }) {
             <Loader2 className="h-6 w-6 animate-spin" style={{ color: RED }} />
           </div>
         ) : base.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-gray-300 bg-white p-16 text-center">
+          <div className="rounded-xl border border-dashed border-gray-300 bg-white p-16 text-center">
             <Clock className="h-10 w-10 mx-auto mb-3" style={{ color: RED }} />
             <p className="text-base font-semibold text-gray-900">
               {mode === "notes" ? "Aucun candidat à noter pour l'instant" : "Aucune épreuve pour l'instant"}
@@ -533,7 +533,7 @@ export function PlanningNotes({ mode }: { mode: ModeExaminateur }) {
             </p>
           </div>
         ) : Object.keys(byDate).length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-gray-300 bg-white p-10 text-center">
+          <div className="rounded-xl border border-dashed border-gray-300 bg-white p-10 text-center">
             <p className="text-sm font-medium text-gray-900">Aucun résultat pour cette sélection</p>
           </div>
         ) : vue === "edt" ? (
@@ -547,14 +547,14 @@ export function PlanningNotes({ mode }: { mode: ModeExaminateur }) {
           <div className="space-y-8">
             {Object.entries(byDate).sort(([a], [b]) => a.localeCompare(b)).map(([date, eps]) => (
               <section key={date}>
-                <h2 className="flex items-center gap-2 text-sm font-semibold text-gray-900 uppercase tracking-wide mb-3">
+                <h2 className="flex items-center gap-2 titre-espace text-base font-bold text-gray-900 mb-3">
                   <CalendarDays className="h-4 w-4" style={{ color: RED }} />
                   <span className="inline-block first-letter:uppercase">{formatDate(date)}</span>
                   <span className="ml-auto text-xs font-medium normal-case tracking-normal text-gray-700">
                     {eps.length} créneau{eps.length > 1 ? "x" : ""}
                   </span>
                 </h2>
-                <div className="bg-white rounded-2xl border border-black/5 shadow-sm overflow-hidden divide-y divide-gray-100">
+                <div className="bg-white rounded-xl border border-black/10 overflow-hidden divide-y divide-gray-100">
                   {eps.map((ep) => {
                     const locked = isLocked(ep.note_statut);
                     const raw = drafts[ep.id] ?? "";
@@ -599,19 +599,17 @@ export function PlanningNotes({ mode }: { mode: ModeExaminateur }) {
                           )}
 
                           {/* Matière + salles */}
-                          <div className="flex flex-wrap items-center gap-1.5">
+                          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                             <span
-                              className="text-xs font-semibold px-2.5 py-0.5 rounded-full"
-                              style={{ backgroundColor: RED + "14", color: RED }}
+                              className="text-sm font-semibold text-gray-900"
                             >
                               {ep.matiere}
                             </span>
                             {ep.salle_intitule && (
                               <span
-                                className="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold text-gray-900"
-                                style={{ borderColor: RED + "55", backgroundColor: RED + "0D" }}
+                                className="inline-flex items-center gap-1 text-sm font-medium text-gray-900"
                               >
-                                <MapPin className="h-3 w-3" style={{ color: RED }} />
+                                <MapPin className="h-3.5 w-3.5" style={{ color: RED }} aria-hidden />
                                 Salle {ep.salle_intitule}
                               </span>
                             )}
@@ -644,7 +642,7 @@ export function PlanningNotes({ mode }: { mode: ModeExaminateur }) {
                                 </span>
                               )}
                               {ep.co_examinateur && (
-                                <span className="flex items-center gap-1 text-xs bg-blue-50 border border-blue-200 text-blue-900 rounded-full px-2.5 py-0.5 font-medium">
+                                <span className="text-sm text-gray-800">
                                   Jury avec {ep.co_examinateur}
                                   {ep.est_second_examinateur ? " (examinateur principal)" : " (2ᵉ examinateur)"}
                                   {" "}— note commune, saisissable par chacun
@@ -736,7 +734,7 @@ export function PlanningNotes({ mode }: { mode: ModeExaminateur }) {
                           {mode === "notes" && ep.candidat_id && !absent && (locked || !avantEpreuve(ep)) && (
                             <div className="rounded-xl bg-gray-50 border border-gray-100 p-3 space-y-2.5">
                               <div className="flex flex-wrap items-center gap-2">
-                                <label className="text-xs font-semibold uppercase tracking-wide text-gray-800">Note</label>
+                                <label className="text-sm font-medium text-gray-900">Note</label>
                                 <div className="relative">
                                   <input
                                     type="text"
@@ -826,12 +824,6 @@ export function PlanningNotes({ mode }: { mode: ModeExaminateur }) {
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-6" onClick={fermerSujet}>
           <div className="bg-white rounded-2xl shadow-2xl w-full max-w-5xl h-[92vh] flex flex-col overflow-hidden" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center gap-3 px-4 py-3 border-b border-gray-200">
-              <div
-                className="h-9 w-9 rounded-lg flex items-center justify-center shrink-0"
-                style={{ backgroundColor: RED + "14", color: RED }}
-              >
-                <FileText className="h-5 w-5" />
-              </div>
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-semibold text-gray-900 truncate">{sujet.ep.planche_nom}</p>
                 <p className="text-xs text-gray-700 truncate">

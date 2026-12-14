@@ -1,0 +1,10 @@
+/* Titres des espaces candidat / examinateur / surveillant : un seul point de réglage pour
+   la typographie des titres, sans toucher au texte courant (Inter). Source Serif 4 est
+   chargée dans app/layout.tsx (variable --font-titre) ; la graisse vient des classes
+   Tailwind de chaque titre (font-bold). */
+.titre-espace {
+  font-family: var(--font-titre), Georgia, "Times New Roman", serif;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+  text-wrap: balance;
+}

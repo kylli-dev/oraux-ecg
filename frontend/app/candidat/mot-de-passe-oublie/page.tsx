@@ -79,7 +79,7 @@ export default function MotDePasseOublePage() {
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="space-y-1.5">
-          <label className="block text-xs font-semibold text-gray-800 uppercase tracking-wide">
+          <label className="block text-sm font-medium text-gray-900">
             Login ou adresse email
           </label>
           <input
