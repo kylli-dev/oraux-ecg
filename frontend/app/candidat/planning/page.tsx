@@ -50,6 +50,12 @@ function formatDate(d: string) {
   });
 }
 
+// « Aujourd'hui » / « Demain » pour une date au format AAAA-MM-JJ (heure locale), sinon null
+function jourRelatif(d: string): string | null {
+  const ajout = (n: number) => { const x = new Date(); x.setDate(x.getDate() + n); return x.toLocaleDateString("sv-SE"); };
+  return d === ajout(0) ? "Aujourd'hui" : d === ajout(1) ? "Demain" : null;
+}
+
 function authHeaders(token: string) {
   return { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
 }
@@ -66,7 +72,7 @@ function memoriserDate(d: string) {
 // ── Composants ──────────────────────────────────────────────────────────────────
 function EpreuveRow({ ep }: { ep: EpreuveOut }) {
   return (
-    <div className="py-4 space-y-3">
+    <div className="py-4 space-y-2">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <span className="flex items-center gap-2.5">
           <span className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: RED }} />
@@ -92,19 +98,13 @@ function EpreuveRow({ ep }: { ep: EpreuveOut }) {
           )}
         </div>
       </div>
-      {/* Les trois tranches horaires */}
-      <div className="grid grid-cols-3 gap-2 tabular-nums">
-        {[
-          ["Préparation", ep.heure_prepa ?? "—"],
-          ["Début examen", ep.heure_debut],
-          ["Fin examen", ep.heure_fin],
-        ].map(([label, heure]) => (
-          <div key={label} className="rounded-lg bg-gray-50 border border-gray-100 px-3 py-1.5">
-            <p className="text-[11px] font-medium uppercase tracking-wide text-gray-700">{label}</p>
-            <p className="text-sm font-semibold text-gray-900">{heure}</p>
-          </div>
-        ))}
-      </div>
+      {/* Horaires : préparation puis oral, sur une ligne */}
+      <p className="flex flex-wrap items-baseline gap-x-4 gap-y-1 pl-[18px] text-sm text-gray-800 tabular-nums">
+        {ep.heure_prepa && (
+          <span>Préparation <strong className="font-semibold text-gray-900">{ep.heure_prepa}</strong></span>
+        )}
+        <span>Oral <strong className="font-semibold text-gray-900">{ep.heure_debut} – {ep.heure_fin}</strong></span>
+      </p>
     </div>
   );
 }
@@ -292,31 +292,37 @@ export default function CandidatPlanningPage() {
         <div className="relative overflow-hidden rounded-2xl bg-white border border-black/5 shadow-sm mb-10">
           <div className="h-1" style={{ backgroundColor: RED }} />
           <div className="p-5 sm:p-6">
-            <div className="flex flex-wrap items-start justify-between gap-4 mb-2">
-              <div>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-green-50 border border-green-200 px-2.5 py-0.5 text-xs font-semibold text-green-800 mb-2">
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                  Vous êtes inscrit
-                </span>
-                <p className="text-lg font-bold text-gray-900 capitalize">
-                  {formatDate(inscription.date)}
-                </p>
-              </div>
-              {!clos && inscription.modifiable !== false && (
-                <button
-                  onClick={() => setConfirmDesinscription(true)}
-                  disabled={actionLoading}
-                  className="shrink-0 text-sm font-medium text-red-700 border border-red-200 rounded-lg px-3 py-1.5 hover:bg-red-50 transition disabled:opacity-50"
-                >
-                  Je me désinscris
-                </button>
-              )}
+            <div className="mb-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-green-50 border border-green-200 px-2.5 py-0.5 text-xs font-semibold text-green-800 mb-2">
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                Vous êtes inscrit
+              </span>
+              <p className="flex flex-wrap items-center gap-2 text-lg font-bold text-gray-900">
+                <span className="first-letter:uppercase">{formatDate(inscription.date)}</span>
+                {jourRelatif(inscription.date) && (
+                  <span className="rounded-full px-2.5 py-0.5 text-xs font-semibold text-white" style={{ backgroundColor: RED }}>
+                    {jourRelatif(inscription.date)}
+                  </span>
+                )}
+              </p>
             </div>
             <div className="divide-y divide-gray-100">
               {inscription.epreuves.map((ep) => (
                 <EpreuveRow key={ep.id} ep={ep} />
               ))}
             </div>
+            {/* Action lourde de conséquences : en bas de la carte, pas à côté du titre */}
+            {!clos && inscription.modifiable !== false && (
+              <div className="mt-2 pt-4 border-t border-gray-100 flex justify-end">
+                <button
+                  onClick={() => setConfirmDesinscription(true)}
+                  disabled={actionLoading}
+                  className="text-sm font-medium text-red-700 border border-red-200 rounded-lg px-3 py-1.5 hover:bg-red-50 transition disabled:opacity-50"
+                >
+                  Je me désinscris
+                </button>
+              </div>
+            )}
           </div>
         </div>
       ) : clos ? (

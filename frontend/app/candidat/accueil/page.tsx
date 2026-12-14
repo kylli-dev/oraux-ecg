@@ -54,6 +54,12 @@ function formatDate(d: string) {
   });
 }
 
+// « Aujourd'hui » / « Demain » pour une date au format AAAA-MM-JJ (heure locale), sinon null
+function jourRelatif(d: string): string | null {
+  const ajout = (n: number) => { const x = new Date(); x.setDate(x.getDate() + n); return x.toLocaleDateString("sv-SE"); };
+  return d === ajout(0) ? "Aujourd'hui" : d === ajout(1) ? "Demain" : null;
+}
+
 export default function AccueilCandidatPage() {
   const router = useRouter();
   const [me, setMe] = useState<CandidatMe | null>(null);
@@ -171,7 +177,8 @@ export default function AccueilCandidatPage() {
                 {inscription ? (
                   <>
                     Vous êtes inscrit aux oraux du{" "}
-                    <strong className="capitalize">{formatDate(inscription.date)}</strong>.
+                    <strong>{formatDate(inscription.date)}</strong>
+                    {jourRelatif(inscription.date) && <> ({jourRelatif(inscription.date)?.toLowerCase()})</>}.
                   </>
                 ) : (
                   "Vous n'avez pas encore choisi votre triplet de créneaux."

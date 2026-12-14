@@ -5,11 +5,22 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Loader2, CheckCircle2, Eye, EyeOff, KeyRound } from "lucide-react";
-import { RED, AuthCard, Alert, inputClass, inputStyle, primaryButtonClass } from "../_ui";
+import { RED, AuthCard, PageHeader, Alert, inputClass, inputStyle, primaryButtonClass } from "../_ui";
 import { oublierMe, useMotDePasseProvisoire } from "../../_espace/ui";
 import { MESSAGE_REGLES, ReglesMotDePasse, motDePasseValide } from "../../_espace/securite";
 
 const API_BASE = API_ESPACE;
+
+// Page ordinaire de l'espace (lien « Accueil », titre à gauche), comme Mes créneaux ou Mes notes ;
+// la carte centrée (AuthCard) reste pour la première connexion, où l'on ne peut pas revenir
+function CadrePage({ icon, title, subtitle, children }: React.ComponentProps<typeof AuthCard>) {
+  return (
+    <div className="max-w-3xl mx-auto px-4 py-10">
+      <PageHeader icon={icon} title={title ?? ""} subtitle={subtitle} />
+      <div className="max-w-md bg-white rounded-2xl border border-black/5 shadow-sm p-6">{children}</div>
+    </div>
+  );
+}
 
 export default function ChangerMotDePassePage() {
   const router = useRouter();
@@ -95,8 +106,9 @@ export default function ChangerMotDePassePage() {
     );
   }
 
+  const Cadre = obligatoire ? AuthCard : CadrePage;
   return (
-    <AuthCard
+    <Cadre
       icon={<KeyRound className="h-6 w-6" />}
       title={obligatoire ? "Choisissez votre mot de passe" : "Changer mon mot de passe"}
       subtitle={obligatoire
@@ -149,6 +161,6 @@ export default function ChangerMotDePassePage() {
           {loading ? "Enregistrement…" : "Modifier le mot de passe"}
         </button>
       </form>
-    </AuthCard>
+    </Cadre>
   );
 }
