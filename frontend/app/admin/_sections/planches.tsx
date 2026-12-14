@@ -69,6 +69,9 @@ function planchesDe(planches: PlancheItem[], planningId: number | ""): PlancheIt
 }
 
 // ── Gestion des planches ───────────────────────────────────────────────────────
+// Initiale du prénom : « Jean-Michel » → « J. »
+const initiale = (prenom?: string | null) => (prenom?.trim() ? `${prenom.trim()[0].toUpperCase()}.` : "");
+
 // ── Code couleur des planches ─────────────────────────────────────────────────
 // Une couleur FIXE par planche : celle choisie par l'admin (sélecteur de couleur de
 // l'onglet « Gestion des sujets »), sinon une couleur automatique dérivée de son
@@ -1069,7 +1072,7 @@ export function PlanchesSection() {
               </Select>
             </Field>
             <Btn
-              label="+ Injecter des sujets"
+              label="Ajouter des sujets"
               icon={Upload}
               disabled={planningId === ""}
               onClick={() => { setUploadPlanningId(planningId); setShowUpload(true); }}
@@ -1084,7 +1087,7 @@ export function PlanchesSection() {
           )}
 
           {/* Upload modal */}
-          <Modal open={showUpload} onClose={() => { setShowUpload(false); setUploadFiles([]); setUploadErr(""); }} title="Injecter des sujets PDF">
+          <Modal open={showUpload} onClose={() => { setShowUpload(false); setUploadFiles([]); setUploadErr(""); }} title="Ajouter des sujets PDF">
             <div className="space-y-4">
               <div>
                 <input
@@ -1150,7 +1153,7 @@ export function PlanchesSection() {
           ) : planningId === "" ? (
             <Empty message="Sélectionnez un planning" sub="Les sujets sont rattachés à un planning." />
           ) : planchesDuPlanning.length === 0 ? (
-            <Empty message="Aucun sujet pour ce planning" sub="Cliquez sur « Injecter des sujets » pour importer des PDFs." />
+            <Empty message="Aucun sujet pour ce planning" sub="Cliquez sur « Ajouter des sujets » pour importer des PDF." />
           ) : (
             <>
             {/* Filtres et recherche par mots — restent visibles en haut quand on descend */}
@@ -1296,14 +1299,15 @@ export function PlanchesSection() {
                           <td className="px-4 py-3 text-sm text-gray-800">{p.matiere_intitule ?? <span className="text-gray-700 italic">—</span>}</td>
                           <td className="px-4 py-3 text-sm text-gray-800">{p.examinateur_nom ?? <span className="text-gray-700 italic">—</span>}</td>
                           <td className="px-4 py-3">
-                            <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${p.statut === "ACTIF" ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-700"}`}>
-                              {p.statut === "ACTIF" ? "Actif" : "Inactif"}
-                            </span>
+                            {/* Cas normal en texte simple ; seule l'exception porte un badge */}
+                            {p.statut === "ACTIF"
+                              ? <span className="text-xs text-gray-800">Actif</span>
+                              : <span className="text-xs px-2 py-0.5 rounded-full font-medium bg-gray-100 text-gray-900 border border-gray-300">Inactif</span>}
                           </td>
                           <td className="px-4 py-3">
-                            <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${p.assignee ? "bg-blue-100 text-blue-700" : "bg-gray-100 text-gray-700"}`}>
-                              {p.assignee ? "Oui" : "Non"}
-                            </span>
+                            {p.assignee
+                              ? <span className="text-xs text-gray-800">Oui</span>
+                              : <span className="text-xs px-2 py-0.5 rounded-full font-semibold bg-amber-100 text-amber-900 border border-amber-300">Non assignée</span>}
                           </td>
                           <td className="px-4 py-3 text-right">
                             <div className="flex items-center gap-1.5 justify-end">
@@ -1506,14 +1510,22 @@ export function PlanchesSection() {
                         className="h-4 w-4 cursor-pointer accent-[#C62828]"
                       />
                     </th>
-                    {["Date", "Matière", "Horaire", "Examinateur(s)", "Candidat", "Code couleur", "Planche assignée", ""].map((h) => (
+                    {["Matière", "Horaire", "Examinateur(s)", "Candidat", "Code couleur", "Planche assignée", ""].map((h) => (
                       <th key={h} className="sticky top-[var(--haut-filtres,0px)] z-10 bg-[#F5F5F5] shadow-[inset_0_-1px_0_rgba(0,0,0,0.08)] px-4 py-3 text-left text-xs font-semibold text-gray-800 tracking-wide">{h}</th>
                     ))}
                   </tr>
                 </thead>
                 <tbody>
-                  {epreuvesFiltrees.map((ep) => (
-                    <tr key={ep.id} className={`border-t border-black/5 ${selAss.has(ep.id) ? "bg-red-50/60" : "hover:bg-black/[0.012]"}`}>
+                  {epreuvesFiltrees.map((ep, i) => (
+                    <React.Fragment key={ep.id}>
+                    {(i === 0 || epreuvesFiltrees[i - 1].date !== ep.date) && (
+                      <tr className="border-t border-black/10 bg-gray-50">
+                        <td colSpan={8} className="px-4 py-2 text-xs font-semibold text-gray-900">
+                          {new Date(ep.date + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}
+                        </td>
+                      </tr>
+                    )}
+                    <tr className={`border-t border-black/5 ${selAss.has(ep.id) ? "bg-red-50/60" : "hover:bg-black/[0.012]"}`}>
                       <td className="pl-4 pr-1 py-3">
                         <input
                           type="checkbox"
@@ -1525,16 +1537,15 @@ export function PlanchesSection() {
                           className="h-4 w-4 cursor-pointer accent-[#C62828]"
                         />
                       </td>
-                      <td className="px-4 py-3 text-sm text-gray-900 tabular-nums whitespace-nowrap">{formatDateCourte(ep.date)}</td>
                       <td className="px-4 py-3 font-medium">{ep.matiere}</td>
                       <td className="px-4 py-3 text-sm text-gray-900 tabular-nums whitespace-nowrap">{hm(ep.heure_debut)} → {hm(ep.heure_fin)}</td>
                       <td className="px-4 py-3 text-sm text-gray-900">
                         {ep.examinateur_id || ep.examinateur2_id ? (
                           <div className="space-y-0.5">
-                            {ep.examinateur_id && <div>{ep.examinateur_nom} {ep.examinateur_prenom}</div>}
+                            {ep.examinateur_id && <div className="whitespace-nowrap" title={`${ep.examinateur_nom} ${ep.examinateur_prenom ?? ""}`}>{ep.examinateur_nom} {initiale(ep.examinateur_prenom)}</div>}
                             {ep.examinateur2_id && (
-                              <div>
-                                {ep.examinateur2_nom} {ep.examinateur2_prenom}
+                              <div className="whitespace-nowrap" title={`${ep.examinateur2_nom} ${ep.examinateur2_prenom ?? ""}`}>
+                                {ep.examinateur2_nom} {initiale(ep.examinateur2_prenom)}
                                 <span className="ml-1.5 text-xs text-gray-700">(2ᵉ)</span>
                               </div>
                             )}
@@ -1609,6 +1620,7 @@ export function PlanchesSection() {
                         </div>
                       </td>
                     </tr>
+                    </React.Fragment>
                   ))}
                 </tbody>
               </table>
@@ -1912,7 +1924,7 @@ export function PlanchesSection() {
                     if (ep.preparation_minutes && ep.heure_debut) {
                       const [h, m] = ep.heure_debut.split(":").map(Number);
                       const total = h * 60 + m - ep.preparation_minutes;
-                      heurePrepa = `${String(Math.floor(total / 60)).padStart(2, "0")}h${String(total % 60).padStart(2, "0")}`;
+                      heurePrepa = `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
                     }
                     return (
                       <tr

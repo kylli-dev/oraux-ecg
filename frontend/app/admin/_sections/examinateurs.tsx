@@ -14,7 +14,7 @@ import {
   CheckCircle2,
   Send,
   AlertTriangle,
-  UserCog,
+  UserCog, ChevronDown,
 } from "lucide-react";
 import {
   BandeauTripletsSansNumero,
@@ -50,6 +50,7 @@ import {
   useMatieres,
   erreurChargement,
   ChargementListe,
+  MenuLigne,
 } from "./commun";
 import { CredentialsModal, IdentifiantsGeneres } from "./identifiants";
 import { RemplacerExaminateurModal } from "./remplacerExaminateur";
@@ -83,7 +84,7 @@ function AffectationTab({ planningId, examinateurs, filtresInitiaux, onOuvrirExa
   const confirm = useConfirm();
   // Clic sur le nom d'un candidat : Candidats > Liste, fenêtre latérale du candidat
   const ouvrirFicheCandidat = useContext(NavFicheCandidatContext);
-  const lienNom = "underline decoration-dotted underline-offset-2 hover:opacity-80 text-left";
+  const lienNom = "decoration-dotted underline-offset-2 hover:underline text-left";
   const [epreuves, setEpreuves] = useState<EpreuveFlat[]>([]);
   const [loading, setLoading] = useState(false);
   const [selectedExId, setSelectedExId] = useState<number | "">("");
@@ -104,6 +105,7 @@ function AffectationTab({ planningId, examinateurs, filtresInitiaux, onOuvrirExa
   const [filterEx2, setFilterEx2] = useFiltre("affectation:ex2", "", planningId, !!filtresInitiaux);
   // Dédoublement : "" = tous, "__doublons" / "__simples", ou le rang du jury ("1", "2"…)
   const [filterDoublon, setFilterDoublon] = useFiltre("affectation:doublons", "", planningId, !!filtresInitiaux);
+  const [plusDeFiltres, setPlusDeFiltres] = useState(false);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [assigning, setAssigning] = useState(false);
   const [deassigning, setDeassigning] = useState<number | null>(null);
@@ -512,6 +514,25 @@ function AffectationTab({ planningId, examinateurs, filtresInitiaux, onOuvrirExa
             )}
           </div>
         </div>
+        {/* Filtres secondaires repliés : l'essentiel (examinateur, matière, dates) reste visible */}
+        {(() => {
+          const nbSecondaires = [filterTriplet, filterSalle, filterSession, filterHeure, filterEtat, filterEx2, filterDoublon].filter(Boolean).length;
+          return (
+            <button
+              type="button"
+              onClick={() => setPlusDeFiltres((v) => !v)}
+              aria-expanded={plusDeFiltres}
+              className="flex items-center gap-1 text-xs font-medium text-gray-900 hover:underline w-fit"
+            >
+              <ChevronDown className={`h-3.5 w-3.5 transition-transform duration-150 ${plusDeFiltres ? "rotate-180" : ""}`} />
+              {plusDeFiltres ? "Moins de filtres" : "Plus de filtres"}
+              {nbSecondaires > 0 && (
+                <span className="ml-1 rounded-full bg-[#C62828] px-1.5 text-[11px] font-semibold text-white">{nbSecondaires} actif{nbSecondaires > 1 ? "s" : ""}</span>
+              )}
+            </button>
+          );
+        })()}
+        {plusDeFiltres && (
         <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-3">
           <div>
             <label className="block text-xs font-medium text-gray-800 mb-1">Triplet</label>
@@ -611,6 +632,7 @@ function AffectationTab({ planningId, examinateurs, filtresInitiaux, onOuvrirExa
             </select>
           </div>
         </div>
+        )}
         {(filterMatiere || filterDate || filterSession || filterHeure || filterTriplet || filterSalle || filterEtat || filterEx2 || filterDoublon) && (
           <div className="flex items-center gap-3 text-xs text-gray-800">
             <span>{filtered.length} épreuve{filtered.length > 1 ? "s" : ""} affichée{filtered.length > 1 ? "s" : ""} sur {epreuves.length}</span>
@@ -1448,19 +1470,17 @@ function ExaminateurFiche({
             onClick={envoyerIdentifiants}
             disabled={generationMdp}
             title="Générer un mot de passe provisoire et l'envoyer par email"
-            className="text-xs px-2.5 py-1.5 rounded-lg border border-blue-200 text-blue-700 hover:bg-blue-50 transition font-medium flex items-center gap-1 disabled:opacity-50"
+            className="text-xs px-2.5 py-1.5 rounded-lg border border-black/15 text-gray-900 hover:bg-black/5 transition-colors font-medium flex items-center gap-1 disabled:opacity-50"
           >
             {generationMdp ? <Loader2 className="h-3 w-3 animate-spin" /> : <Send className="h-3 w-3" />} Identifiants
           </button>
           <button
             onClick={() => setShowExport(true)}
-            className="text-xs px-2.5 py-1.5 rounded-lg border border-red-200 text-[#C62828] hover:bg-red-50 transition font-medium flex items-center gap-1"
+            className="text-xs px-2.5 py-1.5 rounded-lg border border-black/15 text-gray-900 hover:bg-black/5 transition-colors font-medium flex items-center gap-1"
           >
             <Download className="h-3 w-3" /> Exporter le planning
           </button>
-          <button onClick={deleteEx} className="p-1.5 text-red-400 hover:text-red-600 transition" title="Supprimer">
-            <Trash2 className="h-4 w-4" />
-          </button>
+          <MenuLigne nom={`${ex.prenom} ${ex.nom}`} onSupprimer={deleteEx} />
         </div>
       </div>
 
@@ -1515,7 +1535,7 @@ function ExaminateurFiche({
             )}
           </div>
         </Field>
-        <Field label="Code UAI"><Input value={codeUai} onChange={(e) => setCodeUai(e.target.value)} placeholder="0750001A" /></Field>
+        <Field label="Code UAI"><Input value={codeUai} onChange={(e) => setCodeUai(e.target.value)} placeholder="ex. 0750001A" /></Field>
         <Field label="Matière(s)">
           <MatieresCheckboxes selected={selectedMatieres} onChange={setSelectedMatieres} matieres={matieres} />
         </Field>
@@ -1700,7 +1720,7 @@ function CreateExaminateurForm({
             <p className="text-xs text-amber-600 mt-1">Aucun établissement enregistré. Importez une liste UAI dans Paramétrages.</p>
           )}
         </Field>
-        <Field label="Code UAI"><Input value={codeUai} onChange={(e) => setCodeUai(e.target.value)} placeholder="0750001A" /></Field>
+        <Field label="Code UAI"><Input value={codeUai} onChange={(e) => setCodeUai(e.target.value)} placeholder="ex. 0750001A" /></Field>
         <Field label="Matière(s) *">
           <MatieresCheckboxes selected={selectedMatieres} onChange={setSelectedMatieres} matieres={matieres} />
         </Field>
@@ -1952,7 +1972,7 @@ export function ExaminateursSection() {
                   >
                     <span className={`h-2 w-2 rounded-full shrink-0 ${ex.actif_planning === true ? "bg-green-500" : ex.actif_planning === false ? "bg-orange-400" : "bg-black/15"}`} />
                     <div className="min-w-0">
-                      <p className="truncate font-medium text-sm">{ex.prenom} {ex.nom}</p>
+                      <p className="line-clamp-2 break-words font-medium text-sm" title={`${ex.prenom} ${ex.nom}`}>{ex.prenom} {ex.nom}</p>
                       <p className="truncate text-xs text-gray-700">{ex.matieres.join(", ") || "—"}</p>
                     </div>
                   </button>
