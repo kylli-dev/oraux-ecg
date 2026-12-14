@@ -293,7 +293,7 @@ function ProfilMenu() {
   return (
     <div ref={ref} className="relative">
       {ouvert && (
-        <div className="absolute bottom-full left-0 right-0 mb-2 rounded-xl bg-white shadow-lg ring-1 ring-black/10 overflow-hidden text-gray-900">
+        <div role="menu" className="absolute bottom-full left-0 z-50 mb-2 w-56 rounded-xl bg-white shadow-lg ring-1 ring-black/10 overflow-hidden text-gray-900">
           <div className="px-4 py-3 border-b border-gray-100 flex items-center gap-3">
             <span
               className="h-9 w-9 shrink-0 rounded-full grid place-items-center text-white font-semibold"
@@ -309,7 +309,8 @@ function ProfilMenu() {
           <button
             onClick={handleLogout}
             disabled={loading}
-            className="w-full flex items-center gap-2 px-4 py-2.5 text-sm font-medium hover:bg-red-50 transition disabled:opacity-60 outline-none focus-visible:bg-red-50"
+            role="menuitem"
+            className="w-full flex items-center gap-2 px-4 py-2.5 text-sm font-medium whitespace-nowrap text-left hover:bg-red-50 transition-colors disabled:opacity-60 outline-none focus-visible:bg-red-50"
             style={{ color: RED }}
           >
             <LogOut className="h-4 w-4" />
