@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useToast, useConfirm } from "../Toast";
-import { Plus, Trash2, RotateCcw, Loader2, CheckCircle2, Building2, AlertTriangle } from "lucide-react";
+import { Plus, Trash2, RotateCcw, Loader2, Check, CheckCircle2, Building2, AlertTriangle, ChevronRight } from "lucide-react";
 import {
   Btn,
   EpreuveFlat,
@@ -183,6 +183,7 @@ export function SallesSection() {
   const [savingDefaults, setSavingDefaults] = useState(false);
   const [surveillants, setSurveillants] = useState<SurveillantItem[]>([]);
   const [toutesIncoherences, setToutesIncoherences] = useState(false);
+  const [groupeOuvert, setGroupeOuvert] = useState<string | null>(null);
   // Barre de filtres figée en haut à la descente : sa hauteur (variable selon le retour
   // à la ligne des filtres) décale les bandeaux de date et les en-têtes de tableau
   const barreFigeeRef = useRef<HTMLDivElement>(null);
@@ -521,7 +522,7 @@ export function SallesSection() {
   // occupée par deux épreuves qui se recouvrent, ou un examinateur / un surveillant présent
   // sur deux épreuves qui se recouvrent (dans la même salle ou non). Pour un surveillant,
   // c'est une alerte seulement : l'affectation reste possible (surveillant d'étage).
-  type Incoherence = { cle: string; date: string; heure: string; texte: string; ids: number[] };
+  type Incoherence = { cle: string; groupe: string; date: string; heure: string; texte: string; ids: number[] };
   const incoherences: Incoherence[] = [];
   const motifsParEpreuve = new Map<number, string[]>();
   const nomsExaminateurs = (e: EpreuveFlat) =>
@@ -566,7 +567,8 @@ export function SallesSection() {
   }
   const ajouterIncoherence = (type: string, nom: string, eps: EpreuveFlat[], texte: string, motif: string) => {
     const ids = eps.map((e) => e.id).sort((a, b) => a - b);
-    incoherences.push({ cle: `${type}-${nom}-${ids.join(",")}`, date: eps[0].date, heure: eps[0].heure_debut, texte, ids });
+    const genre = type === "examinateur" ? "Examinateur" : type === "salle" ? "Salle" : "Surveillant";
+    incoherences.push({ cle: `${type}-${nom}-${ids.join(",")}`, groupe: `${genre} ${nom}`, date: eps[0].date, heure: eps[0].heure_debut, texte, ids });
     for (const e of eps) motifsParEpreuve.set(e.id, [...(motifsParEpreuve.get(e.id) ?? []), motif]);
   };
   const dejaSignales = new Set<string>();
@@ -602,6 +604,9 @@ export function SallesSection() {
     );
   }
   incoherences.sort((a, b) => a.date.localeCompare(b.date) || a.heure.localeCompare(b.heure));
+  // Par ressource, la plus touchée en premier
+  const groupesIncoherences = [...incoherences.reduce((m, i) => m.set(i.groupe, [...(m.get(i.groupe) ?? []), i]), new Map<string, Incoherence[]>())]
+    .sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0], "fr"));
   // Affiche le créneau concerné : filtres réduits à sa journée et son heure
   function voirIncoherence(i: Incoherence) {
     setFilterMatiere("");
@@ -764,20 +769,25 @@ export function SallesSection() {
               <p className="col-span-full text-sm text-gray-800 py-2">Aucune salle</p>
             )}
             {salles.map((s) => (
-              <div key={s.id} className="flex items-center gap-2 px-3 py-2 bg-white rounded-xl border border-black/10 hover:bg-black/[0.02]">
+              <div key={s.id} className="group flex items-center gap-2 px-3 py-2 bg-white rounded-xl border border-black/10 hover:bg-black/[0.02]">
                 <button
+                  role="checkbox"
+                  aria-checked={s.active}
+                  aria-label={`Salle ${s.intitule} utilisable`}
                   onClick={() => toggleSalle(s)}
-                  title={s.active ? "Désactiver" : "Activer"}
-                  className={`h-4 w-4 rounded border flex-shrink-0 transition ${s.active ? "bg-emerald-500 border-emerald-500" : "border-black/20"}`}
+                  title={s.active ? "Salle utilisable — cliquer pour la désactiver" : "Salle désactivée — cliquer pour l'activer"}
+                  className={`h-4 w-4 rounded border grid place-items-center flex-shrink-0 transition-colors ${s.active ? "bg-emerald-600 border-emerald-600" : "border-gray-500 bg-white"}`}
                 >
-                  {s.active && <CheckCircle2 className="h-3 w-3 text-white m-auto" />}
+                  {s.active && <Check className="h-3 w-3 text-white" strokeWidth={3} />}
                 </button>
                 <span className={`flex-1 text-sm font-mono ${s.active ? "text-gray-900" : "text-gray-700 line-through"}`}>
                   {s.intitule}
                 </span>
                 <button
                   onClick={() => deleteSalle(s.id)}
-                  className="p-1 rounded text-red-300 hover:text-red-500 hover:bg-red-50 transition"
+                  aria-label={`Supprimer la salle ${s.intitule}`}
+                  title="Supprimer la salle"
+                  className="p-1 rounded text-red-600 hover:bg-red-50 transition-opacity [@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
@@ -785,7 +795,7 @@ export function SallesSection() {
             ))}
           </div>
           <p className="text-[11px] text-gray-700">
-            {activeSalles.length} salle(s) active(s) · Cochez pour activer/désactiver
+            {activeSalles.length} salle(s) utilisable(s) sur {salles.length} · Case cochée = salle proposée dans les listes ; décochez pour la retirer sans la supprimer
           </p>
         </div>
 
@@ -1074,9 +1084,10 @@ export function SallesSection() {
               </div>
             )}
             {epreuves.length > 0 && (
-              <div className="flex items-end pb-0.5">
+              <div>
+                <span className="text-xs text-gray-700 mb-1 block">Contrôle</span>
                 <label
-                  className="flex items-center gap-1.5 text-sm text-gray-800 px-3 py-2 rounded-lg border bg-white cursor-pointer whitespace-nowrap"
+                  className="flex items-center gap-1.5 text-sm text-gray-800 px-3 py-2 rounded-lg border bg-white cursor-pointer whitespace-nowrap hover:bg-black/[0.02] transition-colors"
                   title="Doublons (plusieurs salles en parallèle sur le même créneau) dont les salles ne sont pas toutes distinctes — non affectées ou affectées à la même salle physique, donc à risque de conflit"
                 >
                   <input type="checkbox" checked={filterAVerifier} onChange={(e) => setFilterAVerifier(e.target.checked)} className="cursor-pointer" />
@@ -1086,7 +1097,7 @@ export function SallesSection() {
             )}
             {planningId !== "" && (
               <div className="flex items-end pb-0.5 ml-auto">
-                <Btn label="Réinitialiser…" icon={RotateCcw} variant="danger" onClick={() => setShowReinit(true)} />
+                <Btn label="Réinitialiser…" icon={RotateCcw} variant="ghost" onClick={() => setShowReinit(true)} />
               </div>
             )}
           </div>
@@ -1222,26 +1233,45 @@ export function SallesSection() {
                 <p className="text-sm font-semibold text-red-900">
                   {incoherences.length} incohérence{incoherences.length > 1 ? "s" : ""} sur ce planning
                 </p>
-                {incoherences.length > 5 && (
+                {groupesIncoherences.length > 5 && (
                   <button onClick={() => setToutesIncoherences((v) => !v)} className="ml-auto text-xs font-medium text-red-900 underline">
-                    {toutesIncoherences ? "Réduire" : `Tout afficher (${incoherences.length})`}
+                    {toutesIncoherences ? "Réduire" : `Tout afficher (${groupesIncoherences.length} groupes)`}
                   </button>
                 )}
               </div>
-              <ul className="mt-2 space-y-1">
-                {(toutesIncoherences ? incoherences : incoherences.slice(0, 5)).map((i) => (
-                  <li key={i.cle} className="flex items-start gap-2 text-xs text-red-950">
-                    <span className="font-semibold whitespace-nowrap">
-                      {new Date(i.date + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" })}
-                    </span>
-                    <span className="flex-1">{i.texte}</span>
+              {/* Regroupées par ressource (surveillant, examinateur, salle) : 108 lignes du même
+                  type deviennent « Surveillant X — 40 », dont on déplie le détail */}
+              <ul className="mt-2 divide-y divide-red-200/70">
+                {(toutesIncoherences ? groupesIncoherences : groupesIncoherences.slice(0, 5)).map(([groupe, liste]) => (
+                  <li key={groupe} className="py-1.5">
                     <button
-                      onClick={() => voirIncoherence(i)}
-                      className="shrink-0 px-2 py-0.5 rounded border border-red-300 bg-white text-red-900 font-medium hover:bg-red-100 transition"
-                      title="Afficher ce créneau dans le tableau"
+                      onClick={() => setGroupeOuvert((g) => (g === groupe ? null : groupe))}
+                      aria-expanded={groupeOuvert === groupe}
+                      className="w-full flex items-center gap-2 text-left text-xs text-red-950 rounded hover:bg-red-100/60 px-1 py-0.5 transition-colors"
                     >
-                      Voir
+                      <ChevronRight className={`h-3.5 w-3.5 shrink-0 transition-transform duration-150 ${groupeOuvert === groupe ? "rotate-90" : ""}`} />
+                      <span className="font-semibold">{groupe}</span>
+                      <span className="text-red-900">— {liste.length} incohérence{liste.length > 1 ? "s" : ""}</span>
                     </button>
+                    {groupeOuvert === groupe && (
+                      <ul className="mt-1 ml-5 space-y-1 max-h-64 overflow-y-auto pr-1">
+                        {liste.map((i) => (
+                          <li key={i.cle} className="flex items-start gap-2 text-xs text-red-950">
+                            <span className="font-semibold whitespace-nowrap">
+                              {new Date(i.date + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" })}
+                            </span>
+                            <span className="flex-1">{i.texte}</span>
+                            <button
+                              onClick={() => voirIncoherence(i)}
+                              className="shrink-0 px-2 py-0.5 rounded border border-red-300 bg-white text-red-900 font-medium hover:bg-red-100 transition-colors"
+                              title="Afficher ce créneau dans le tableau"
+                            >
+                              Voir
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                   </li>
                 ))}
               </ul>

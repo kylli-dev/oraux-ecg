@@ -41,6 +41,7 @@ import {
   useFiltre,
   useMatieres,
   erreurChargement,
+  STATUT_BADGE,
 } from "./commun";
 
 type Bloc = {
@@ -491,6 +492,23 @@ export function JourneeTypesSection() {
     }
   };
 
+  // Réglages partagés par la plupart des gabarits : affichés une fois au-dessus de la liste,
+  // et sur une ligne seulement quand ils diffèrent (ils étaient répétés à l'identique partout)
+  const signature = (jt: JourneeType) =>
+    `${jt.duree_defaut_minutes}|${jt.pause_defaut_minutes}|${jt.preparation_defaut_minutes}|${jt.statut_initial}`;
+  const frequences = new Map<string, number>();
+  for (const jt of jts) frequences.set(signature(jt), (frequences.get(signature(jt)) ?? 0) + 1);
+  const sigCommune = [...frequences].sort((a, b) => b[1] - a[1])[0];
+  const reglagesCommuns = sigCommune && sigCommune[1] >= 2 ? jts.find((jt) => signature(jt) === sigCommune[0]) ?? null : null;
+  const decrireReglages = (jt: JourneeType) => [
+    `${jt.duree_defaut_minutes} min d'épreuve`,
+    jt.preparation_defaut_minutes > 0 ? `${jt.preparation_defaut_minutes} min de préparation` : "sans préparation",
+    jt.pause_defaut_minutes > 0 ? `pause de ${jt.pause_defaut_minutes} min` : "sans pause",
+  ].join(", ");
+  // Gabarits de test (nom commençant par « Test ») : marqués et rangés en fin de liste
+  const estTest = (nom: string) => /^test\b/i.test(nom.trim());
+  const jtsTries = [...jts].sort((a, b) => Number(estTest(a.nom)) - Number(estTest(b.nom)));
+
   return (
     <div className="max-w-5xl mx-auto">
       <div className="flex items-center justify-between mb-4">
@@ -539,25 +557,34 @@ export function JourneeTypesSection() {
         />
       ) : (
         <div className="space-y-3">
-          {jts.map((jt) => (
+          {reglagesCommuns && (
+            <p className="text-xs text-gray-800">
+              Sauf mention contraire : {decrireReglages(reglagesCommuns)}, créneaux créés au statut{" "}
+              <strong>{STATUT_BADGE[reglagesCommuns.statut_initial]?.[1] ?? reglagesCommuns.statut_initial}</strong>.
+            </p>
+          )}
+          {jtsTries.map((jt) => (
             <div
               key={jt.id}
               className="rounded-xl border bg-white shadow-sm"
             >
               <div className="flex items-center justify-between px-5 py-4">
-                <div className="flex items-center gap-3">
-                  <span className="font-medium">{jt.nom}</span>
-
-                  <span className="text-xs text-gray-700">
-                    {jt.duree_defaut_minutes}min &bull; pause{" "}
-                    {jt.pause_defaut_minutes}min
-                    {jt.preparation_defaut_minutes > 0 && (
-                      <> &bull; prép. {jt.preparation_defaut_minutes}min</>
-                    )}
-                  </span>
-                  <StatutBadge statut={jt.statut_initial} />
+                <div className="flex items-center gap-3 min-w-0 flex-1 mr-3">
+                  {/* Nom long : coupé avec « … » (nom complet au survol) au lieu de casser la ligne */}
+                  <span className="font-medium truncate" title={jt.nom}>{jt.nom}</span>
+                  {estTest(jt.nom) && (
+                    <span className="shrink-0 text-[11px] font-semibold px-1.5 py-0.5 rounded bg-gray-100 text-gray-800 border border-gray-300">Test</span>
+                  )}
+                  {(!reglagesCommuns || signature(jt) !== signature(reglagesCommuns)) && (
+                    <span className="shrink-0 whitespace-nowrap text-xs text-gray-800">
+                      {decrireReglages(jt)}
+                      {reglagesCommuns && jt.statut_initial !== reglagesCommuns.statut_initial && (
+                        <> · <StatutBadge statut={jt.statut_initial} /></>
+                      )}
+                    </span>
+                  )}
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 shrink-0">
                   {/* Une action par ligne : contour, pas d'aplat rouge (10 lignes = 10 boutons) */}
                   <Btn
                     label="Appliquer"

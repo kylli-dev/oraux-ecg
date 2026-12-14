@@ -730,6 +730,21 @@ function BlocsEditor({ jtId, blocs, onReload }) {
     onReload();
   }
 
+  // Séries de blocs : un gabarit peut enchaîner plusieurs variantes de journée (ex. une pour
+  // ESH, une pour HGG) aux mêmes horaires. Une série commence quand l'heure revient en arrière.
+  const series = {};
+  let nbSeries = 0;
+  let finPrecedente = -1;
+  sorted.forEach((b, i) => {
+    const debut = hmToMinutes((b.heure_debut ?? "00:00").slice(0, 5));
+    if (i === 0 || debut < finPrecedente) {
+      nbSeries++;
+      const generation = sorted.slice(i).find((x) => x.type_bloc !== "PAUSE");
+      series[b.id] = { numero: nbSeries, matieres: generation?.matieres ?? [] };
+    }
+    finPrecedente = hmToMinutes((b.heure_fin ?? "00:00").slice(0, 5));
+  });
+
   return (
     <div className="bg-white rounded-2xl border border-black/5 shadow-sm p-5 space-y-3">
       <div className="flex items-center justify-between">
@@ -744,8 +759,16 @@ function BlocsEditor({ jtId, blocs, onReload }) {
         {sorted.map((bloc, idx) => {
           const isEditing = editingId === bloc.id;
           const isPause = bloc.type_bloc === "PAUSE";
+          const serie = nbSeries > 1 ? series[bloc.id] : null;
           return (
-            <div key={bloc.id} className={`px-4 py-3 ${isEditing ? "bg-amber-50/60 space-y-2" : "bg-white hover:bg-black/[0.01] flex items-center gap-3"}`}>
+            <React.Fragment key={bloc.id}>
+            {serie && (
+              <div className="px-4 py-2 bg-gray-50 text-xs font-semibold text-gray-900">
+                Variante {serie.numero}
+                {serie.matieres.length > 0 && <span className="font-normal text-gray-800"> — {serie.matieres.join(" · ")}</span>}
+              </div>
+            )}
+            <div className={`px-4 py-3 ${isEditing ? "bg-amber-50/60 space-y-2" : "bg-white hover:bg-black/[0.01] flex items-center gap-3"}`}>
               {/* Ligne supérieure en mode édition */}
               {isEditing ? (
                 <div className="flex items-center justify-between">
@@ -937,6 +960,7 @@ function BlocsEditor({ jtId, blocs, onReload }) {
                 )}
               </div>
             </div>
+            </React.Fragment>
           );
         })}
       </div>
@@ -1172,16 +1196,17 @@ export default function InterfaceAdminENSAEPlanning() {
                   <button
                     key={jt.id}
                     onClick={() => handleSelectJT(isActive ? null : jt)}
-                    className="flex flex-col items-start px-4 py-2.5 rounded-xl border-2 transition text-left"
+                    aria-pressed={isActive}
+                    title={`${jt.duree_defaut_minutes} min · prép. ${jt.preparation_defaut_minutes} min`}
+                    className="px-3 py-1.5 rounded-lg border text-sm transition-colors text-left active:scale-[0.97] motion-reduce:active:scale-100"
                     style={{
-                      borderColor: isActive ? ENSAE_RED : "transparent",
-                      backgroundColor: isActive ? ENSAE_RED + "08" : "#F9FAFB",
+                      borderColor: isActive ? ENSAE_RED : "rgba(0,0,0,0.12)",
+                      backgroundColor: isActive ? ENSAE_RED + "10" : "#FFFFFF",
+                      color: isActive ? ENSAE_RED : "#111827",
+                      fontWeight: isActive ? 600 : 500,
                     }}
                   >
-                    <span className="text-sm font-semibold text-black/80">{jt.nom}</span>
-                    <span className="text-[11px] text-gray-700 mt-0.5">
-                      {jt.duree_defaut_minutes}min · prép. {jt.preparation_defaut_minutes}min
-                    </span>
+                    {jt.nom}
                   </button>
                 );
               })}
@@ -1216,12 +1241,17 @@ export default function InterfaceAdminENSAEPlanning() {
                       </div>
                     ) : (
                       <>
-                        <p className="text-xs text-gray-700">
+                        <details className="group text-xs text-gray-800">
+                          <summary className="cursor-pointer w-fit font-medium text-gray-900 hover:underline">
+                            Comment ça marche ? (échanger des triplets)
+                          </summary>
+                          <p className="mt-1.5 text-gray-800">
                           Glissez un triplet vers une case de la même matière pour l'échanger, y compris entre le matin et l'après-midi.
                           Aucun échange n&apos;est bloqué : une alerte s&apos;affiche si un candidat a deux épreuves qui se chevauchent ou moins de {MARGE_ENTRE_EPREUVES} min entre deux épreuves.
                           Les positions sont gardées avec la journée type : les triplets proposés aux candidats (et la Vue triplets du planning) suivent
                           cette matrice pour les dates générées après l'enregistrement. Pour une date déjà générée, réappliquez la journée type.
-                        </p>
+                          </p>
+                        </details>
                         {exceptionsActuelles.length > 0 && (
                           <details className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-900">
                             <summary className="cursor-pointer font-semibold">
