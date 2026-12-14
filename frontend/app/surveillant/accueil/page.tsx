@@ -8,11 +8,14 @@ import { CalendarCheck, CalendarRange, ChevronRight, KeyRound, ListChecks, Mail 
 import { RED, PageLoader } from "../_ui";
 import { ContactsUtiles } from "../_contacts";
 import { ServeurIndisponible, lireMe } from "../../_espace/ui";
+import { DerouleJournee } from "../../_espace/deroule";
 
 const API = API_ESPACE;
 
 // Champs utiles au résumé (le détail est sur la page planning)
 type EpreuveResume = {
+  id: number;
+  matiere?: string;
   date: string;
   heure_debut: string;
   heure_fin: string;
@@ -102,6 +105,21 @@ export default function SurveillantAccueilPage() {
     .map((e) => e.date)
     .sort()[0];
 
+  // Déroulé du jour du prochain passage : créneaux avec un candidat, dans l'ordre des heures
+  const matieresDuJour = new Set((epreuves ?? []).filter((e) => e.date === prochaine).map((e) => e.matiere));
+  const deroule = (epreuves ?? [])
+    .filter((e) => e.date === prochaine && e.candidat_id)
+    .sort((a, b) => a.heure_debut.localeCompare(b.heure_debut) || (a.salle_intitule ?? "").localeCompare(b.salle_intitule ?? ""))
+    .map((e) => ({
+      id: e.id,
+      heure: e.heure_debut.slice(0, 5),
+      candidat: `${e.candidat_prenom ?? ""} ${e.candidat_nom ?? ""}`.trim(),
+      detail: [matieresDuJour.size > 1 ? e.matiere : null, e.salle_intitule ? `Salle ${e.salle_intitule}` : "Salle à préciser"]
+        .filter(Boolean).join(" · "),
+      absent: e.statut === "ABSENT",
+      enCours: prochaine === today && enMin(e.heure_debut) <= minutes && minutes < enMin(e.heure_fin),
+    }));
+
   return (
     <div className="max-w-3xl mx-auto px-4 py-10">
       {/* ── Bienvenue ── */}
@@ -175,6 +193,17 @@ export default function SurveillantAccueilPage() {
           </div>
           <ChevronRight className="h-5 w-5 shrink-0 transition group-hover:translate-x-0.5" />
         </Link>
+      )}
+
+      {/* ── Déroulé du jour du prochain passage ── */}
+      {prochaine && (
+        <DerouleJournee
+          className="mb-6"
+          titre={prochaine === today ? "Votre journée" : `Votre journée du ${formatDate(prochaine)}`}
+          lignes={deroule}
+          href={prochaine === today ? "/surveillant/aujourdhui" : "/surveillant/planning"}
+          lienLabel={prochaine === today ? "Aujourd'hui" : "Liste & présences"}
+        />
       )}
 
       <ContactsUtiles className="mb-6" />

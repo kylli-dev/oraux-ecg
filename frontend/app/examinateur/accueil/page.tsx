@@ -7,6 +7,7 @@ import Link from "next/link";
 import { CalendarDays, CalendarRange, ChevronRight, KeyRound, Mail, PenLine } from "lucide-react";
 import { RED, PageLoader } from "../_ui";
 import { ServeurIndisponible, lireMe } from "../../_espace/ui";
+import { DerouleJournee } from "../../_espace/deroule";
 
 const API = API_ESPACE;
 
@@ -21,8 +22,14 @@ type ExaminateurMe = {
 
 // Champs utiles au résumé (le détail est sur la page planning)
 type EpreuveResume = {
+  id: number;
   date: string;
   heure_debut?: string;
+  heure_fin?: string;
+  matiere?: string;
+  salle_intitule?: string | null;
+  candidat_prenom?: string | null;
+  candidat_nom?: string | null;
   candidat_id: number | null;
   note_statut: string | null;
   statut?: string | null;
@@ -110,6 +117,22 @@ export default function ExaminateurAccueilPage() {
   const nbASaisir = aNoter.filter((e) => !e.note_statut).length;
   const nbProvisoires = aNoter.filter((e) => e.note_statut === "BROUILLON").length;
 
+  // Déroulé de la prochaine journée : créneaux avec un candidat, dans l'ordre des heures
+  const hm = (h?: string) => (h ?? "").slice(0, 5);
+  const maintenant = `${String(n.getHours()).padStart(2, "0")}:${String(n.getMinutes()).padStart(2, "0")}`;
+  const deroule = (epreuves ?? [])
+    .filter((e) => e.date === prochaine && e.candidat_id)
+    .sort((a, b) => hm(a.heure_debut).localeCompare(hm(b.heure_debut)))
+    .map((e) => ({
+      id: e.id,
+      heure: hm(e.heure_debut),
+      candidat: `${e.candidat_prenom ?? ""} ${e.candidat_nom ?? ""}`.trim(),
+      detail: [me.matieres.length > 1 ? e.matiere : null, e.salle_intitule ? `Salle ${e.salle_intitule}` : "Salle à préciser"]
+        .filter(Boolean).join(" · "),
+      absent: e.statut === "ABSENT",
+      enCours: prochaine === today && hm(e.heure_debut) <= maintenant && maintenant < hm(e.heure_fin),
+    }));
+
   return (
     <div className="max-w-3xl mx-auto px-4 py-10">
       {/* ── Bienvenue ── */}
@@ -189,6 +212,17 @@ export default function ExaminateurAccueilPage() {
           ))}
         </div>
       </div>
+
+      {/* ── Déroulé de la prochaine journée ── */}
+      {prochaine && (
+        <DerouleJournee
+          className="mb-6"
+          titre={prochaine === today ? "Votre journée" : `Votre journée du ${formatDate(prochaine)}`}
+          lignes={deroule}
+          href="/examinateur/planning"
+          lienLabel="Mon planning"
+        />
+      )}
 
       {/* ── Accès rapides ── */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
