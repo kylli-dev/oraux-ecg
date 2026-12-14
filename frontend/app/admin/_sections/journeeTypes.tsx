@@ -1354,7 +1354,7 @@ function CreateJourneeTypeForm({ onSuccess, editJt }: { onSuccess: () => void; e
                       </span>
                     )}
                     {p.blocs.length > 1 && (
-                      <button onClick={() => removeBloc(idx)} className="text-gray-700 hover:text-red-500 transition">
+                      <button onClick={() => removeBloc(idx)} aria-label="Supprimer le bloc" title="Supprimer le bloc" className="text-gray-700 hover:text-red-500 transition">
                         <X className="h-3.5 w-3.5" />
                       </button>
                     )}
@@ -1895,7 +1895,7 @@ function EditBlocForm({
             {bloc.type_bloc}
           </span>
         </p>
-        <button onClick={onCancel} className="p-1 hover:text-black text-gray-700 transition">
+        <button onClick={onCancel} aria-label="Fermer" className="p-1 hover:text-black text-gray-700 transition">
           <X className="h-4 w-4" />
         </button>
       </div>

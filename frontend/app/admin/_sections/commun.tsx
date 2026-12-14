@@ -5,7 +5,7 @@
 // intentions de navigation entre écrans (liens « il manque… », recherche globale).
 
 import React, { useState, useEffect, useRef } from "react";
-import { motion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import { useToast, useConfirm } from "../Toast";
 import { type GabaritDemiJournee, gabaritsParDate, resumeGabarits } from "../gabaritsAppliques";
 import {
@@ -578,6 +578,9 @@ export function Spinner() {
   return <Loader2 className="h-4 w-4 animate-spin inline" />;
 }
 
+// Courbe « ease-out » marquée : démarre vite, ralentit à l'arrivée (fenêtres, menus)
+export const EASE_SORTIE = [0.23, 1, 0.32, 1] as const;
+
 // Échap ferme la fenêtre ouverte en dernier (fenêtres empilées : une seule à la fois)
 const pileFenetres: number[] = [];
 let compteurFenetres = 0;
@@ -616,12 +619,21 @@ export function Modal({
   wide?: boolean;
 }) {
   useEchapFermer(open, onClose);
-  if (!open) return null;
+  // Ouverture 200 ms, fermeture en fondu plus rapide (150 ms) au lieu de disparaître d'un coup
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40">
+    <AnimatePresence>
+      {open && (
+    <motion.div
+      key="fenetre"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1, transition: { duration: 0.2, ease: EASE_SORTIE } }}
+      exit={{ opacity: 0, pointerEvents: "none", transition: { duration: 0.15, ease: EASE_SORTIE } }}
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40"
+    >
       <motion.div
         initial={{ opacity: 0, scale: 0.96 }}
-        animate={{ opacity: 1, scale: 1 }}
+        animate={{ opacity: 1, scale: 1, transition: { duration: 0.2, ease: EASE_SORTIE } }}
+        exit={{ opacity: 0, scale: 0.98, transition: { duration: 0.15, ease: EASE_SORTIE } }}
         className={`bg-white rounded-2xl shadow-2xl w-full max-h-[90vh] flex flex-col ${wide ? "max-w-3xl" : "max-w-lg"}`}
       >
         <div className="flex items-center justify-between px-5 py-4 border-b">
@@ -637,7 +649,9 @@ export function Modal({
         </div>
         <div className="p-5 overflow-y-auto flex-1">{children}</div>
       </motion.div>
-    </div>
+    </motion.div>
+      )}
+    </AnimatePresence>
   );
 }
 

@@ -868,7 +868,7 @@ function AffectationTab({ planningId, examinateurs, filtresInitiaux, onOuvrirExa
                                     onClick={() => handleDeassign(ep.id, 1)}
                                     disabled={isDead}
                                     className="text-gray-700 hover:text-red-500 transition ml-0.5"
-                                    title="Désaffecter"
+                                    title="Désaffecter" aria-label="Désaffecter"
                                   >
                                     <X className="h-3 w-3" />
                                   </button>
@@ -892,7 +892,7 @@ function AffectationTab({ planningId, examinateurs, filtresInitiaux, onOuvrirExa
                                     onClick={() => handleDeassign(ep.id, 2)}
                                     disabled={isDead}
                                     className="text-gray-700 hover:text-red-500 transition ml-0.5"
-                                    title="Désaffecter"
+                                    title="Désaffecter" aria-label="Désaffecter"
                                   >
                                     <X className="h-3 w-3" />
                                   </button>
@@ -1642,7 +1642,7 @@ function CreateExaminateurForm({
     <div className="overflow-y-auto h-full">
       <div className="flex items-center justify-between px-6 pt-5 pb-4 border-b sticky top-0 bg-white z-10">
         <h3 className="text-lg font-semibold">Nouvel examinateur</h3>
-        <button onClick={onCancel} className="p-1 text-gray-700 hover:text-black transition"><X className="h-4 w-4" /></button>
+        <button onClick={onCancel} aria-label="Fermer" className="p-1 text-gray-700 hover:text-black transition"><X className="h-4 w-4" /></button>
       </div>
       <div className="px-6 py-5 space-y-4">
         <div className="grid grid-cols-2 gap-3">

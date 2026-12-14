@@ -1110,7 +1110,7 @@ function CandidatGestionDrawer({
               <div className="h-5 w-40 bg-black/5 rounded animate-pulse" />
             )}
           </div>
-          <button onClick={onClose} className="rounded-lg p-1.5 hover:bg-black/5 transition ml-4">
+          <button onClick={onClose} aria-label="Fermer" className="rounded-lg p-1.5 hover:bg-black/5 transition ml-4">
             <X className="h-4 w-4" />
           </button>
         </div>

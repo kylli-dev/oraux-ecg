@@ -17,7 +17,7 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { CheckCircle2, XCircle, AlertTriangle, Info, X } from "lucide-react";
 
 // ── Types ──────────────────────────────────────────────────────────────────────
@@ -180,13 +180,21 @@ function ConfirmDialog({ state, onResolve }: { state: ConfirmState; onResolve: (
     };
   }, [state.open]);
 
-  if (!state.open) return null;
+  const ease = [0.23, 1, 0.32, 1] as const;
   return (
-    <div className="fixed inset-0 z-[9998] flex items-center justify-center p-4 bg-black/40">
+    <AnimatePresence>
+      {state.open && (
+    <motion.div
+      key="confirmation"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1, transition: { duration: 0.15, ease } }}
+      exit={{ opacity: 0, pointerEvents: "none", transition: { duration: 0.12, ease } }}
+      className="fixed inset-0 z-[9998] flex items-center justify-center p-4 bg-black/40"
+    >
       <motion.div
         initial={{ opacity: 0, scale: 0.96 }}
-        animate={{ opacity: 1, scale: 1 }}
-        transition={{ duration: 0.15 }}
+        animate={{ opacity: 1, scale: 1, transition: { duration: 0.15, ease } }}
+        exit={{ opacity: 0, scale: 0.98, transition: { duration: 0.12, ease } }}
         role="alertdialog"
         aria-modal="true"
         className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6"
@@ -211,7 +219,9 @@ function ConfirmDialog({ state, onResolve }: { state: ConfirmState; onResolve: (
           </button>
         </div>
       </motion.div>
-    </div>
+    </motion.div>
+      )}
+    </AnimatePresence>
   );
 }
 
@@ -264,6 +274,9 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
+    // reducedMotion="user" : si le système demande de réduire les animations, les
+    // déplacements et changements de taille sont supprimés (les fondus restent)
+    <MotionConfig reducedMotion="user">
     <ToastCtx.Provider value={toast}>
       <ConfirmCtx.Provider value={confirmFn}>
         {children}
@@ -271,6 +284,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         <ConfirmDialog state={confirm} onResolve={handleConfirmResolve} />
       </ConfirmCtx.Provider>
     </ToastCtx.Provider>
+    </MotionConfig>
   );
 }
 
