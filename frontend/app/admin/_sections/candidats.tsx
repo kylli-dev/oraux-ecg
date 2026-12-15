@@ -249,6 +249,8 @@ export function CandidatsSection() {
   const [error, setError] = useState("");
   const [searchCand, setSearchCand] = useFiltre("candidats:recherche", intention?.recherche ?? "", undefined, !!intention);
   const [filterProfil, setFilterProfil] = useFiltre<"" | "HGG" | "ESH">("candidats:profil", "");
+  // Seulement les candidats en situation de handicap (aménagements à prévoir)
+  const [filterHandicap, setFilterHandicap] = useFiltre<boolean>("candidats:handicap", false);
   const [selectedCandId, setSelectedCandId] = useState<number | null>(intention?.tab === "liste" ? intention.candidatId : null);
   const [editCandId, setEditCandId] = useState<number | null>(null);
 
@@ -308,8 +310,10 @@ export function CandidatsSection() {
          (c.classe || "").toUpperCase().includes("HGG") ? "HGG" : "");
       if (p !== filterProfil) return false;
     }
+    if (filterHandicap && !c.handicape) return false;
     return true;
   });
+  const nbHandicap = candidats.filter((c) => c.handicape).length;
 
   // Sélection multiple pour la suppression groupée
   const [selection, setSelection] = useState<Set<number>>(new Set());
@@ -443,6 +447,20 @@ export function CandidatsSection() {
                     </button>
                   ))}
                 </div>
+                <button
+                  type="button"
+                  onClick={() => setFilterHandicap((v) => !v)}
+                  aria-pressed={filterHandicap}
+                  title="N'afficher que les candidats en situation de handicap"
+                  className={`inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg border transition ${
+                    filterHandicap
+                      ? "bg-[#0D57A6] text-white border-[#0D57A6]"
+                      : "bg-white text-gray-700 border-black/10 hover:bg-black/[0.03]"
+                  }`}
+                >
+                  <Accessibility className="h-3.5 w-3.5" aria-hidden />
+                  Handicap ({nbHandicap})
+                </button>
               </div>
               {loading ? (
                 <ChargementListe />
@@ -2278,6 +2296,7 @@ function GestionCandidatsTab({ planningId }: { planningId: number }) {
   const [search, setSearch] = useState("");
   const [filterStatut, setFilterStatut] = useFiltre<"" | "inscrits" | "non_inscrits" | "attente">("gestion:statut", "");
   const [filterProfil, setFilterProfil] = useFiltre<"" | "HGG" | "ESH">("gestion:profil", "");
+  const [filterHandicap, setFilterHandicap] = useFiltre<boolean>("gestion:handicap", false);
   const [filterDateCreneau, setFilterDateCreneau] = useFiltre("gestion:date", "", planningId);
   const [filterHeureCreneau, setFilterHeureCreneau] = useFiltre("gestion:heure", "", planningId);
   const [loadingAction, setLoadingAction] = useState(false);
@@ -2337,6 +2356,7 @@ function GestionCandidatsTab({ planningId }: { planningId: number }) {
     if (filterStatut === "non_inscrits" && c.is_inscrit) return false;
     if (filterStatut === "attente" && !c.is_liste_attente) return false;
     if (filterProfil && c.profil !== filterProfil) return false;
+    if (filterHandicap && !c.handicape) return false;
     const q = search.toLowerCase();
     return !q || contientMots(`${c.nom} ${c.prenom} ${c.email} ${c.code_candidat ?? ""} ${c.commentaire ?? ""}`, q);
   });
@@ -2411,6 +2431,20 @@ function GestionCandidatsTab({ planningId }: { planningId: number }) {
               </button>
             ))}
           </div>
+          <button
+            type="button"
+            onClick={() => setFilterHandicap((v) => !v)}
+            aria-pressed={filterHandicap}
+            title="N'afficher que les candidats en situation de handicap"
+            className={`mt-1.5 w-full inline-flex items-center justify-center gap-1.5 text-xs font-semibold px-2 py-1 rounded-lg border transition ${
+              filterHandicap
+                ? "bg-[#0D57A6] text-white border-[#0D57A6]"
+                : "bg-white text-gray-700 border-black/10 hover:bg-black/[0.03]"
+            }`}
+          >
+            <Accessibility className="h-3.5 w-3.5" aria-hidden />
+            Handicap ({liste.filter((c) => c.handicape).length})
+          </button>
         </div>
         <div className="overflow-y-auto flex-1 divide-y divide-black/5">
           {filtered.map(c => (
