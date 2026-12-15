@@ -176,6 +176,10 @@ export function SallesSection() {
   // Tableau tel qu'enregistré : une valeur présente ici et vidée dans `defaults` sera
   // retirée des épreuves qui l'ont encore (voir apply_salle_defaults)
   const [defautsEnregistres, setDefautsEnregistres] = useState<SalleDefaut[]>([]);
+  // Bloc « Salles par défaut » replié par défaut (outil de remplissage, peu utilisé ensuite)
+  const [defautsOuverts, setDefautsOuverts] = useState(false);
+  // « Appliquer » ne remplit que les épreuves vides, sauf si cette case est cochée
+  const [remplacerAffectees, setRemplacerAffectees] = useState(false);
   // Réinitialisation : quoi vider, et sur quelles épreuves
   const [showReinit, setShowReinit] = useState(false);
   // Filtres secondaires repliés (comme Examinateurs > Affectation) ; toujours affichés
@@ -240,21 +244,29 @@ export function SallesSection() {
 
   async function applyDefaults() {
     if (!planningId) return;
+    if (remplacerAffectees && !await confirm(
+      "Remplacer aussi les salles et surveillants déjà affectés ? Les changements faits à la main sur les épreuves à venir (salle changée à la dernière minute…) seront écrasés. Les épreuves passées ne sont pas modifiées.",
+      { confirmLabel: "Remplacer", danger: true },
+    )) return;
     setSavingDefaults(true);
     try {
       // Enregistre le tableau et l'applique en une requête ; « — Aucune — » à la place d'une
-      // valeur enregistrée retire cette valeur des épreuves qui l'ont encore
-      const r = await post<{ updated: number; retirees?: number; renseignes?: number }>(
-        `plannings/${planningId}/salle-defaults/apply`, { defauts: defaults }
+      // valeur enregistrée retire cette valeur des épreuves qui l'ont encore. Sans
+      // « remplacer », seules les épreuves à venir encore vides sont remplies.
+      const r = await post<{ updated: number; retirees?: number; gardees?: number; renseignes?: number }>(
+        `plannings/${planningId}/salle-defaults/apply`, { defauts: defaults, remplacer: remplacerAffectees }
       );
       const retirees = r.retirees ?? 0;
+      const gardees = r.gardees ?? 0;
+      const noteGardees = gardees ? ` ${gardees} épreuve(s) déjà affectée(s) autrement ont été laissées telles quelles.` : "";
       if (r.updated === 0) {
-        toast.success(r.renseignes
-          ? "Aucune épreuve modifiée : elles avaient déjà ces salles et surveillants."
-          : "Aucune épreuve modifiée : le tableau est vide.");
+        toast.success((r.renseignes
+          ? "Aucune épreuve à venir à remplir."
+          : "Aucune épreuve modifiée : le tableau est vide.") + noteGardees);
       } else {
-        toast.success(`${r.updated} épreuve(s) modifiée(s)${retirees ? `, dont ${retirees} vidée(s) des valeurs retirées du tableau` : ""}`);
+        toast.success(`${r.updated} épreuve(s) modifiée(s)${retirees ? `, dont ${retirees} vidée(s) des valeurs retirées du tableau` : ""}.${noteGardees}`);
       }
+      setRemplacerAffectees(false);
       const [eps, defs] = await Promise.all([
         get<EpreuveFlat[]>(`plannings/${planningId}/epreuves`),
         get<SalleDefaut[]>(`plannings/${planningId}/salle-defaults`),
@@ -827,22 +839,49 @@ export function SallesSection() {
           {/* Salles par défaut */}
           {planningId !== "" && (
             <div className="bg-white rounded-2xl border border-black/5 shadow-sm p-4 space-y-3">
-              <div className="flex items-center justify-between">
+              <button
+                type="button"
+                onClick={() => setDefautsOuverts((o) => !o)}
+                aria-expanded={defautsOuverts}
+                className="w-full flex items-center gap-2 text-left"
+              >
+                <ChevronRight className={`h-4 w-4 shrink-0 text-gray-800 transition ${defautsOuverts ? "rotate-90" : ""}`} aria-hidden />
+                <span className="text-xs font-semibold text-gray-800 uppercase tracking-wide">Salles par défaut (facultatif)</span>
+                <span className="text-xs text-gray-800">
+                  {(() => {
+                    const n = defautsEnregistres.filter((d) => d.salle_id != null || d.salle_preparation_id != null || d.surveillant_id != null || d.surveillant2_id != null).length;
+                    return n ? `· ${n} ligne${n > 1 ? "s" : ""} renseignée${n > 1 ? "s" : ""}` : "· pour remplir le planning d'un coup";
+                  })()}
+                </span>
+              </button>
+              {defautsOuverts && (<>
+              <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <p className="text-xs font-semibold text-gray-800 uppercase tracking-wide">Salles par défaut par matière</p>
-                  <p className="text-xs text-gray-800 mt-0.5">
-                    Une salle et un surveillant par matière (et par jury si elle est dédoublée), puis « Appliquer à toutes les épreuves ».
+                  <p className="text-xs text-gray-800">
+                    Une salle et un surveillant par matière (et par jury si elle est dédoublée), puis « Appliquer aux épreuves vides ».
                   </p>
                   <details className="mt-1 text-xs text-gray-800">
                     <summary className="cursor-pointer w-fit font-medium text-gray-900 hover:underline">En savoir plus</summary>
                     <ul className="mt-1 ml-4 list-disc space-y-0.5">
                       <li>Journées dédoublées : chaque jury (#1, #2…) a sa ligne. Un jury laissé vide n&apos;est pas rempli, il ne reprend pas les salles du jury #1. Les journées simples n&apos;utilisent que le jury #1.</li>
-                      <li>Ces valeurs sont aussi appliquées à la génération et à l&apos;ajout de créneau.</li>
+                      <li>« Appliquer » ne remplit que les épreuves à venir encore vides : un changement fait à la main (salle changée à la dernière minute) est gardé. Cochez « Remplacer aussi les affectations existantes » pour changer une salle sur toute la session.</li>
+                      <li>Les épreuves passées ne sont jamais modifiées.</li>
+                      <li>Ces valeurs remplissent aussi les journées générées et les créneaux ajoutés.</li>
                       <li>Remettre « — Aucune — » retire la valeur des épreuves qui l&apos;ont encore ; les affectations faites à la main sont gardées.</li>
                       <li>Pour ne toucher que certains créneaux, utilisez la sélection plus bas.</li>
                     </ul>
                   </details>
                 </div>
+                <div className="flex flex-wrap items-center gap-3">
+                <label className="inline-flex items-center gap-1.5 text-xs text-gray-900 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={remplacerAffectees}
+                    onChange={(e) => setRemplacerAffectees(e.target.checked)}
+                    className="accent-[#C62828]"
+                  />
+                  Remplacer aussi les affectations existantes
+                </label>
                 <button
                   onClick={applyDefaults}
                   disabled={savingDefaults || (
@@ -852,8 +891,9 @@ export function SallesSection() {
                   title="Choisissez d'abord au moins une salle ou un surveillant dans le tableau"
                   className="text-xs px-3 py-1.5 rounded-lg text-white font-medium hover:opacity-90 transition disabled:opacity-40 flex items-center gap-1.5" style={{ backgroundColor: RED }}>
                   {savingDefaults && <Loader2 className="h-3 w-3 animate-spin" />}
-                  Appliquer à toutes les épreuves
+                  {remplacerAffectees ? "Appliquer à toutes les épreuves à venir" : "Appliquer aux épreuves vides"}
                 </button>
+                </div>
               </div>
               {matieres.length === 0 ? (
                 <p className="text-xs text-gray-700">Aucune matière trouvée pour ce planning.</p>
@@ -968,6 +1008,7 @@ export function SallesSection() {
                   </div>
                 );
               })()}
+              </>)}
             </div>
           )}
 

@@ -1,4 +1,4 @@
-from datetime import date as Date, time as Time, timezone
+from datetime import date as Date, datetime, time as Time, timezone
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
@@ -579,6 +579,10 @@ def upsert_salle_defaults(
 class AppliquerDefautsIn(BaseModel):
     # Nouveau tableau des défauts : enregistré à la place de l'ancien avant application
     defauts: Optional[List[SalleDefautIn]] = None
+    # False (défaut) : ne remplit que les champs vides — un changement fait à la main (salle
+    # changée à la dernière minute) n'est jamais écrasé. True : remplace aussi les valeurs
+    # déjà affectées (changement de salle pour toute la session).
+    remplacer: bool = False
 
 
 @router.post("/{planning_id}/salle-defaults/apply", status_code=200)
@@ -588,14 +592,20 @@ def apply_salle_defaults(
     db: Session = Depends(get_db),
 ):
     """
-    Applique les salles et surveillants par défaut à toutes les épreuves du planning.
+    Applique les salles et surveillants par défaut aux épreuves à venir du planning.
+
+    Les épreuves déjà commencées ou passées ne sont jamais modifiées (historique). Sans
+    `remplacer`, seuls les champs vides sont remplis : les affectations existantes, dont les
+    changements de dernière minute faits à la main, sont gardées.
 
     Avec `defauts`, enregistre d'abord ce nouveau tableau. Une valeur remise à « Aucune »
     (présente avant, vide maintenant) est retirée des épreuves de la matière qui l'ont
     encore — celles affectées autrement, à la main, gardent leur valeur.
 
     `updated` = épreuves réellement modifiées (remplies ou vidées) ; `retirees` = dont
-    vidées ; `renseignes` = nombre de valeurs par défaut remplies.
+    vidées ; `gardees` = épreuves déjà affectées autrement, laissées telles quelles (sans
+    `remplacer`) ; `passees` = épreuves passées non touchées ; `renseignes` = nombre de
+    valeurs par défaut remplies.
     """
     # Clés (matière, rang du jury) : chaque jury d'une journée dédoublée a ses propres
     # défauts ; un jury sans ligne n'est pas touché (voir services/salles_defaut.py)
@@ -616,15 +626,22 @@ def apply_salle_defaults(
             if v is not None and (nouveau is None or getattr(nouveau, c) is None):
                 retraits.setdefault(cle, {})[c] = v
 
-    dj_ids = [
-        dj.id for dj in db.query(DemiJournee).filter_by(planning_id=planning_id).all()
-    ]
-    epreuves = db.query(Epreuve).filter(Epreuve.demi_journee_id.in_(dj_ids)).all()
-    rangs = rangs_jury(db, planning_id, epreuves)
+    remplacer = bool(body and body.remplacer)
+    dates_dj = {
+        dj.id: dj.date for dj in db.query(DemiJournee).filter_by(planning_id=planning_id).all()
+    }
+    toutes = db.query(Epreuve).filter(Epreuve.demi_journee_id.in_(list(dates_dj))).all()
+    rangs = rangs_jury(db, planning_id, toutes)
     cle_de = lambda e: (e.matiere, rangs.get(e.id, 1))  # noqa: E731
+    # Épreuves déjà commencées (heure de Paris) : jamais modifiées
+    from zoneinfo import ZoneInfo
+    maintenant = datetime.now(ZoneInfo("Europe/Paris")).replace(tzinfo=None)
+    epreuves = [e for e in toutes if datetime.combine(dates_dj[e.demi_journee_id], e.heure_debut) > maintenant]
+    passees = len(toutes) - len(epreuves)
 
     modifiees: set = set()
     videes: set = set()
+    gardees: set = set()
     for e in epreuves:
         for c, ancienne in retraits.get(cle_de(e), {}).items():
             if getattr(e, c) == ancienne:
@@ -635,7 +652,8 @@ def apply_salle_defaults(
     modifiees |= videes
     if not renseignes:
         db.commit()
-        return {"updated": len(modifiees), "retirees": len(videes), "renseignes": 0}
+        return {"updated": len(modifiees), "retirees": len(videes), "gardees": 0,
+                "passees": passees, "renseignes": 0}
 
     for e in epreuves:
         d = defaults.get(cle_de(e))
@@ -643,14 +661,20 @@ def apply_salle_defaults(
             continue
         for c in champs:
             valeur = getattr(d, c)
-            if valeur is not None and getattr(e, c) != valeur:
-                setattr(e, c, valeur)
-                modifiees.add(e.id)
-                if c == "salle_id":
-                    e.salle_verifiee = False  # comme patch_epreuve
+            actuelle = getattr(e, c)
+            if valeur is None or actuelle == valeur:
+                continue
+            if actuelle is not None and not remplacer:
+                gardees.add(e.id)  # affectée autrement (à la main) : on n'y touche pas
+                continue
+            setattr(e, c, valeur)
+            modifiees.add(e.id)
+            if c == "salle_id":
+                e.salle_verifiee = False  # comme patch_epreuve
 
     db.commit()
-    return {"updated": len(modifiees), "retirees": len(videes), "renseignes": renseignes}
+    return {"updated": len(modifiees), "retirees": len(videes), "gardees": len(gardees - modifiees),
+            "passees": passees, "renseignes": renseignes}
 
 
 # ── Import / Export Excel ──────────────────────────────────────────────────────
