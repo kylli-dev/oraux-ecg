@@ -188,7 +188,7 @@ def preparer_changement_creneau(db, candidat, epreuves, ancienne_date) -> Option
 def preparer_rappel(db, candidat, epreuves, jours: int) -> Optional[tuple]:
     """
     (destinataire, sujet, corps) de l'email RAPPEL (Message-type éditable dans Paramétrages),
-    envoyé J-2 et J-1 à 12 h (services/rappels.py) — ou None sans adresse ni épreuve.
+    envoyé J-2 et J-1 à 7 h (services/rappels.py) — ou None sans adresse ni épreuve.
     Mêmes variables que la convocation, plus {jours}.
     """
     if candidat is None or not candidat.email or not epreuves:

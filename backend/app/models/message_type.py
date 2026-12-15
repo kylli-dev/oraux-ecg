@@ -13,7 +13,7 @@ class MessageType(Base):
     Codes prédéfinis :
       ADMISSIBILITE  — envoyé lors de l'injection du candidat (login + mdp)
       CONVOCATION    — envoyé lors de l'inscription à un triplet
-      RAPPEL         — envoyé J-2 à 12h et J-1 à 12h
+      RAPPEL         — envoyé J-2 et J-1 à 7 h (heure de Paris)
       DESINSCRIPTION — envoyé lors de l'annulation d'inscription
       LISTE_ATTENTE  — envoyé lors de l'enregistrement sur liste d'attente
       PUBLICATION_NOTES — envoyé lors de la publication des notes

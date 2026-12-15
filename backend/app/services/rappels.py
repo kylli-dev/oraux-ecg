@@ -1,10 +1,10 @@
 """
-Emails RAPPEL aux candidats inscrits : J-2 et J-1 à partir de 12 h (heure de Paris).
+Emails RAPPEL aux candidats inscrits : J-2 et J-1 à partir de 7 h (heure de Paris).
 
 Pas de planificateur externe : une boucle en tâche de fond (demarrer_boucle_rappels, lancée
 au démarrage du serveur) vérifie toutes les 10 minutes s'il y a des rappels dus. Le serveur
 Render reste éveillé grâce au ping de /health toutes les 5 minutes ; s'il redémarre après
-midi, les rappels du jour partent au passage suivant (jusqu'à minuit).
+7 h, les rappels du jour partent au passage suivant (jusqu'à minuit).
 
 Chaque rappel est enregistré (RappelEnvoye) AVANT l'envoi : jamais deux fois le même, même
 si plusieurs processus tournent. Inscription faite après l'heure du rappel : pas de rappel
@@ -33,7 +33,7 @@ from app.models.planning import Planning
 from app.models.rappel_envoye import RappelEnvoye
 
 _PARIS = ZoneInfo("Europe/Paris")
-HEURE_RAPPEL = Time(12, 0)
+HEURE_RAPPEL = Time(7, 0)
 JOURS_RAPPEL = (2, 1)
 INTERVALLE_S = 10 * 60
 
