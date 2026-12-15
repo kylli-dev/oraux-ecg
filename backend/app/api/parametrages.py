@@ -618,7 +618,8 @@ def _renommer_references(db: Session, ancien: str, nouveau: str) -> None:
             x.matieres = remplacer(x.matieres)
     # Salles par défaut : celles de la matière cible priment ; sinon reprises telles quelles
     for d in db.query(PlanningMatiereSalleDefaut).filter(PlanningMatiereSalleDefaut.matiere == ancien).all():
-        deja = db.query(PlanningMatiereSalleDefaut.id).filter_by(planning_id=d.planning_id, matiere=nouveau).first()
+        deja = db.query(PlanningMatiereSalleDefaut.id).filter_by(
+            planning_id=d.planning_id, matiere=nouveau, jury=d.jury).first()
         if deja:
             db.delete(d)
         else:

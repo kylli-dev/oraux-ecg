@@ -501,6 +501,8 @@ def affecter_groupe(planning_id: int, body: AffectationGroupeeIn, request: Reque
 
 class SalleDefautIn(BaseModel):
     matiere: str
+    # Rang du jury (1 = seul jury ou jury #1 d'une journée dédoublée), voir salles_defaut.py
+    jury: int = 1
     salle_id: Optional[int] = None
     salle_preparation_id: Optional[int] = None
     surveillant_id: Optional[int] = None
@@ -508,6 +510,7 @@ class SalleDefautIn(BaseModel):
 
 class SalleDefautOut(BaseModel):
     matiere: str
+    jury: int = 1
     salle_id: Optional[int] = None
     salle_intitule: Optional[str] = None
     salle_preparation_id: Optional[int] = None
@@ -522,10 +525,14 @@ class SalleDefautOut(BaseModel):
 
 @router.get("/{planning_id}/salle-defaults", response_model=List[SalleDefautOut])
 def get_salle_defaults(planning_id: int, db: Session = Depends(get_db)):
-    rows = db.query(PlanningMatiereSalleDefaut).filter_by(planning_id=planning_id).all()
+    rows = (
+        db.query(PlanningMatiereSalleDefaut).filter_by(planning_id=planning_id)
+        .order_by(PlanningMatiereSalleDefaut.matiere, PlanningMatiereSalleDefaut.jury).all()
+    )
     return [
         SalleDefautOut(
             matiere=r.matiere,
+            jury=r.jury or 1,
             salle_id=r.salle_id,
             salle_intitule=r.salle.intitule if r.salle else None,
             salle_preparation_id=r.salle_preparation_id,
@@ -547,18 +554,24 @@ def upsert_salle_defaults(
     body: List[SalleDefautIn],
     db: Session = Depends(get_db),
 ):
-    """Remplace entièrement les défauts de salles/surveillant pour ce planning."""
+    """Remplace entièrement les défauts de salles/surveillant pour ce planning (une ligne
+    par matière et par jury ; un doublon matière + jury : la dernière ligne gagne)."""
     db.query(PlanningMatiereSalleDefaut).filter_by(planning_id=planning_id).delete()
+    db.flush()
+    lignes = {}
     for item in body:
         if item.matiere.strip():
-            db.add(PlanningMatiereSalleDefaut(
-                planning_id=planning_id,
-                matiere=item.matiere.strip(),
-                salle_id=item.salle_id,
-                salle_preparation_id=item.salle_preparation_id,
-                surveillant_id=item.surveillant_id,
-                surveillant2_id=item.surveillant2_id,
-            ))
+            lignes[(item.matiere.strip(), max(1, item.jury))] = item
+    for (matiere, jury), item in lignes.items():
+        db.add(PlanningMatiereSalleDefaut(
+            planning_id=planning_id,
+            matiere=matiere,
+            jury=jury,
+            salle_id=item.salle_id,
+            salle_preparation_id=item.salle_preparation_id,
+            surveillant_id=item.surveillant_id,
+            surveillant2_id=item.surveillant2_id,
+        ))
     db.commit()
     return get_salle_defaults(planning_id, db)
 
@@ -584,35 +597,36 @@ def apply_salle_defaults(
     `updated` = épreuves réellement modifiées (remplies ou vidées) ; `retirees` = dont
     vidées ; `renseignes` = nombre de valeurs par défaut remplies.
     """
-    champs = ("salle_id", "salle_preparation_id", "surveillant_id", "surveillant2_id")
+    # Clés (matière, rang du jury) : chaque jury d'une journée dédoublée a ses propres
+    # défauts ; un jury sans ligne n'est pas touché (voir services/salles_defaut.py)
+    from app.services.salles_defaut import CHAMPS as champs, defauts_par_jury, rangs_jury
     anciens = {
-        r.matiere: {c: getattr(r, c) for c in champs}
-        for r in db.query(PlanningMatiereSalleDefaut).filter_by(planning_id=planning_id).all()
+        cle: {c: getattr(r, c) for c in champs}
+        for cle, r in defauts_par_jury(db, planning_id).items()
     }
     if body is not None and body.defauts is not None:
         upsert_salle_defaults(planning_id, body.defauts, db)
-    defaults = {
-        r.matiere: r
-        for r in db.query(PlanningMatiereSalleDefaut).filter_by(planning_id=planning_id).all()
-    }
+    defaults = defauts_par_jury(db, planning_id)
     renseignes = sum(1 for d in defaults.values() for c in champs if getattr(d, c) is not None)
-    # Valeurs retirées du tableau : {matière: {champ: ancienne valeur}}
+    # Valeurs retirées du tableau : {(matière, jury): {champ: ancienne valeur}}
     retraits = {}
-    for m, vals in anciens.items():
-        nouveau = defaults.get(m)
+    for cle, vals in anciens.items():
+        nouveau = defaults.get(cle)
         for c, v in vals.items():
             if v is not None and (nouveau is None or getattr(nouveau, c) is None):
-                retraits.setdefault(m, {})[c] = v
+                retraits.setdefault(cle, {})[c] = v
 
     dj_ids = [
         dj.id for dj in db.query(DemiJournee).filter_by(planning_id=planning_id).all()
     ]
     epreuves = db.query(Epreuve).filter(Epreuve.demi_journee_id.in_(dj_ids)).all()
+    rangs = rangs_jury(db, planning_id, epreuves)
+    cle_de = lambda e: (e.matiere, rangs.get(e.id, 1))  # noqa: E731
 
     modifiees: set = set()
     videes: set = set()
     for e in epreuves:
-        for c, ancienne in retraits.get(e.matiere, {}).items():
+        for c, ancienne in retraits.get(cle_de(e), {}).items():
             if getattr(e, c) == ancienne:
                 setattr(e, c, None)
                 videes.add(e.id)
@@ -624,7 +638,7 @@ def apply_salle_defaults(
         return {"updated": len(modifiees), "retirees": len(videes), "renseignes": 0}
 
     for e in epreuves:
-        d = defaults.get(e.matiere)
+        d = defaults.get(cle_de(e))
         if not d:
             continue
         for c in champs:

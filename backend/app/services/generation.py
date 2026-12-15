@@ -35,7 +35,6 @@ from app.models.demi_journee import DemiJournee
 from app.models.epreuve import Epreuve
 from app.models.journee_type import JourneeType
 from app.models.journee_type_bloc import JourneeTypeBloc
-from app.models.planning_salle_defaut import PlanningMatiereSalleDefaut
 from app.schemas.generation import GenerateEpreuvesIn, SkipRange
 from app.services.inscriptions import annuler_inscriptions_orphelines
 from app.services.triplets import MARGIN_TRANSITION_MINUTES
@@ -574,30 +573,13 @@ def numeroter_triplets(db: Session, planning_id: int, simulation: bool = False) 
 
 def _apply_salle_defaults(db: Session, planning_id: int, demi_journee_ids: List[int]) -> None:
     """
-    Applique les salles par défaut (PlanningMatiereSalleDefaut) aux épreuves
-    des demi-journées indiquées. Appelé automatiquement après chaque génération.
-    N'écrase pas les épreuves qui ont déjà une salle assignée manuellement.
+    Applique les salles et surveillants par défaut aux épreuves des demi-journées indiquées,
+    jury par jury (services/salles_defaut.py). Appelé automatiquement après chaque
+    génération, sur des épreuves qui viennent d'être créées.
     """
-    defaults = {
-        r.matiere: r
-        for r in db.query(PlanningMatiereSalleDefaut).filter_by(planning_id=planning_id).all()
-    }
-    if not defaults:
-        return
-
+    from app.services.salles_defaut import appliquer_aux_nouvelles
     epreuves = db.query(Epreuve).filter(Epreuve.demi_journee_id.in_(demi_journee_ids)).all()
-    for e in epreuves:
-        d = defaults.get(e.matiere)
-        if not d:
-            continue
-        if d.salle_id is not None:
-            e.salle_id = d.salle_id
-        if d.salle_preparation_id is not None:
-            e.salle_preparation_id = d.salle_preparation_id
-        if d.surveillant_id is not None:
-            e.surveillant_id = d.surveillant_id
-        if d.surveillant2_id is not None:
-            e.surveillant2_id = d.surveillant2_id
+    appliquer_aux_nouvelles(db, planning_id, epreuves)
 
 
 # ── API publique ──────────────────────────────────────────────────────────────

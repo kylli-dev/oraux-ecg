@@ -10,7 +10,6 @@ from app.db.deps import get_db
 from app.models.demi_journee import DemiJournee
 from app.models.epreuve import Epreuve
 from app.models.inscription import Inscription, InscriptionEpreuve
-from app.models.planning_salle_defaut import PlanningMatiereSalleDefaut
 from app.schemas.epreuve import EpreuveCreate, EpreuveOut, EpreuveUpdate
 from app.services.inscriptions import annuler_inscriptions_orphelines
 
@@ -33,21 +32,11 @@ def create_epreuve(body: EpreuveCreate, db: Session = Depends(get_db)):
     db.add(e)
     db.flush()
 
-    # Appliquer automatiquement la salle par défaut (planning × matière)
+    # Salles et surveillants par défaut de son jury (planning × matière × rang du jury)
     dj = db.get(DemiJournee, e.demi_journee_id)
     if dj:
-        defaut = db.query(PlanningMatiereSalleDefaut).filter_by(
-            planning_id=dj.planning_id, matiere=e.matiere
-        ).first()
-        if defaut:
-            if defaut.salle_id is not None:
-                e.salle_id = defaut.salle_id
-            if defaut.salle_preparation_id is not None:
-                e.salle_preparation_id = defaut.salle_preparation_id
-            if defaut.surveillant_id is not None:
-                e.surveillant_id = defaut.surveillant_id
-            if defaut.surveillant2_id is not None:
-                e.surveillant2_id = defaut.surveillant2_id
+        from app.services.salles_defaut import appliquer_aux_nouvelles
+        appliquer_aux_nouvelles(db, dj.planning_id, [e])
 
     db.commit()
     db.refresh(e)

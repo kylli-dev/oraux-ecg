@@ -168,7 +168,9 @@ export function SallesSection() {
   type ChoixRang = { salle: string; prep: string; surv: string; surv2: string };
   const [choixParRang, setChoixParRang] = useState<Record<number, ChoixRang>>({});
   // Salles par défaut
-  type SalleDefaut = { matiere: string; salle_id: number | null; salle_preparation_id: number | null; surveillant_id: number | null; surveillant2_id: number | null };
+  // `jury` : rang du jury (1 = seul jury ou jury #1 d'une journée dédoublée, 2 = jury #2…).
+  // Un jury sans ligne ne reçoit rien : il n'hérite pas du jury #1 (même salle au même moment).
+  type SalleDefaut = { matiere: string; jury: number; salle_id: number | null; salle_preparation_id: number | null; surveillant_id: number | null; surveillant2_id: number | null };
   type SurveillantItem = { id: number; nom: string; prenom: string; actif: boolean };
   const [defaults, setDefaults] = useState<SalleDefaut[]>([]);
   // Tableau tel qu'enregistré : une valeur présente ici et vidée dans `defaults` sera
@@ -632,6 +634,17 @@ export function SallesSection() {
   const chevauchementBulk = ciblesSeChevauchent(ciblesBulk);
 
   const matieres = Array.from(new Set(epreuves.map((e) => e.matiere))).sort();
+  // Salles par défaut : nombre de jurys parallèles de chaque matière (le plus grand créneau
+  // dédoublé du planning), et une ligne par jury — plus celles déjà enregistrées au-delà
+  const nbJurys = new Map<string, number>();
+  for (const e of epreuves) {
+    const n = rangParallele.get(e.id) ?? 1;
+    if (n > (nbJurys.get(e.matiere) ?? 0)) nbJurys.set(e.matiere, n);
+  }
+  const lignesDefauts = matieres.flatMap((m) => {
+    const nb = Math.max(nbJurys.get(m) ?? 1, ...defaults.filter((d) => d.matiere === m).map((d) => d.jury ?? 1));
+    return Array.from({ length: nb }, (_, i) => ({ m, jury: i + 1, nb }));
+  });
   const heures = Array.from(new Set(epreuves.map((e) => e.heure_debut))).sort();
   const joursPlanning = Array.from(new Set(epreuves.map((e) => e.date))).sort();
   const libJour = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" });
@@ -818,11 +831,12 @@ export function SallesSection() {
                 <div>
                   <p className="text-xs font-semibold text-gray-800 uppercase tracking-wide">Salles par défaut par matière</p>
                   <p className="text-xs text-gray-800 mt-0.5">
-                    Une salle et un surveillant par matière, puis « Appliquer à toutes les épreuves ».
+                    Une salle et un surveillant par matière (et par jury si elle est dédoublée), puis « Appliquer à toutes les épreuves ».
                   </p>
                   <details className="mt-1 text-xs text-gray-800">
                     <summary className="cursor-pointer w-fit font-medium text-gray-900 hover:underline">En savoir plus</summary>
                     <ul className="mt-1 ml-4 list-disc space-y-0.5">
+                      <li>Journées dédoublées : chaque jury (#1, #2…) a sa ligne. Un jury laissé vide n&apos;est pas rempli, il ne reprend pas les salles du jury #1. Les journées simples n&apos;utilisent que le jury #1.</li>
                       <li>Ces valeurs sont aussi appliquées à la génération et à l&apos;ajout de créneau.</li>
                       <li>Remettre « — Aucune — » retire la valeur des épreuves qui l&apos;ont encore ; les affectations faites à la main sont gardées.</li>
                       <li>Pour ne toucher que certains créneaux, utilisez la sélection plus bas.</li>
@@ -856,16 +870,19 @@ export function SallesSection() {
                     </tr>
                   </thead>
                   <tbody>
-                    {matieres.map((m) => {
-                      const d = defaults.find((x) => x.matiere === m);
+                    {lignesDefauts.map(({ m, jury, nb }) => {
+                      const d = defaults.find((x) => x.matiere === m && (x.jury ?? 1) === jury);
                       const setD = (patch: Partial<SalleDefaut>) =>
                         setDefaults((prev) => {
-                          const next = prev.filter((x) => x.matiere !== m);
-                          return [...next, { matiere: m, salle_id: d?.salle_id ?? null, salle_preparation_id: d?.salle_preparation_id ?? null, surveillant_id: d?.surveillant_id ?? null, surveillant2_id: d?.surveillant2_id ?? null, ...patch }];
+                          const next = prev.filter((x) => !(x.matiere === m && (x.jury ?? 1) === jury));
+                          return [...next, { matiere: m, jury, salle_id: d?.salle_id ?? null, salle_preparation_id: d?.salle_preparation_id ?? null, surveillant_id: d?.surveillant_id ?? null, surveillant2_id: d?.surveillant2_id ?? null, ...patch }];
                         });
                       return (
-                        <tr key={m} className="border-b border-black/[0.04] last:border-0">
-                          <td className="py-2 font-medium text-gray-900">{m}</td>
+                        <tr key={`${m}#${jury}`} className={jury === nb ? "border-b border-black/[0.04] last:border-0" : ""}>
+                          <td className="py-2 text-gray-900">
+                            {jury === 1 && <span className="font-medium">{m}</span>}
+                            {nb > 1 && <span className={`${jury === 1 ? "ml-1.5" : "pl-3"} text-gray-800`}>Jury #{jury}</span>}
+                          </td>
                           <td className="py-2 pr-3">
                             <select
                               value={d?.salle_id ?? ""}
@@ -920,11 +937,13 @@ export function SallesSection() {
               {(() => {
                 // Un même surveillant par défaut sur plusieurs matières se retrouve sur des
                 // épreuves simultanées (les matières d'un triplet tournent aux mêmes heures)
+                // (de même pour deux jurys parallèles d'une même matière)
                 const parSurveillant = new Map<number, string[]>();
                 for (const d of defaults) {
                   if (!matieres.includes(d.matiere)) continue;
+                  const libelle = (nbJurys.get(d.matiere) ?? 1) > 1 || (d.jury ?? 1) > 1 ? `${d.matiere} jury #${d.jury ?? 1}` : d.matiere;
                   for (const id of new Set([d.surveillant_id, d.surveillant2_id])) {
-                    if (id != null) parSurveillant.set(id, [...(parSurveillant.get(id) ?? []), d.matiere]);
+                    if (id != null) parSurveillant.set(id, [...(parSurveillant.get(id) ?? []), libelle]);
                   }
                 }
                 const multiples = [...parSurveillant].filter(([, ms]) => ms.length > 1);
@@ -937,12 +956,12 @@ export function SallesSection() {
                         const s = surveillants.find((x) => x.id === id);
                         return (
                           <p key={id}>
-                            <strong>{s ? `${s.nom} ${s.prenom}` : "Ce surveillant"}</strong> est surveillant par défaut de {ms.length} matières ({ms.join(", ")}).
+                            <strong>{s ? `${s.nom} ${s.prenom}` : "Ce surveillant"}</strong> est surveillant par défaut de {ms.length} lignes ({ms.join(", ")}).
                           </p>
                         );
                       })}
                       <p className="mt-0.5">
-                        Les épreuves de ces matières ont lieu en même temps : appliqué tel quel, chaque surveillant se retrouvera sur
+                        Ces épreuves ont lieu en même temps : appliqué tel quel, chaque surveillant se retrouvera sur
                         plusieurs salles à la fois. À garder seulement pour un surveillant d&apos;étage.
                       </p>
                     </div>

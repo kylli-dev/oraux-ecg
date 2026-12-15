@@ -398,6 +398,10 @@ def _run_migrations():
         "ALTER TABLE note ADD COLUMN validee_le TIMESTAMP",
         # Planche rattachée à un planning
         "ALTER TABLE planche ADD COLUMN planning_id INTEGER REFERENCES planning(id) ON DELETE SET NULL",
+        # Salles par défaut par jury (journées dédoublées) : une ligne par (matière, jury)
+        "ALTER TABLE planning_matiere_salle_defaut ADD COLUMN jury INTEGER NOT NULL DEFAULT 1",
+        "ALTER TABLE planning_matiere_salle_defaut DROP CONSTRAINT IF EXISTS uq_planning_matiere_salle",
+        "ALTER TABLE planning_matiere_salle_defaut ADD CONSTRAINT uq_planning_matiere_jury UNIQUE (planning_id, matiere, jury)",
     ]
     with engine.connect() as conn:
         for sql in migrations:
@@ -406,6 +410,31 @@ def _run_migrations():
                 conn.commit()
             except Exception:
                 conn.rollback()
+    _sqlite_salle_defaut_par_jury()
+
+
+def _sqlite_salle_defaut_par_jury():
+    """Base locale SQLite : une contrainte d'unicité ne se supprime pas, donc l'ancienne
+    (planning, matière) empêcherait d'enregistrer le jury #2. On reconstruit la table avec la
+    nouvelle contrainte (planning, matière, jury) en gardant les lignes."""
+    if engine.dialect.name != "sqlite":
+        return
+    from app.models.planning_salle_defaut import PlanningMatiereSalleDefaut
+    with engine.begin() as conn:
+        ddl = conn.execute(text(
+            "SELECT sql FROM sqlite_master WHERE type='table' AND name='planning_matiere_salle_defaut'"
+        )).scalar() or ""
+        if "uq_planning_matiere_salle" not in ddl:
+            return
+        conn.execute(text("ALTER TABLE planning_matiere_salle_defaut RENAME TO _ancien_salle_defaut"))
+        PlanningMatiereSalleDefaut.__table__.create(conn)
+        conn.execute(text(
+            "INSERT INTO planning_matiere_salle_defaut (id, planning_id, matiere, jury, salle_id, "
+            "salle_preparation_id, surveillant_id, surveillant2_id) SELECT id, planning_id, matiere, "
+            "COALESCE(jury, 1), salle_id, salle_preparation_id, surveillant_id, surveillant2_id "
+            "FROM _ancien_salle_defaut"
+        ))
+        conn.execute(text("DROP TABLE _ancien_salle_defaut"))
 
 
 def _bootstrap_admin():
