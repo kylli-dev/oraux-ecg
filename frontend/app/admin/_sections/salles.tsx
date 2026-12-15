@@ -756,6 +756,27 @@ export function SallesSection() {
     }
   }
 
+  // Vide le tableau des salles par défaut (sans toucher aux épreuves déjà affectées)
+  const [videDefautsEnCours, setVideDefautsEnCours] = useState(false);
+  async function viderDefauts() {
+    if (!planningId) return;
+    if (!await confirm(
+      "Vider le tableau des salles par défaut ? Les salles et surveillants déjà affectés aux épreuves sont gardés ; seules les valeurs par défaut (utilisées pour les journées générées et les créneaux ajoutés) sont effacées.",
+      { confirmLabel: "Réinitialiser", danger: true },
+    )) return;
+    setVideDefautsEnCours(true);
+    try {
+      await put(`plannings/${planningId}/salle-defaults`, []);
+      setDefaults([]);
+      setDefautsEnregistres([]);
+      toast.success("Salles par défaut réinitialisées");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Erreur");
+    } finally {
+      setVideDefautsEnCours(false);
+    }
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-3">
@@ -892,6 +913,19 @@ export function SallesSection() {
                   className="text-xs px-3 py-1.5 rounded-lg text-white font-medium hover:opacity-90 transition disabled:opacity-40 flex items-center gap-1.5" style={{ backgroundColor: RED }}>
                   {savingDefaults && <Loader2 className="h-3 w-3 animate-spin" />}
                   {remplacerAffectees ? "Appliquer à toutes les épreuves à venir" : "Appliquer aux épreuves vides"}
+                </button>
+                <button
+                  type="button"
+                  onClick={viderDefauts}
+                  disabled={videDefautsEnCours || (
+                    !defaults.some((d) => d.salle_id != null || d.salle_preparation_id != null || d.surveillant_id != null || d.surveillant2_id != null)
+                    && !defautsEnregistres.some((d) => d.salle_id != null || d.salle_preparation_id != null || d.surveillant_id != null || d.surveillant2_id != null)
+                  )}
+                  title="Vider le tableau (les épreuves déjà affectées ne changent pas)"
+                  className="text-xs px-3 py-1.5 rounded-lg border border-black/15 text-gray-900 font-medium hover:bg-black/[0.03] transition disabled:opacity-40 flex items-center gap-1.5"
+                >
+                  {videDefautsEnCours ? <Loader2 className="h-3 w-3 animate-spin" /> : <RotateCcw className="h-3 w-3" />}
+                  Réinitialiser
                 </button>
                 </div>
               </div>
