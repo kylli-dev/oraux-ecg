@@ -946,6 +946,31 @@ export function SallesSection() {
                   <tbody>
                     {lignesDefauts.map(({ m, jury, nb }) => {
                       const d = defaults.find((x) => x.matiere === m && (x.jury ?? 1) === jury);
+                      // Toutes les lignes sont simultanées (matières d'un triplet et jurys
+                      // parallèles passent aux mêmes heures) : une salle d'examen ou un
+                      // surveillant déjà pris sur une autre ligne est grisé, avec son usage.
+                      const autres = lignesDefauts
+                        .filter((l) => !(l.m === m && l.jury === jury))
+                        .map((l) => ({
+                          libelle: l.nb > 1 ? `${l.m} jury #${l.jury}` : l.m,
+                          d: defaults.find((x) => x.matiere === l.m && (x.jury ?? 1) === l.jury),
+                        }));
+                      const salleExamPrise = (id: number) => {
+                        const a = autres.find((o) => o.d?.salle_id === id);
+                        if (a) return `salle d'examen de ${a.libelle}`;
+                        const p = autres.find((o) => o.d?.salle_preparation_id === id);
+                        return p ? `préparation de ${p.libelle}` : null;
+                      };
+                      // Une salle de préparation peut être partagée, mais pas servir d'examen ailleurs
+                      const sallePrepPrise = (id: number) => {
+                        const a = autres.find((o) => o.d?.salle_id === id);
+                        return a ? `salle d'examen de ${a.libelle}` : null;
+                      };
+                      const survPris = (id: number, autreChamp: number | null | undefined) => {
+                        if (id === autreChamp) return "déjà sur cette ligne";
+                        const a = autres.find((o) => o.d?.surveillant_id === id || o.d?.surveillant2_id === id);
+                        return a ? `déjà sur ${a.libelle}` : null;
+                      };
                       const setD = (patch: Partial<SalleDefaut>) =>
                         setDefaults((prev) => {
                           const next = prev.filter((x) => !(x.matiere === m && (x.jury ?? 1) === jury));
@@ -964,7 +989,10 @@ export function SallesSection() {
                               className="border rounded-lg px-2 py-1 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-black/15 w-36 max-w-full"
                             >
                               <option value="">— Aucune —</option>
-                              {activeSalles.map((s) => <option key={s.id} value={s.id} disabled={s.id === d?.salle_preparation_id}>{s.intitule}{s.id === d?.salle_preparation_id ? " — déjà salle de préparation" : ""}</option>)}
+                              {activeSalles.map((s) => {
+                                const pris = s.id === d?.salle_preparation_id ? "déjà salle de préparation" : salleExamPrise(s.id);
+                                return <option key={s.id} value={s.id} disabled={!!pris && s.id !== d?.salle_id}>{s.intitule}{pris ? ` — ${pris}` : ""}</option>;
+                              })}
                             </select>
                           </td>
                           <td className="py-2 pr-3">
@@ -974,7 +1002,10 @@ export function SallesSection() {
                               className="border rounded-lg px-2 py-1 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-black/15 w-36 max-w-full"
                             >
                               <option value="">— Aucune —</option>
-                              {activeSalles.map((s) => <option key={s.id} value={s.id} disabled={s.id === d?.salle_id}>{s.intitule}{s.id === d?.salle_id ? " — déjà salle d'examen" : ""}</option>)}
+                              {activeSalles.map((s) => {
+                                const pris = s.id === d?.salle_id ? "déjà salle d'examen" : sallePrepPrise(s.id);
+                                return <option key={s.id} value={s.id} disabled={!!pris && s.id !== d?.salle_preparation_id}>{s.intitule}{pris ? ` — ${pris}` : ""}</option>;
+                              })}
                             </select>
                           </td>
                           <td className="py-2 pr-3">
@@ -984,9 +1015,10 @@ export function SallesSection() {
                               className="border rounded-lg px-2 py-1 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-black/15 w-52 max-w-full"
                             >
                               <option value="">— Aucun —</option>
-                              {surveillants.filter((s) => s.actif).map((s) => (
-                                <option key={s.id} value={s.id}>{s.nom} {s.prenom}</option>
-                              ))}
+                              {surveillants.filter((s) => s.actif).map((s) => {
+                                const pris = survPris(s.id, d?.surveillant2_id);
+                                return <option key={s.id} value={s.id} disabled={!!pris && s.id !== d?.surveillant_id}>{s.nom} {s.prenom}{pris ? ` — ${pris}` : ""}</option>;
+                              })}
                             </select>
                           </td>
                           <td className="py-2">
@@ -996,9 +1028,10 @@ export function SallesSection() {
                               className="border rounded-lg px-2 py-1 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-black/15 w-52 max-w-full"
                             >
                               <option value="">— Aucun —</option>
-                              {surveillants.filter((s) => s.actif).map((s) => (
-                                <option key={s.id} value={s.id}>{s.nom} {s.prenom}</option>
-                              ))}
+                              {surveillants.filter((s) => s.actif).map((s) => {
+                                const pris = survPris(s.id, d?.surveillant_id);
+                                return <option key={s.id} value={s.id} disabled={!!pris && s.id !== d?.surveillant2_id}>{s.nom} {s.prenom}{pris ? ` — ${pris}` : ""}</option>;
+                              })}
                             </select>
                           </td>
                         </tr>
