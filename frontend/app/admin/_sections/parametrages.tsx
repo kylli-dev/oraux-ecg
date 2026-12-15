@@ -281,46 +281,14 @@ function ReferentielSection({
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState("");
 
-  // Matières : noms encore utilisés (épreuves, notes…) dont la fiche a été supprimée
-  type Orpheline = { intitule: string; usages: string; suggestion_id: number | null };
-  const [orphelines, setOrphelines] = useState<Orpheline[]>([]);
-  const [choixOrphelines, setChoixOrphelines] = useState<Record<string, number | "">>({});
-  const [rattachementEnCours, setRattachementEnCours] = useState("");
-
   const load = useCallback(async () => {
     setLoading(true);
     try {
       setItems(await get<ReferentielItem[]>(`parametrages/${entite}/`));
-      if (entite === "matieres") {
-        // Chargé à part : en cas d'échec, l'encadré ne s'affiche simplement pas
-        get<Orpheline[]>("parametrages/matieres/orphelines").then(setOrphelines).catch(() => setOrphelines([]));
-      }
     } finally {
       setLoading(false);
     }
   }, [entite]);
-
-  const rattacher = async (o: Orpheline) => {
-    const versId = choixOrphelines[o.intitule] ?? o.suggestion_id ?? "";
-    const cible = items.find((i) => i.id === versId);
-    if (!cible) return;
-    if (!await confirm(
-      `Remplacer « ${o.intitule} » par « ${cible.intitule} » partout (${o.usages}) ?`,
-      { confirmLabel: "Remplacer" },
-    )) return;
-    setRattachementEnCours(o.intitule);
-    try {
-      const res = await post<{ ancien: string; dans: string; renommes: string }>(
-        "parametrages/matieres/orphelines/rattacher", { intitule: o.intitule, vers_id: cible.id },
-      );
-      toast.success(`« ${res.ancien} » remplacée par « ${res.dans} » (${res.renommes})`);
-      load();
-    } catch (e: any) {
-      toast.error(e.message);
-    } finally {
-      setRattachementEnCours("");
-    }
-  };
 
   useEffect(() => { load(); }, [load]);
 
@@ -377,10 +345,9 @@ function ReferentielSection({
     }
   };
 
-  // Matières : fusion d'un doublon (« Math » → « Maths ») — renomme partout puis supprime
-  const [fusion, setFusion] = useState<{ item: ReferentielItem; versId: number | "" } | null>(null);
+  // Matières : fusion d'un doublon (« Math » renommée en « Maths » alors que « Maths »
+  // existe) — renomme partout puis supprime. Confirme d'abord ; vrai si la fusion a eu lieu.
   const [fusionEnCours, setFusionEnCours] = useState(false);
-  // Confirme puis fusionne `source` dans `cible` ; vrai si la fusion a eu lieu
   const fusionner = async (source: ReferentielItem, cible: ReferentielItem, intro = "") => {
     if (!await confirm(
       `${intro}Fusionner « ${source.intitule} » dans « ${cible.intitule} » ? Ses épreuves, notes, journées types, fiches examinateurs et salles par défaut passeront sur « ${cible.intitule} », puis « ${source.intitule} » sera supprimée.`,
@@ -401,11 +368,6 @@ function ReferentielSection({
       setFusionEnCours(false);
     }
   };
-  const handleFusion = async () => {
-    if (!fusion || fusion.versId === "") return;
-    const cible = items.find((i) => i.id === fusion.versId);
-    if (cible && await fusionner(fusion.item, cible)) setFusion(null);
-  };
 
   // Matières : renommage (recopié partout côté serveur). Si le nouveau nom est celui d'une
   // autre matière, à la casse, aux accents ou au « s » final près (« Math » → « Maths »),
@@ -413,7 +375,7 @@ function ReferentielSection({
   const [renommage, setRenommage] = useState<{ item: ReferentielItem; valeur: string } | null>(null);
   const [renommageEnCours, setRenommageEnCours] = useState(false);
   const cleMatiere = (s: string) => {
-    const c = s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, "");
+    const c = s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, "");
     return c.length > 3 && c.endsWith("s") ? c.slice(0, -1) : c;
   };
   const handleRenommage = async () => {
@@ -439,28 +401,8 @@ function ReferentielSection({
     }
   };
 
-  // Ligne de fusion ou de renommage en cours (matières actives et inactives)
+  // Ligne de renommage en cours (matières actives et inactives)
   const ligneEdition = (item: ReferentielItem) => {
-    if (fusion?.item.id === item.id) return (
-      <div key={item.id} className="flex flex-wrap items-center gap-2 px-5 py-3 bg-amber-50/60">
-        <span className="text-sm text-gray-900">
-          Fusionner <strong>{item.intitule}</strong> dans
-        </span>
-        <select
-          aria-label={`Matière qui remplace ${item.intitule}`}
-          value={fusion.versId}
-          onChange={(e) => setFusion({ item, versId: e.target.value ? Number(e.target.value) : "" })}
-          className="rounded-lg border border-black/15 bg-white px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-black/10"
-        >
-          <option value="">— Choisir —</option>
-          {items.filter((i) => i.id !== item.id).map((i) => (
-            <option key={i.id} value={i.id}>{i.intitule}{i.active ? "" : " (inactive)"}</option>
-          ))}
-        </select>
-        <Btn label={fusionEnCours ? "…" : "Fusionner"} small onClick={handleFusion} disabled={fusionEnCours || fusion.versId === ""} />
-        <Btn label="Annuler" small variant="ghost" onClick={() => setFusion(null)} disabled={fusionEnCours} />
-      </div>
-    );
     if (renommage?.item.id === item.id) return (
       <div key={item.id} className="flex flex-wrap items-center gap-2 px-5 py-3 bg-gray-50">
         <input
@@ -478,26 +420,15 @@ function ReferentielSection({
     return null;
   };
 
-  // Boutons Renommer / Fusionner d'une matière
+  // Bouton Renommer d'une matière
   const boutonsMatiere = (item: ReferentielItem) => entite === "matieres" && (
-    <>
-      <button
-        onClick={() => { setFusion(null); setRenommage({ item, valeur: item.intitule }); }}
-        title="Changer le nom de la matière partout (épreuves, notes, journées types…)"
-        className="text-xs text-gray-800 hover:text-black transition px-2 py-1 rounded border border-black/10 hover:border-black/30"
-      >
-        Renommer
-      </button>
-      {items.length > 1 && (
-        <button
-          onClick={() => { setRenommage(null); setFusion({ item, versId: "" }); }}
-          title="Doublon (ex. « Math » / « Maths ») : tout passer sur une autre matière, puis supprimer celle-ci"
-          className="text-xs text-gray-800 hover:text-black transition px-2 py-1 rounded border border-black/10 hover:border-black/30"
-        >
-          Fusionner…
-        </button>
-      )}
-    </>
+    <button
+      onClick={() => setRenommage({ item, valeur: item.intitule })}
+      title="Changer le nom de la matière partout (épreuves, notes, journées types…)"
+      className="text-xs text-gray-800 hover:text-black transition px-2 py-1 rounded border border-black/10 hover:border-black/30"
+    >
+      Renommer
+    </button>
   );
 
   const actives = items.filter((i) => i.active);
@@ -537,40 +468,6 @@ function ReferentielSection({
             </p>
           )}
         </div>
-
-        {/* Noms orphelins : matière supprimée mais nom encore utilisé */}
-        {entite === "matieres" && orphelines.length > 0 && (
-          <div role="status" className="px-5 py-4 border-b border-amber-200 bg-amber-50 text-sm text-amber-950 space-y-3">
-            <p>
-              <strong>Matière{orphelines.length > 1 ? "s" : ""} supprimée{orphelines.length > 1 ? "s" : ""} mais encore utilisée{orphelines.length > 1 ? "s" : ""}</strong>
-              {" "}: remplacez {orphelines.length > 1 ? "ces noms" : "ce nom"} par une matière de la liste.
-            </p>
-            {orphelines.map((o) => (
-              <div key={o.intitule} className="flex flex-wrap items-center gap-2">
-                <span className="min-w-0">
-                  <strong>« {o.intitule} »</strong> <span className="text-amber-900">({o.usages})</span> →
-                </span>
-                <select
-                  aria-label={`Matière qui remplace ${o.intitule}`}
-                  value={choixOrphelines[o.intitule] ?? o.suggestion_id ?? ""}
-                  onChange={(e) => setChoixOrphelines((c) => ({ ...c, [o.intitule]: e.target.value ? Number(e.target.value) : "" }))}
-                  className="rounded-lg border border-black/15 bg-white px-2 py-1 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-black/10"
-                >
-                  <option value="">— Choisir —</option>
-                  {items.map((i) => (
-                    <option key={i.id} value={i.id}>{i.intitule}{i.active ? "" : " (inactive)"}</option>
-                  ))}
-                </select>
-                <Btn
-                  label={rattachementEnCours === o.intitule ? "…" : "Remplacer"}
-                  small
-                  onClick={() => rattacher(o)}
-                  disabled={!!rattachementEnCours || (choixOrphelines[o.intitule] ?? o.suggestion_id ?? "") === ""}
-                />
-              </div>
-            ))}
-          </div>
-        )}
 
         {/* Liste */}
         {loading ? (

@@ -490,7 +490,8 @@ def delete_matiere(matiere_id: int, db: Session = Depends(get_db)):
     if any(usages.values()):
         raise HTTPException(status_code=409, detail=(
             f"« {m.intitule} » est encore utilisée ({_decrire_usages(usages)}). "
-            "Fusionnez-la dans une autre matière, ou désactivez-la."
+            "Renommez-la avec le nom de la matière qui la remplace (les deux seront fusionnées), "
+            "ou désactivez-la."
         ))
     db.delete(m)
     db.commit()
