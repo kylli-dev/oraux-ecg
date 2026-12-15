@@ -147,7 +147,8 @@ class ListeAttenteIn(BaseModel):
 
 class JourneeDisponibleOut(BaseModel):
     date: Date
-    nb_epreuves: int  # Nb d'épreuves prévues ce jour (indicatif)
+    nb_epreuves: int  # Nb d'épreuves encore libres ce jour (0 si la journée est complète)
+    complete: bool = False  # Journée pleine : on peut s'y mettre en attente d'un désistement
 
 
 class ListeAttenteOut(BaseModel):
@@ -972,6 +973,39 @@ def get_notes(
 
 # ── Liste d'attente (JWT) ─────────────────────────────────────────────────────
 
+# Épreuves d'une journée ouverte aux candidats (libres ou déjà prises) — pas « CREE » (pas
+# encore ouverte) ni annulées
+_STATUTS_JOURNEE_OUVERTE = ("LIBRE", "PRERESERVEE", "ATTRIBUEE", "ABSENT")
+
+
+def _journees_liste_attente(db: Session, c: Candidat, planning: Planning, cutoff: Date) -> dict:
+    """{date: nombre d'épreuves encore libres} des journées proposables en liste d'attente :
+    à partir de `cutoff`, avec des épreuves ouvertes aux candidats de la matière de son profil
+    (HGG / ESH ; toutes matières sans profil). Les journées COMPLÈTES (0 libre) sont incluses :
+    c'est justement là qu'attendre une place a un sens."""
+    profil = _profil_effectif(c)
+    dates_dj = {
+        dj.id: dj.date
+        for dj in db.query(DemiJournee).filter(
+            DemiJournee.planning_id == c.planning_id, DemiJournee.date >= cutoff,
+        ).all()
+    }
+    if not dates_dj:
+        return {}
+    q = db.query(Epreuve.demi_journee_id, Epreuve.statut).filter(
+        Epreuve.demi_journee_id.in_(list(dates_dj)),
+        Epreuve.statut.in_(_STATUTS_JOURNEE_OUVERTE),
+        condition_publiable(planning.exigence_publication),
+    )
+    if profil:
+        q = q.filter(Epreuve.matiere == profil)
+    libres: dict = {}
+    for dj_id, statut in q.all():
+        d = dates_dj[dj_id]
+        libres[d] = libres.get(d, 0) + (1 if statut == "LIBRE" else 0)
+    return libres
+
+
 @router.get("/me/liste-attente", response_model=ListeAttenteOut)
 def get_liste_attente(
     candidat_id: int = Depends(require_candidat),
@@ -980,7 +1014,8 @@ def get_liste_attente(
     """
     Retourne :
     - les journées cochées par le candidat
-    - les journées disponibles à partir de J+1 ayant des épreuves
+    - les journées proposables à partir de J+1 (matière du profil programmée), complètes
+      comprises
     """
     c = db.get(Candidat, candidat_id)
     if not c:
@@ -993,50 +1028,9 @@ def get_liste_attente(
         cochees = [la.date for la in db.query(ListeAttente).filter_by(candidat_id=candidat_id).all()]
         return ListeAttenteOut(dates_cochees=cochees, journees_disponibles=[])
 
-    # Profil effectif : champ profil en priorité, sinon dérivé de classe
-    def _profil_effectif(cand) -> str:
-        if cand.profil:
-            return cand.profil.strip().upper()
-        classe = (cand.classe or "").upper()
-        if "ESH" in classe:
-            return "ESH"
-        if "HGG" in classe:
-            return "HGG"
-        return ""
-
-    profil_effectif = _profil_effectif(c)
-
-    # Journées disponibles = dates avec au moins 1 épreuve LIBRE à partir du cutoff
-    # Si le candidat a un profil effectif, on filtre par matière
-    from collections import defaultdict
-    dj_ids_map = {
-        dj.id: dj.date
-        for dj in db.query(DemiJournee).filter(
-            DemiJournee.planning_id == c.planning_id,
-            DemiJournee.date >= cutoff,
-        ).all()
-    }
-
-    if dj_ids_map:
-        q = db.query(Epreuve).filter(
-            Epreuve.demi_journee_id.in_(dj_ids_map.keys()),
-            Epreuve.statut == "LIBRE",
-            condition_publiable(planning.exigence_publication),
-        )
-        if profil_effectif:
-            q = q.filter(Epreuve.matiere == profil_effectif)
-
-        by_date: dict = defaultdict(int)
-        for ep in q.all():
-            date = dj_ids_map[ep.demi_journee_id]
-            by_date[date] += 1
-    else:
-        by_date = {}
-
     journees = [
-        JourneeDisponibleOut(date=d, nb_epreuves=n)
-        for d, n in sorted(by_date.items())
-        if n > 0
+        JourneeDisponibleOut(date=d, nb_epreuves=n, complete=n == 0)
+        for d, n in sorted(_journees_liste_attente(db, c, planning, cutoff).items())
     ]
 
     # Dates déjà cochées
@@ -1076,29 +1070,21 @@ def update_liste_attente(
     if planning_clos(planning):
         raise HTTPException(status_code=403, detail=MESSAGE_CLOS)
     cutoff = _cutoff_date(planning)
-    profil_effectif = _profil_effectif(c)
+    proposables = _journees_liste_attente(db, c, planning, cutoff)
 
-    # Valider que toutes les dates sont >= cutoff et concernent le profil du candidat
+    # Valider que toutes les dates sont >= cutoff et font partie des journées proposées
+    # (matière du profil programmée ce jour-là, journée pleine comprise)
     for d in body.dates:
         if d < cutoff:
             raise HTTPException(
                 status_code=400,
                 detail=f"La date {d} n'est pas disponible (préavis dépassé).",
             )
-        if profil_effectif:
-            djs_d = db.query(DemiJournee).filter_by(planning_id=c.planning_id).filter(DemiJournee.date == d).all()
-            dj_ids_d = [dj.id for dj in djs_d]
-            has_epreuve = dj_ids_d and db.query(Epreuve).filter(
-                Epreuve.demi_journee_id.in_(dj_ids_d),
-                Epreuve.statut == "LIBRE",
-                condition_publiable(planning.exigence_publication),
-                Epreuve.matiere == profil_effectif,
-            ).first()
-            if not has_epreuve:
-                raise HTTPException(
-                    status_code=400,
-                    detail=f"La date {d} ne correspond pas à votre profil ({profil_effectif}).",
-                )
+        if d not in proposables:
+            raise HTTPException(
+                status_code=400,
+                detail=f"La date {date_fr(d)} n'est pas proposée pour votre profil.",
+            )
 
     # Supprimer les anciennes entrées et recréer
     anciennes = {la.date for la in db.query(ListeAttente).filter_by(candidat_id=candidat_id).all()}

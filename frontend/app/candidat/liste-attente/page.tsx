@@ -12,6 +12,7 @@ const API_BASE = API_ESPACE;
 type JourneeDisponible = {
   date: string;
   nb_epreuves: number;
+  complete?: boolean;
 };
 
 type ListeAttenteData = {
@@ -241,9 +242,13 @@ export default function ListeAttentePage() {
                     <span className="block text-sm font-semibold text-gray-900 capitalize">
                       {formatDate(j.date)}
                     </span>
-                    <span className="block text-xs text-gray-700">
-                      {j.nb_epreuves} créneau{j.nb_epreuves > 1 ? "x" : ""} disponible{j.nb_epreuves > 1 ? "s" : ""}
-                    </span>
+                    {j.complete ? (
+                      <span className="block text-xs font-semibold text-amber-800">Complet</span>
+                    ) : (
+                      <span className="block text-xs text-gray-700">
+                        {j.nb_epreuves} créneau{j.nb_epreuves > 1 ? "x" : ""} disponible{j.nb_epreuves > 1 ? "s" : ""}
+                      </span>
+                    )}
                   </span>
                 </button>
               );
